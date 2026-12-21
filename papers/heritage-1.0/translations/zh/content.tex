@@ -1,0 +1,1026 @@
+\TrSource{Heritage 1.0}{fa7cf89e9e5c84ea128eed8ceaf5c2f93f20e9c8}{2026-12-21}
+\TrScope{full}
+\TrTitle{Heritage 1.0：拆分托管继承协议的后量子安全性机器验证}
+\TrSubtitle{任何单一攻陷都无法打开保险库}
+\TrNotice{本文为 \TrVersion{} 的简体中文译本，依据 \TrDate{} 的 Git 提交 \TrCommit{} 翻译。英文原文见 \TrOriginal{}。如有出入，以英文原文为准。}
+\renewcommand{\StProvedName}{已证明}
+\renewcommand{\StPartialName}{部分}
+
+\begin{document}
+\TrMakeTitle
+
+
+\begin{abstract}
+\textbf{通俗地说。}经数学验证，只要你通过 Heritage 原生应用发出的确认在 Key Authority（K）当前执行的期限届满前到达 K，且你从不解锁被篡改的网页应用，任何单一攻陷，即使来自量子敌手，都无法打开你的保险库。K 在记录你选择的期限之前采用 30 天。“经验证”指以理想原语为前提，在 Lean 4 中对 \HtheV{} 设计的模型进行了机器验证。第 7 节声明例外情况。
+
+\textbf{同一论点的精确表述。}假设 K 及时记录所有者通过原生应用发出的确认，且所有者从不解锁经 H 篡改的 PWA。对于所有者根密钥，还假设 K 记录的一次直接确认落在其当前执行的期限内，且 H 既不持有当前代的根密钥，也不持有先前为该代释放的第 2 级份额 B（A8）。在这些条件及第 3 节的运行假设下，以下各方无法获得所有者根密钥或保险库内容：
+
+\begin{itemize}
+  \item \textbf{Heritage 服务器 H}（主机与数据库）连同网络，无论在经典条件下还是在 Q 下，都得不到所有者根密钥（\leanq{Baseline}{baseline_owner_root}），在到期释放之前得不到受益人密钥（\leanq{Baseline}{baseline_castle}），且只要所有者持续确认，就不会发生释放（\leanq{Baseline}{baseline_release_native}）。
+  \item \textbf{仅 Key Authority K}，即 K 一方的全部，但不含 H 的数据，得不到所有者根密钥或受益人密钥，在 Q 下亦然（\leanq{QuantumCastle}{q_k_platform_alone}）。按照设计，K 持有 $F_g$ 及全部份额 B。
+  \item \textbf{网络}即使具备 Q，也得不到所有者根密钥或受益人密钥（\leanq{QuantumCastle}{q_outsider}）。
+  \item \textbf{存储的副本}：不含 $S_K$ 的两个数据库副本、网络、猜中的密码、所有时间锁轮次均已过去这一条件和 Q 合在一起也推导不出任何目标（\leanq{Baseline}{baseline_rest_and_exit}）。
+  \item \textbf{量子敌手}能立即打开所有时间锁（\leanq{ReleaseGate}{q_today_open}），但对于使用原生应用且确认由 K 及时记录的所有者，K 的时间规则 G 仍会阻止每一次释放（Q 下的 \lean{baseline_release_native}）。
+\end{itemize}
+
+这是一座城堡。没有哪一道屏障单独就坚不可摧。要获得所有者根密钥，或在到期释放前获得受益人密钥，每条路径都需要结合多次攻陷的结果。被攻陷的 K 若有 H 数据库的副本，一旦一个时间锁轮次过去或密码被猜中，就能获得目标，在 Q 下则立即可得（\leanq{Baseline}{baseline_k_limit}）。
+
+\textbf{算法}（第 8 节）：在四项契约下，即混合 KEM 和混合签名各有一个分量满足契约，另有 AEAD 和 KDF 满足契约，静态存储结果及 K 未被攻陷时的城堡结果成立。两项结果均不依赖时间锁或密码哈希。国家标准算法与后量子分量并用可保留这些结果，单用国家标准算法则无量子安全保证。面对还能攻破格假设的量子计算机，当前配置无法维持授权的保密性、签名操作的真实性和保险库的封闭性。基于另一种数学基础的第三个分量只能保护其覆盖的部分。
+
+\textbf{已声明的限制}（第 7 节）：被攻陷的 K 加上 H 的数据（7.1），只通过 PWA 确认以及解锁被 H 篡改的 PWA（7.2），真实缺席后到期释放被改道（7.3），自 K 所记录的最后一个基准事件起经过一个间隔后可获得所有者根密钥，这是设计中第 2 级最短等待时间的结果（7.4），次要残余风险（7.5），drand 永久停止（7.6），量子计算机与格假设失效并存，此时可凭记录的流量打开保险库（7.7）。
+
+\textbf{状态。}十二项性质均已证明（第 5.1 节），适用范围见该节（P10 的表述含两项限制）。所有结果均已在模型中经过机器验证。第 9 节列出本分析未涵盖的内容。
+\end{abstract}
+
+\paragraph{本版本的依据。}\HVc{} 的设计包括已批准的架构、密码技术清单、回调、设备密钥、托管和申领所用的混合签名与密封、释放组件 G、D、L、K 的第 2 级等待（L2W）、两条恢复路径中的密码交换（PSWE），以及密钥轮换期间带回滚规则的第 2 级恢复（RLB）。Apple 和 Windows 上的设备密钥保管属于设计，未纳入模型。证明使用 Lean 4 v4.36.0，见对应源代码快照中的 \code{formal/}（第~\ref{sec:11} 节）。符号见表~\ref{tab:notation}，术语见附录~\ref{app:glossary}。
+
+\setcounter{tocdepth}{2}
+\tableofcontents
+
+\section{引言}\label{sec:1}
+
+\Hnc{} 保存所有者的加密资料，既供所有者本人恢复，也供其停止确认后向指定受益人释放。这两种用途有相反的要求。所有者丢失设备时仍须能够恢复，而只要所有者还在世，即使服务商想释放也不得释放。
+
+设计将托管职责分给两家服务商，即 Heritage 服务 H 和 Key Authority K，并引入公共时间锁信标。K 持有所有者的在线因子 $F_g$ 和全部份额 B，只在授权中按其时间规则向受益人释放份额 B。这种托管职责不同于 Boneh 和 Franklin 的基于身份加密方案~\cite{BF03} 中的私钥生成器，也不同于 Bethencourt、Sahai 和 Waters 的密文策略属性基加密方案~\cite{BSW07} 中的权威机构。后两者各自持有主秘密，可据此为任意身份或属性集计算解密密钥，因此能解密发给任何用户的密文。Boneh 和 Franklin 指出，密钥托管是基于身份加密固有的特性~\cite{BF03}。仅凭 K 一方的全部信息，不含 H 的数据，无法获得所有者根密钥或受益人密钥，在 Q 下亦然（\leanq{QuantumCastle}{q_k_platform_alone}）。K 加上 H 的数据属于限制 7.1。\HVc{} 增加了后量子密钥传输和签名、三个释放组件，即 K 的时间规则（G）、直接发给 K 的确认（D）及所有者设备上的本地提醒（L），还为所有者的第 2 级恢复增加了 K 的时间规则，即第 2 级等待（L2W）。
+
+\textbf{目标。}对于从不解锁被 H 篡改的 PWA 的所有者，任何单一服务商都无法获得所有者根密钥或保险库内容，其中根密钥的保证以所有者的直接确认在 K 当前执行的期限内到达 K 为前提（A8，第 3.4 节）。只要所有者通过原生应用以短于其期限的间隔主动确认，或在收到提醒时确认，且 K 及时记录这些确认，被攻陷的 H 无论使用经典计算机还是量子计算机，都无法在所有者在世时促成释放。
+
+\textbf{范围。}分析对象为 \HtheVc{} 设计，不涉及其实现。第~\ref{sec:9} 节列出未涵盖的内容。
+
+\textbf{贡献。}
+
+\begin{itemize}
+  \item 在 Lean 4 中通过机器验证，分析在经典条件和量子敌手下，该组合（两个运营域和一个信标下的个人恢复与逾期未续即释放机制）的各项性质在哪些攻陷情形下仍成立。
+  \item 说明 \HV{} 各组件设计依据的反面结果：在早期设计中，被攻陷的 H 能造成所有者缺席（\lean{h_forces_absence}）。单靠直接确认无法阻止保持沉默的 H（\lean{silent_defeats_o1}）。对于期限为 30 天、每 20 天确认一次的所有者，固定 15 天的释放窗口会使直接确认失效（\lean{constant_window_breaks_d}，一个实例）。
+  \item 证明在量子敌手立即打开全部时间锁时，K 的时间规则（G）与 D 和 L 共同构成仍然有效的时间条件（\lean{baseline_release_native}）。
+\end{itemize}
+
+\textbf{限制。}逾期未续即释放这一原语并非我们首创（第 10 节）。结果针对以理想原语为前提的模型。已声明的限制见第~\ref{sec:7} 节，逐项说明敌手从何时起能获得什么。
+
+\section{系统}\label{sec:2}
+
+本节按密码技术清单和释放设计说明 \HtheV{} 设计。这些内容是模型的输入，模型所依据的事实见 3.4。表~\ref{tab:notation} 列出符号，图~\ref{fig:architecture} 展示各方及其持有的内容。附录~\ref{app:glossary} 解释主要术语和符号。
+
+\begin{table}[!htbp]
+\centering\small
+\caption{符号。完整术语表见附录~\ref{app:glossary}。}\label{tab:notation}
+\begin{tabularx}{\linewidth}{@{}L{0.2\linewidth}Y@{}}
+\toprule
+\textbf{符号} & \textbf{含义} \\
+\midrule
+H & Heritage 服务，包括应用服务器、数据库、存储和 PWA 的源站。 \\
+K & Key Authority，独立服务商，持有 $F_g$ 及全部份额 B，不是基于身份加密意义下的密钥生成器（第~\ref{sec:1} 节）。 \\
+Q & 敌手掌握的具备密码学实用能力的量子计算机。 \\
+CopyH & H 现在或曾经存储的全部字节，只读。 \\
+G & K 的释放关卡。按 K 的时钟，在 $t_0 + P + L_K$ 之前不向受益人授权。 \\
+D & 直接确认。所有者的原生设备签名后不经 H 发给 K，K 仅凭该签名即可接受。 \\
+L & 所有者的原生设备安排的本地提醒。 \\
+$P$ & 所有者的确认期限为 15、30、60 或 90 天。 \\
+$L_K$ & 阶梯式提醒期，共 16 天，即 G 在到期日 $t_0 + P$ 后的宽限期。 \\
+$t_0$ & K 记录的最近一次代提交与最近一次 D 中较晚的时间。 \\
+$K_{\mathrm{owner}}$ & 所有者根密钥，即所有者保险库的密钥。 \\
+$F_g$ & K 持有的权威代 $g$ 的在线因子，与密码一起打开 $K_{\mathrm{owner}}$ 的信封。 \\
+$S_K$ & K 的存储密钥，保存在 K 的数据库之外，保护静态存储的 $F_g$ 和全部份额 B。 \\
+$K_{\mathrm{pack}}$ & 包密钥。 \\
+$v$ & 设备的密码校验值，从不离开设备。 \\
+份额 A、份额 B &受益人密钥或第 2 级密钥的两个份额。份额 A 由时间锁锁定至 drand 的某一轮，份额 B 存于 K。\\
+M & 第 2 级份额 A 的到期时间，即相应 drand 轮次开启之时。 \\
+$\mathit{base}_K$ & K 记录的最近一次 D、最近一次代提交及所有者最近一次密钥代激活（包括后来回滚的激活）三者中最晚的时间。 \\
+$W_2$ & 第 2 级等待时间，等于所有者的间隔，长 15 至 90 天。 \\
+$T_K$ & $\mathit{base}_K + W_2$，即 K 最早释放第 2 级份额 B 的时间。 \\
+L2W & K 的第 2 级等待，在 $T_K$ 前不释放第 2 级份额 B。 \\
+PSWE & 第 1 级和第 2 级在激活前、K 的 Auth 步骤中进行的密码交换。 \\
+RLB & 回滚规则。K 仅在出具数据库切换回执前回滚密钥轮换。 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\TrCanvas
+\begin{tikzpicture}[TrArchitecture,
+  font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=left, inner sep=3pt, text width=#1},
+  dom/.style={draw, dashed, rounded corners=4pt, inner sep=3pt},
+  arr/.style={-{Stealth[length=1.6mm]}, semithick},
+  lbl/.style={font=\scriptsize, align=center, inner sep=1pt}
+]
+\node[box=2.5cm] (pwa) at (0,0) {\textbf{PWA}\\ 运行 H 提供的代码};
+\node[box=2.5cm] (dev) at (0,-3.6) {\textbf{所有者的原生设备}\\ 保险库存储: $K_{\mathrm{owner}}$, $v$; 密钥 Ed25519 + ML-DSA-87};
+\node[box=3.3cm] (H) at (5.5,0) {\textbf{H}，Heritage 服务\\ $K_{\mathrm{owner}}$ 的信封， 每个释放代的份额 A、第 2 级份额 A、包密钥封装、申领状态};
+\node[box=3.3cm] (K) at (5.5,-3.6) {\textbf{K}，Key Authority\\ $F_g$ 及所有份额 B，由 $S_K$（库外）保护，按自身时钟执行时间规则 G 和 L2W};
+\node[box=2.1cm] (drand) at (10.4,0) {\textbf{drand quicknet}\\ 公共信标};
+\node[box=2.1cm] (ben) at (10.4,-3.6) {\textbf{受益人}\\ 申领视图};
+\node[dom, fit=(H), label={[font=\scriptsize]above:服务商 1}] {};
+\node[dom, fit=(K), label={[font=\scriptsize]below:服务商 2}] {};
+\draw[arr, dashed] (H.west) -- node[lbl, above] {提供代码} (pwa.east);
+\draw[arr, <->] (dev.north east) -- node[lbl, sloped, above] {确认中 H 负责的部分} (H.south west);
+\draw[arr, very thick] ($(dev.east)+(0,0.2)$) -- node[lbl, above] {D：签名\\确认} ($(K.west)+(0,0.2)$);
+\draw[arr] ($(K.west)+(0,-0.2)$) -- node[lbl, below] {$F_g$ 按租约\\提供} ($(dev.east)+(0,-0.2)$);
+\draw[arr, <->] (H.south) -- node[lbl, left, align=right] {回读、回调\\混合签名} (K.north);
+\draw[arr, dashed] (drand.west) -- node[lbl, above] {轮次开启\\份额 A} (H.east);
+\draw[arr, <->] (ben.north west) -- node[lbl, sloped, above] {申领、份额 A} (H.south east);
+\draw[arr] (K.east) -- node[lbl, above] {仅 G 允许\\时授权} node[lbl, below] {混合密封} (ben.west);
+\end{tikzpicture}
+\TrEndCanvas
+\caption{\HtheVc{} 架构（第~\ref{sec:2} 节）。H 和 K 是独立的服务商。获得所有者根密钥 $K_{\mathrm{owner}}$，走密码路径需要密码、H 的信封以及 K 的在线因子 $F_g$，走恢复路径则需要第 2 级的两个份额。获得受益人密钥需要由 drand 轮次开启的份额 A 和仅在 K 的时间规则 G 允许时才由 K 释放的份额 B。直接确认 D 从所有者的原生设备发给 K，不经过 H。与 K 双向传输密钥均采用混合方案（P-256 + ML-KEM-1024）。}
+\label{fig:architecture}
+\end{figure}
+\FloatBarrier
+
+
+\subsection{密钥与原语}\label{sec:2.1}
+
+表~\ref{tab:keys} 列出各密钥、持有方及保护方式。
+
+{\small
+\begin{xltabular}{\linewidth}{@{}L{0.25\linewidth}L{0.17\linewidth}Y@{}}
+\caption{\HV{} 的密钥与原语。}\label{tab:keys}\\
+\toprule
+\textbf{项目} & \textbf{持有方} & \textbf{保护方式} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{项目} & \textbf{持有方} & \textbf{保护方式} \\
+\midrule
+\endhead
+$K_{\mathrm{owner}}$，所有者根密钥 & 所有者的设备（保险库存储） & 在 H 密封于信封内。使用密码的 Argon2id（新账户为 46 MiB，t = 1，p = 1）、HKDF-SHA256、XChaCha20-Poly1305 和 K 的在线因子 $F_g$。HKDF 分别派生登录和信封所需的分量（第~\ref{sec:9.1} 节）。\\
+$F_g$，权威代 $g$ 的在线因子 & K & 静态存储时由保存在 K 数据库之外的 $S_K$ 保护。传输时采用混合方案 P-256 + ML-KEM-1024。\\
+包密钥 $K_{\mathrm{pack}}$ & H，已封装 & 以 $K_{\mathrm{owner}}$ 或受益人密钥为密钥的 XChaCha20-Poly1305 或 AES-256-GCM。\\
+每个释放代的份额 A & H 和申领人 & drand quicknet 时间锁（BLS12-381，经典）。\\
+第 2 级份额 A，每个权威代一份 & H & 每个权威代写入一次，用时间锁锁定至约一个间隔之后（drand quicknet）。对应的第 2 级份额 B 在 K。\\
+每个释放代中每项包与受益人分配关系的份额 B & K & 与 $F_g$ 相同。\\
+设备密钥 & 各设备 & Ed25519 + ML-DSA-87。\\
+K 的回执 & K & ES256 + ML-DSA-87，两者均须具备。\\
+从 H 到 K 的在线权威回读 & H & ES256 + ML-DSA-87。\\
+对受益人的授权 & 由 K 密封 & 仅用混合套件，绑定到当前接收方密钥。\\
+$v$，设备的密码校验值 & 各原生设备 & $\mathrm{HMAC\text{-}SHA256}(K_{\mathrm{owner}},\ \mathit{label} \parallel g \parallel \mathrm{Argon2id}(\mathit{password}, s))$，从不离开设备。\\
+\bottomrule
+\end{xltabular}}
+
+\subsection{流程}\label{sec:2.2}
+
+图~\ref{fig:timelines} 展示 K 的两项时间规则。
+
+\begin{figure}[!htbp]
+\centering
+\TrCanvas
+\begin{tikzpicture}[TrTimeline,font=\scriptsize,
+  tick/.style={draw, semithick},
+  lbl/.style={font=\tiny, align=center}]
+
+\node[anchor=west, font=\footnotesize\bfseries] at (0,1.35) {释放（G 和 L）};
+\draw[-{Stealth[length=1.6mm]}, thick] (0,0) -- (13.2,0);
+\draw[tick] (0,-0.12) -- (0,0.12) node[above, lbl] {$t_0$};
+\draw[tick] (5.0,-0.12) -- (5.0,0.12) node[above, lbl] {到期日 $= t_0 + P$};
+\foreach \x in {4.2,4.6} \fill (\x,0) circle (1.2pt);
+\foreach \x in {5.5,6.0,6.5,7.0} \fill (\x,0) circle (1.2pt);
+\node[below, lbl] at (4.4,-0.12) {L 在到期日$-3$\\和到期日$-1$};
+\node[below, lbl] at (6.25,-0.12) {阶梯提醒日\\的 L};
+\draw[tick] (8.2,-0.12) -- (8.2,0.12) node[above, lbl] {G 开启：\\ $t_0 + P + L_K$};
+\draw[decorate, decoration={brace, amplitude=3pt, mirror}] (0,-0.75) -- (8.2,-0.75) node[midway, below=3pt, lbl] {K 在此期间记录的 D 会推迟 $t_0$，使所有释放保持关闭};
+\node[lbl, anchor=north west, text width=4.4cm, align=left] at (8.6,-0.15) {还须具备已开启的份额 A、有效申领并通过准入检查};
+
+\begin{scope}[yshift=-3.2cm]
+\node[anchor=west, font=\footnotesize\bfseries] at (0,1.35) {第 2 级（L2W 和 PSWE）};
+\draw[-{Stealth[length=1.6mm]}, thick] (0,0) -- (13.2,0);
+\draw[tick] (0,-0.12) -- (0,0.12) node[above, lbl] {$\mathit{base}_K$};
+\draw[tick] (5.0,-0.12) -- (5.0,0.12) node[above, lbl] {$T_K = \mathit{base}_K + W_2$};
+\draw[tick] (7.0,-0.12) -- (7.0,0.12) node[above, lbl] {K 释放\\份额 B};
+\draw[tick, dashed] (8.6,-0.12) -- (8.6,0.12) node[above, lbl] {客户端开启\\份额 A（$\geq$ M）};
+\draw[tick] (10.4,-0.12) -- (10.4,0.12) node[above, lbl] {Auth 步骤：\\登录密码};
+\draw[tick] (12.3,-0.12) -- (12.3,0.12) node[above, lbl] {激活：\\新一代};
+\draw[decorate, decoration={brace, amplitude=3pt, mirror}] (0,-0.3) -- (5.0,-0.3) node[midway, below=3pt, lbl] {K 在此期间记录的 D 会推迟 $\mathit{base}_K$};
+\node[lbl, anchor=north west, text width=7.0cm, align=left] at (5.6,-0.25) {K 在 $T_K$ 或之后释放份额 B，不读取 M。在经典条件下，客户端只能在 M 或之后开启份额 A。登录密码在释放后、激活前更改};
+\end{scope}
+\end{tikzpicture}
+\TrEndCanvas
+\caption{K 的两项时间规则示意图，未按比例绘制（第~\ref{sec:2.2} 和~\ref{sec:5.2} 节）。上图为释放规则 G 及提醒 L。下图为第 2 级等待 L2W 和密码交换 PSWE 下的第 2 级恢复。横轴是 K 的时钟。$t_0$ 为 K 记录的最近一次代提交与最近一次 D 中较晚的时间。$\mathit{base}_K$ 为 K 记录的最近一次 D、最近一次代提交与所有者密钥代激活三者中最晚的时间。}
+\label{fig:timelines}
+\end{figure}
+\FloatBarrier
+
+
+\begin{itemize}
+  \item \textbf{所有者访问。}设备用密码和按租约从 K 取得的 $F_g$ 打开信封。
+  \item \textbf{确认。}所有者执行在场操作，即轻触并输入密码，由设备对照 $v$ 校验。设备先将签名确认直接发给 K（D），再执行 H 负责的部分。K 仅凭已登记且活跃的设备的证明就接受 D 及其挑战，无须登录令牌或 H 的会话。设备在 K 执行其他所有者操作仍须登录令牌。K 按自己的时钟记录 D。经 H 的确认开启新的释放代。K 在该代提交时认定在场。若已有一代发布，K 保留其份额 B，直到 H 选出完整的后继代并由 K 发布。此时，先前的份额 A 才失去配对份额。只记录 D 时，K 更新时间记录，保留原代。若 H 已应答确认而 K 未记录 D，应用会显示一条不同的消息，提醒仍按 K 的到期日安排（延迟通知）。仅有 H 的应答不会改变 K 的任何记录。另有两种发送无须在场操作。所有者在本人已登录的会话中通过打开的应用更改保险库时，设备立即发送同样的 D。若此时释放集并非最新，应用会尝试不输密码而经 H 确认（静默密封），启动同样的交接。应用启动和后台同步均不会触发这两种发送。二者均由所有者会话中打开的应用触发，且在那里需要登录令牌，因此 H 可以阻止它们，本文的论断均不依赖它们。K 仍只凭设备证明校验每个 D。谁使用这个打开的应用，谁就以所有者身份操作（第 3.2 节）。
+  \item \textbf{释放。}受益人经 H 申领。K 仅在受益人的份额 A 已开启且自身时间规则 G 允许时才开始并提交授权。按 K 的时钟，当前时间须不早于最近一次代提交与最近一次直接确认中较晚的时间加上所有者期限和 $L_K$。
+  \item \textbf{提醒。}设备在到期前三天和一天以及阶梯提醒日向所有者发出本地提醒（L），每当 K 记录一次确认就重新安排提醒。
+  \item \textbf{所有者恢复。}第 1 级使用已登记且活跃的设备。所有者凭当前密码即可打开保险库。没有当前密码时，若设备已解锁、持有保险库材料且保留经密码认证的有效会话，所有者可以设置新密码。此次换钥需要电子邮件验证码。若已登记并验证第二因子，会话还须满足第二级认证保证要求。单凭电子邮件无法重开已结束的会话。第 2 级在 H 强制执行的等待窗口结束后使用替换设备，凭所有者已开启的第 2 级份额 A 和 K 释放的第 2 级份额 B 恢复。K 仅在自 $\mathit{base}_K$ 起经过所有者的一个间隔后才释放该份额，该基准为 K 记录的最近一次直接确认、最近一次代提交与所有者密钥代激活三者中最晚的时间（L2W）。在两条路径中，登录密码都在 K 的代生命周期的 Auth 步骤更改，即候选代准备后、激活前（PSWE）。只有第 2 级要求事先释放份额 B。
+  \item \textbf{更改密码。}更改信封密码会在 K 产生新的权威代。设备为旧代写入的 $v$ 不再能产生确认，直到设备成功校验一次新密码。
+\end{itemize}
+
+\section{威胁模型与假设}\label{sec:3}
+
+\subsection{参与方与域}\label{sec:3.1}
+
+\begin{itemize}
+  \item \textbf{H}，即 Heritage 服务，包括应用服务器、数据库、存储和 PWA 源站。由一家服务商运营。
+  \item \textbf{K}，即 Key Authority，是另一家独立服务商。它持有所有者的在线因子 $F_g$ 和受益人的份额 B，二者由数据库之外的密钥（$S_K$，K 的存储密钥）封装。
+  \item \textbf{所有者的设备}：Android、iOS、macOS 和 Windows 上的原生应用，或 H 提供的 PWA。
+  \item \textbf{受益人的申领视图}：接收已释放密钥之处。
+  \item \textbf{外部各方}仅以已声明的假设纳入，包括 H 的托管服务商、K 的服务商、所有者的工作站、代码库托管方及 drand 网络的运营方。模型不证明关于它们自身的任何命题，只说明它们各自在与 \Hn{} 为敌时能获得什么（第 7 节，\leanmod{CredentialPlacement}，其中 drand 运营方见 \leanmod{Availability}）。
+\end{itemize}
+
+\subsection{敌手的能力}\label{sec:3.2}
+
+敌手按具体情况组合以下能力：
+
+\begin{itemize}
+  \item \textbf{CopyH}：H 现在或曾经存储的全部字节（数据库、备份、存储、日志），只读。
+  \item \textbf{被攻陷的域}：H 或 K 运行敌手选择的代码并持有敌手指定的密钥。二者中至多一个。
+  \item \textbf{网络}：敌手可观察、延迟、丢弃和重放消息，可处于任意路径上。
+  \item \textbf{Q}：具备密码学实用能力的量子计算机。它能从所见的每把经典公钥恢复私钥，伪造任何经典签名和 WebPKI 证书，并立即打开所有 drand 时间锁。
+  \item \textbf{猜测密码。}针对信封的每次猜测都须按其记录的 Argon2id 配置付出一次派生的代价。新账户采用 46 MiB，t = 1，p = 1。若设备无法分配这块内存，派生失败。读取端也接受采用 19 MiB，t = 2，p = 1 的早期信封。假设密码已猜中的各行会明示这一点。
+\end{itemize}
+
+模型不涵盖同时控制所有者已解锁设备、所有者密码和所有者会话的敌手。该敌手等同于所有者。在所有者已登录的会话中打开的应用也由所有者自行保管，如同设备锁由所有者选择。Heritage 无法判断屏幕前是谁，使用该应用的人就以所有者身份操作。此人所做的更改进入释放集，第 2.2 节所述的发送记录所有者在场，推迟释放并使第 2 级等待窗口保持关闭。在 Windows 上，以所有者的 Windows 用户身份运行的任何程序也一样，能够读取保险库存储、持有所有者的会话，并以所有者设备的身份在 K 操作，包括撤销所有者的其他设备（第 3.3 节）。
+
+\subsection{保留的假设}\label{sec:3.3}
+
+\begin{itemize}
+  \item \textbf{原语。}XChaCha20-Poly1305~\cite{XChaCha,RFC8439}、AES-256-GCM~\cite{SP80038D}、HKDF-SHA256~\cite{RFC5869}、Argon2id~\cite{RFC9106} 和 HMAC-SHA256 是安全的。ML-KEM-1024~\cite{FIPS203} 和 ML-DSA-87~\cite{FIPS204} 能抵御 Q。混合构造（P-256~\cite{FIPS1865} 配合 ML-KEM-1024，ES256~\cite{RFC7518} 或 Ed25519~\cite{RFC8032} 配合 ML-DSA-87，两种签名均须具备）的强度等于较强分量的强度。模型以理想原语为前提，本文未将其归约到原语的标准假设。第 8 节说明每项结果需要其中哪些契约。
+  \item \textbf{客户端代码。}原生应用运行发布者通过应用商店签名发布的代码。PWA 运行 H 提供的代码，因此被攻陷的 H 能控制它（第 7 节）。
+  \item \textbf{设备密钥。}在 Android 和 Apple 上，各原生设备的签名密钥不可导出，且绑定到应用。在 Windows 上，应用将其保存在保险库存储中，由不可导出的密钥封装。有 TPM 时由 TPM 持有封装密钥，否则由 Windows 为该用户持有。密钥绑定到 Windows 用户而非应用，在所有者计算机上以该用户身份运行的所有程序都由所有者负责保管（第 3.2 节）。除所有者已登录会话中打开的应用外，应用仅在完成在场操作并对照 $v$ 校验密码后使用该密钥。在该会话内，应用还用它为保险库更改后发出的 D 签名（第 2.2 节），由所有者负责保管（第 3.2 节）。K 将活跃设备的证明视为所有者在场（第 2.2 节），因此拿到丢失设备的人还需要密码（\leanq{CheckInGate}{app_bound_needs_password}）。若密钥被提取，无须密码也能记录确认（\lean{extracted_key_records}，第 7.5 节）。
+  \item \textbf{时间。}K 使用自己的数据库时钟。drand quicknet 发布各轮次~\cite{drandTlock}。达到门限数量的运营方协同，或 Q，均可提前开启任意轮次。
+  \item \textbf{参数。}确认期限 $P$ 为 15、30、60 或 90 天，由所有者设备签名，H 准入，K 连同序号保存。K 尚无记录时为 30 天。H 当前执行的阶梯式提醒期 $L_K$ = 16 天。L 在到期日 $-$ 3 天、到期日 $-$ 1 天和各阶梯提醒日的当地时间 10:00 提醒。
+\end{itemize}
+
+\subsection{作为假设的设计事实}\label{sec:3.4}
+
+每项都是模型视为已知条件的设计或代码陈述（表~\ref{tab:assumptions}）。
+
+{\small
+\begin{xltabular}{\linewidth}{@{}L{0.04\linewidth}Y L{0.17\linewidth}Y@{}}
+\caption{作为假设的设计事实。}\label{tab:assumptions}\\
+\toprule
+\textbf{ID} & \textbf{假设} & \textbf{来源} & \textbf{状态} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{假设} & \textbf{来源} & \textbf{状态} \\
+\midrule
+\endhead
+A1 & 一旦 H 选出完整的后继代且 K 发布该代，K 就删除上一代的受益人份额 B。第 2 级份额 A 则随权威代变化。 & 密码技术清单 & 经代码确认 \\
+A2 & 现有的密码验证器经由 H，仅接受 K 当前活跃权威代的密码。 & 释放设计，检查 8 & 经代码确认。K 只为活跃代释放在线因子，信封密钥需要该因子和密码。换钥时预留候选代也会返回新候选代的因子，绝不返回已被取代的代的因子 \\
+A3 & 每次更改信封密码（更改密码、第 1 级换钥、第 2 级恢复）都会推进 K 的活跃权威代。 & 释放设计，检查 9 & 经代码阅读确认，未做发布测试。有一种情况只改变登录密码，即第 2 级尝试在密码步骤后、密钥步骤前结束。代、信封及其密码均不变，故 $v$ 仍准确。范围：A3 在当前密钥设计下成立。早期一条不生成新代、仅重新封装密码保护的保险库密钥的路径已被拒绝 \\
+A4 & 每条受益人授权路径均经过 G。 & 释放设计：授权范围（所有受益人授权，指定或默认邮箱），检查 1 & 经代码确认。每次授权提交的事务均在持有所有者锁时执行 G \\
+A5 & G 拒绝时保留申领及其截止时间。重试假设开启时间不变且申领有效。若截止时间有限，最后一次截止时间检查须早于到期时刻（\lean{claim_retry_window}）。 & 释放设计：申领重试，检查 2 & K 分别检查窗口与截止时间。客户端显示开启时间，由申领人选择何时重试。 \\
+A6 & K 对同一所有者的相关操作串行执行。确认在记录该确认的事务中消耗相应挑战。 & 释放设计：确认挑战 & 已确认持有所有者锁时的确认操作满足此项 \\
+A7 & H 将到期释放的申领会话绑定到指定地址的受益人。 & 服务行为 & 仅适用于诚实的 H，否则见限制 7.3 \\
+A8 & K 仅凭 H 无法独自产生的输入释放第 2 级份额 B。在 \HV{} 中，就是将 K 的时间与 H 无法移动的 K 自身记录比较（L2W）。只要自 K 记录直接确认起，K 当前执行的期限尚未届满，此条件就成立（$\mathit{base}_K$ 为 K 记录的最近一次直接确认、最近一次释放代提交与最近一次密钥代激活三者中最晚的时间，包括后来回滚的激活）。结果假设 H 既未持有该密钥代的根密钥，也未持有 K 先前为该代释放的第 2 级份额 B。后续确认能阻止新的释放，无法撤销已发生的释放（限制 7.4）。 & 第 2 级等待（L2W），Heritage 1.0 之前未满足（第 5 节，P06） & 经代码确认 K 执行等待，超过该时间见限制 7.4 \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{目标}\label{sec:3.5}
+
+$K_{\mathrm{owner}}$（所有者根密钥）、到期释放前的受益人密钥、包密钥 $K_{\mathrm{pack}}$，以及开启这些密钥所需的中间秘密，即 $F_g$ 和全部份额 B。
+
+\section{方法}\label{sec:4}
+
+所有结果都是 Lean 4~\cite{Lean4} 定理，位于 \code{formal/}。共使用四类模型。
+
+\begin{itemize}
+  \item \textbf{能力模型。}以能力集合表示各方，若能力集合满足固定条件，目标即可达。用于服务商分离与凭据放置（\leanmod{ApprovedArchitecture}、\leanmod{CredentialPlacement}、\leanmod{QuantumCastle}、\leanmod{AdversaryCases}）。
+  \item \textbf{符号闭包。}把存储和传输的形式视为原子，用 Horn 规则给出一方可推导的内容。在步数有界的情况下计算闭包并验证它是不动点，因此该上界不会遗漏结果（\leanmod{RestAndExit}）。
+  \item \textbf{时间与状态模型。}时间以自然数天计（注明处以小时计）。释放关卡、期限记录、撤销、一次操作的步骤顺序、权威代绑定、K 的所有者状态、设备登记、K 的第 2 级释放以及第 2 级密码顺序都用小型状态机或布尔条件表示（\leanmod{ReleaseGate}、\leanmod{PresenceRules}、\leanmod{PresenceRecording}、\leanmod{RekeyInterruption}、\leanmod{Level2Generations}、\leanmod{AuthorityState}、\leanmod{DeviceLifecycle}、\leanmod{BeneficiaryIsolation}、\leanmod{Level2Route}、\leanmod{Level2Wait}、\leanmod{PsweOrder}、\leanmod{Level2Machine}）。
+  \item \textbf{周期模型。}按确认周期模拟所有者（主动确认、经提醒确认、只用 PWA）面对沉默或阻断的服务器时的行为（\leanmod{SilentServer}、\leanmod{ReleaseRules}）。
+\end{itemize}
+
+定理的含义。定理陈述在第 3 节的假设下模型具有的性质。它既不对已部署的代码作出论断，也不涉及计算安全性，原语视为理想。
+
+非空性。具体各行用 \code{decide} 证明，一些模块还设有包含具体轨迹的非空性一节。对于主要结果，在同一模型上删去一项假设或一个设计要素，将由此得到的错误变体用否定命题或具体反例表述并证明（\leanmod{NonVacuity}）。此检查表明删去的要素在该实例中起作用，不能据此认定该假设普遍必要。若确切边界很重要，就证明等价关系。主动确认的所有者能阻止向受益人释放，当且仅当其确认间隔短于 $P + L_K$（\leanq{Baseline}{baseline_spontaneous_iff}）。所有者根密钥需要 A8 更严格的条件。在按天计的模型中，六次提醒都及时到达当且仅当宽限期至少为 10 天（\leanq{PresenceRules}{reminders_need_ten}）。
+
+公理检查。\code{AxiomCheck.lean} 遍历 \code{HeritageFormalSecurity} 下各模块定义的所有常量，跳过 Lean 内部辅助名称。若常量的传递公理闭包中含有 \code{propext}、\code{Classical.choice} 和 \code{Quot.sound} 以外的公理，就拒绝该常量。若库中有根模块未导入的源文件，也会拒绝。不接受任何 \code{sorry}。
+
+\paragraph{AI 工具的使用。}本文分析的协议、架构及逻辑均由作者设计。生成式 AI 智能体在作者指导下完成分析，包括 Lean 4 模型、命题与证明、测试、内部审阅、正文、表格、插图及文献检索。智能体检验了设计的逻辑，并在 Lean 4 中证明了其性质，作者独自无法完成这些工作。作者确定研究问题和范围，就设计与建模作出决策，决定论文提出哪些论断，批准文本并对内容负全部责任。机器验证的结果不依赖对 AI 工具的信任。Lean 4 内核检查每个证明，构建过程仅接受 \code{propext}、\code{Classical.choice} 和 \code{Quot.sound} 三个公理，独立内核再次检查构建结果（第~\ref{sec:11} 节）。任何内核都不会检查每项 Lean 命题是否与英文正文表意一致，也不会检查模型是否符合设计。AI 智能体审阅了这种对应关系，这也是读者应当检查的部分。每条参考文献均已对照原始来源核实。
+
+\section{性质与结果}\label{sec:5}
+
+状态：\textbf{已证明}指在模型中经过机器验证，并以第 3 节的假设为前提。\textbf{部分}指该性质的一部分已证明，其余部分已明确列出。\textbf{缺失}指尚未建模。任何状态都不是关于已部署的代码的断言。
+
+\subsection{概要}\label{sec:5.1}
+
+表~\ref{tab:status} 给出每项性质的状态。
+
+\begin{table}[tbp]
+\centering\small
+\caption{十二项性质及其状态。每个标识符均链接到第~\ref{sec:5.2} 节中的相应结果。}\label{tab:status}
+\begin{tabularx}{\linewidth}{@{}L{0.05\linewidth}L{0.27\linewidth}Y@{}}
+\toprule
+\textbf{ID} & \textbf{性质} & \textbf{状态} \\
+\midrule
+\hyperref[res:P01]{P01} & 内容保密性 & \stproved{}（符号模型） \\
+\hyperref[res:P02]{P02} & 拆分托管分离性 & \stproved{}，对于所有者根密钥，前提是直接确认落在 K 当前执行的期限内（A8，限制 7.4） \\
+\hyperref[res:P03]{P03} & 密码学时间绑定 & \stproved{}，在 Q 下时间条件为 K 的 G（A4） \\
+\hyperref[res:P04]{P04} & 释放授权 & \stproved{}，适用于 K 及时记录其直接确认的所有者 \\
+\hyperref[res:P05]{P05} & 受益人隔离 & \stproved{}，前提是申领绑定诚实，否则见限制 7.3 \\
+\hyperref[res:P06]{P06} & 所有者恢复 & \stproved{}，采用 L2W 和 PSWE（没有 L2W 时有反例），所有者根密钥同 P02（限制 7.4） \\
+\hyperref[res:P07]{P07} & 原子换钥 & \stproved{}，采用回滚规则 RLB 和暂停规则，有回执可供重试 \\
+\hyperref[res:P08]{P08} & 续期与撤销 & \stproved{} \\
+\hyperref[res:P09]{P09} & 抵抗重放与降级 & \stproved{} \\
+\hyperref[res:P10]{P10} & 活性与可用性 & \stproved{}，表述中有两项限制，E 指期限规则实施前已有的早期所有者，S 指唯一的设备落入知道密码的人手中。drand 永久停止见限制 7.6 \\
+\hyperref[res:P11]{P11} & \HV{} 的后量子安全性 & \stproved{}，所有者根密钥同 P02 \\
+\hyperref[res:P12]{P12} & 对算法的依赖 & \stproved{}（符号模型），静态存储结果和 K 未被攻陷时的城堡结果对满足剩余契约的所有算法成立（第 8 节）。算法满足契约这一点或引自文献，或作为假设。Q 与格假设失效并存见限制 7.7 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{各项性质的结果}\label{sec:5.2}
+
+\paragraph{P01，内容保密性。}\phantomsection\label{res:P01}
+即使敌手具备 CopyH、网络、不含 $S_K$ 的 K 数据库副本、猜中的密码、已过去的所有时间锁轮次以及 Q，也推导不出任何目标，不能得到 $F_g$ 或任何份额 B，无论是受益人的还是第 2 级的（\leanq{Baseline}{baseline_rest_and_exit}，来自 \leanq{RestAndExit}{rest_and_exit}，四个布尔条件共 16 种组合，接收方关卡有效，$S_K$ 未泄露，未使用纯经典密封）。闭包根据设计所写的推导规则计算。这些规则是否完整覆盖设计，属于建模判断。在 \leanmod{RestAndExit} 中，原子 \code{v} 表示由密码派生的信封分量，与设备校验值 $v$ 不同。有了 $F_g$，再有这个分量或已开启的第 2 级份额 A 中任一项，即可获得所有者根密钥（\lean{owner_root_fg_v}、\lean{owner_root_fg_shareA}）。受益人份额 B 和已开启的份额 A 可通过受益人密钥得到包密钥。轮次到来前，单靠该份额 B 无法获得受益人密钥（\lean{share_b_ben}）。这些是充分组合与具体反例（\lean{fg_alone}、\lean{password_alone}），未对所有最小攻陷集分类。在只有一个包的模型中，受益人密钥能打开该受益人的包，不能打开所有者的任何资料（\lean{ben_key_scope}，受益人之间的隔离见 P05）。在上述情形下，不含 $S_K$ 的 K 数据库副本无法给出所有者根密钥（\lean{storage_key_needed}）。
+归约到标准假设及检查所有派生标签仍待完成。我们检查了第~\ref{sec:9.1} 节中的两个密码标签。
+
+\paragraph{P02，拆分托管分离性。}\phantomsection\label{res:P02}
+对于服务商无法更改其代码的原生客户端，任何单一服务商都无法通过已建模的服务器路径获得所有者根密钥（\leanq{ApprovedArchitecture}{architecture_claim1}、\leanq{DecryptionCapabilities}{no_single_provider}），前提是满足该定理的运行条件，即无遗留记录、无运营方存储、H 不具备 K 的运行环境，且符合凭据分离条件 OP1 和 OP2。内容与受益人密钥见 P01 和 P05。一个位置只有在能更改客户端代码，或持有 H 的记录且同时具备 K 的运行环境或 K 的 SQL 和秘密时，才可获得根密钥（\leanq{CredentialPlacement}{reaches_iff}）。面对具有 CopyH 的被攻陷的 H，对于使用原生应用且从不解锁被 H 篡改的 PWA 的所有者，只要 K 未被攻陷，所有情形在经典条件和 Q 下都能守住（\leanq{Baseline}{baseline_castle}）。城堡不包括 K 的第 2 级释放。\HV{} 的组合可达性将它作为被攻陷的 H 的一条路径加入（\leandef{Baseline.reachBaseline}）。在 A8 下，包括 H 未事先持有根密钥或已释放的第 2 级份额 B 且一次直接确认落在 K 当前执行的期限内，无论在经典条件还是 Q 下，模型中都没有路径可获得所有者根密钥或在到期释放前获得受益人密钥（\leanq{Baseline}{baseline_owner_root}）。在城堡之外，H 只剩第 2 级这条路径（\lean{baseline_h_only_level2}）。模型中的路径是否囊括设计的全部路径，属于建模判断。超出该时间见限制 7.4。
+明确列出的最小攻陷集（\leanmod{MinimalSets}）。对于在世且通过原生应用确认的所有者，考虑 H 主机、H 数据库副本、K 一方、路径控制、Q、猜中的密码和已过去的份额 A 轮次的全部组合。敌手能获得所有者根密钥或在到期释放前获得受益人密钥，当且仅当它掌握 H 的数据（主机或副本）和 K 一方，并且另有猜中的密码、Q 或已过去的轮次之一（\leanq{MinimalSets}{baseline_reach_iff}）。按设计 K 持有 $F_g$ 及全部份额 B。任何单一攻陷都无法达到任一目标（\lean{no_single_compromise}、\lean{k_alone}、\lean{h_alone}）。最小集是 \{H 主机，K\} 和 \{H 数据库副本，K\}（\lean{pair_host_k}、\lean{pair_copy_k}、\lean{pairs_minimal}），即便如此仍需猜中密码、具备 Q 或等待时间过去（\lean{pair_needs_more}）。7.4 的第 2 级路径及限制 7.2 和 7.3 不在该模型内。
+
+\paragraph{P03，密码学时间绑定。}\phantomsection\label{res:P03}
+在经典条件下，份额 A 在相应轮次到来前保持关闭。在 Q 下所有轮次立即开启（\leanq{ReleaseGate}{q_today_open}），达到门限数量的 drand 运营方也能做到这一点（\leanmod{Availability}，见下文）。在 \HV{} 中，Q 下仍然有效的时间条件是 K 的 G，而不是时间锁。只要 K 已记录的一次确认仍在窗口内，就不会释放（\leanq{ReleaseGate}{gateG_live_owner}，窗口为 $P + L_K$，见 \leandef{PresenceRules.gOpen}）。这依赖 A4。
+drand 门限的形式化表述：达到门限数量的运营方串通，可像 Q 一样开启所有份额 A 轮次。这没有增加路径。只要所有者在世且通过原生应用确认，即使再加上一次单一攻陷，按 \leanmod{MinimalSets} 中不含第 2 级的路径，仍无法获得所有者根密钥或在到期释放前获得受益人密钥（\leanq{Availability}{drand_collusion_plus_single}）。对于所有者根密钥，第 2 级增加了 A8 对直接确认的条件，与 P02 相同。即使所有时间锁都开启，G 仍有效（\lean{g_holds_with_open_timelock}）。drand 停止属于可用性问题（P10）。
+
+\paragraph{P04，释放授权。}\phantomsection\label{res:P04}
+面对被攻陷的 H，无论 H 保持沉默还是拒绝确认，无论在经典条件还是 Q 下，只要使用原生应用的所有者以短于期限的间隔主动确认或响应提醒，且 K 及时记录其 D，就能阻止释放（\leanq{Baseline}{baseline_release_native}、\leanq{PresenceRules}{release_native}）。网络可能丢弃 D，延迟通知只能告知所有者。除此以外 H 无法阻止 D。K 只凭设备证明就接受 D，因此即便 H 同时拒绝所有者登录，也属于 H 拒绝确认的情形（\leanq{CheckInGate}{device_only_deny_is_block}、\lean{device_only_release_native}），而没有设备密钥的 H 无法让 K 记录 D（\lean{server_never_records}）。对于主动确认的所有者，阻止释放的充要条件是间隔短于 $P + L_K$（\lean{baseline_spontaneous_iff}）。对于所有者根密钥，A8 要求在 $P$ 内直接确认（P06）。周期模型检查一名所有者的首个周期，若 H 阻断而所有者守住，还检查仅以 D 为依据的后续周期。L 的每次提醒，包括阶梯提醒日的提醒，都在 K 开启前到来。按小时计时，只要接收时刻为任意整点、偏移固定、延迟非负且小于 120 小时，均以整小时计，且 $P$ 至少为 15 天，结论同样成立（\lean{every_reminder_in_time}、\lean{reminders_in_hours}）。按天计的模型中，提醒所需的名义宽限期是 10 天（\lean{reminders_need_ten}，P10）。按小时计的证明使用 H 阶梯式提醒当前采用的 16 天。关机设备上的调度、时区变化、通知送达和所有者反应不在证明范围内。H 无法改变期限，过时的更改会被拒绝，设备绝不采纳旧版期限（\lean{server_cannot_change}、\lean{stale_change_refused}、\lean{seq_monotone}、\lean{adopt_never_back}）。H 拖延时仍能记录直接确认。每次操作依次为在场操作、D、H 负责的部分（\leanq{PresenceRecording}{ordered_checkin_recorded}）。若按早期顺序先读取 H，确认就会丢失（\lean{read_before_prompt_loses}）。在 G 的释放窗口下，若 K 在开始与提交之间记录确认，且提交落在新窗口内，提交会被拒绝（\lean{checkin_between_refuses_commit}）。若 K 的时钟早于其记录的最新时间，则开始和提交均被拒绝（\lean{clock_below_mark}）。当 K 没有期限记录时，30 天的默认值不会使释放早于采用至多 30 天期限时的释放（\lean{default_not_earlier}）。这些组件之所以存在，是因为缺少它们时，H 能造成所有者缺席（\leanq{ReleaseGate}{h_forces_absence}），而沉默的 H 能使单独的直接确认失效（\leanq{SilentServer}{silent_defeats_o1}）。若 D 需要 H 控制的服务的登录凭据，拒绝提供该凭据的 H 就能在所有者持续确认的情况下，于窗口结束时获得资产（\leanq{CheckInGate}{credential_deny_releases}）。
+G 适用于每次受益人授权，无论指定邮箱还是默认邮箱，绝不适用于所有者租约、第 2 级恢复或所有者自身操作（\leanq{AuthorityState}{grant_scope_every_grant}、\lean{grant_scope_owner_not_gated}）。拒绝时保留申领（\lean{claim_retry_keeps_claim}）。若开启时间 $e$ 不变且不晚于截止时间，在 $e$ 重试能通过 G 这一项检查（\lean{claim_retry_completes}）。对于截止时间 $d$ 有限的有效申领，设 $t$ 为关卡检查时间，$u\geq t$ 为最后一次截止时间检查时间。两项时间检查均通过当且仅当 $e\leq t\leq u<d$（\lean{claim_retry_window}）。在 $u=d$ 时，截止时间检查失败。
+
+表~\ref{tab:assumptions} 区分这些检查与申领人决定重试的行为。关于期限记录（\leanmod{FirstPeriod}），D 只记录在场，从不写入期限（\lean{first_period_presence_recorded}）。只有所有者发起期限更改，由已登记且活跃的设备用 K 当前序号签名并经 H 准入，期限才会到达 K。若 K 尚无记录，这就是首个期限（\lean{first_period_owner_change}）。未经 H 准入就不会写入任何期限，包括首个期限（\lean{first_period_needs_admission}）。H 和不满足已登记且活跃条件的设备都不能写入期限（\lean{first_period_server_cannot_set}、\lean{first_period_inactive_cannot_set}）。若两台设备竞争首次更改，K 保留第一个，拒绝使用过时序号的第二个（\lean{first_period_first_wins}）。在更改获准入前，K 无期限记录，两个窗口都采用 30 天的默认值（\lean{first_period_default_until_change}）。H 可拒绝准入，此时保留 K 现有的值或默认值，应用显示 K 的值。H 不能写入期限。
+
+\paragraph{P05，受益人隔离。}\phantomsection\label{res:P05}
+每项包分配在每个释放代获得新的受益人密钥。此处“当前”指为授权选定的代。交接期间 K 可同时持有已发布集和后继集（A1）。K 一旦发布，就不再保留早于该代的任何份额 B（\leanq{ReleasePublication}{retired_below_pub}）。若授权提交时重新检查 H 的当前授权，已撤回的包就不会释放（\lean{withdrawn_never_released}）。K 将每次授权密封给与申领会话绑定的接收方密钥（\leanq{GrantSuite}{grant_bound_to_current_key}）。在诚实绑定下，受益人读取的每个包都分配给该受益人、属于当前代且已释放（\leanq{BeneficiaryIsolation}{isolation}），所有这些包也都包含在该受益人读取的内容中（\lean{delivered}）。实际交付与密文处理是后续步骤，授权规则检查套件和对当前密钥的绑定。无论如何绑定，都无法读取未释放的包和早期代的封装（\lean{unreleased_never_read}、\lean{old_generation_never_read}）。被攻陷的 H 若将每个到期申领绑定到自己的密钥，恰好能读取当前代已释放的包（\lean{diversion_scope}）。这就是限制 7.3，时间上受 G 约束。
+待解决事项：除 A7 外没有。后者是已声明的限制 7.3，不是待证义务。模型按所有者每次缺席释放一次处理，未对按包部分释放建模。
+
+\paragraph{P06，所有者恢复。}\phantomsection\label{res:P06}
+即使用新根密钥换钥，第 2 级份额仍可恢复（\leanq{Level2Generations}{fresh_rekey_current_recovery}、\lean{recover_shareA}）。相应轮次到来前，模型中的经典时间锁不给出任何内容（\lean{before_round_nothing}）。
+没有 A8 的反例。在 Heritage 1.0 之前的设计中，K 凭所有者访问令牌、H 的回读和目标密钥自身的证明释放第 2 级份额 B，没有自己的时间条件、已登记设备票据或否决权。G 不适用于第 2 级。令牌不能限制被攻陷的 H，因为 K 自己会在每次在线回读时把所有者的持有者令牌转发给 H。第 2 级份额 A 每个密钥代写入一次，用时间锁锁定至约一个间隔后，因此 H 能在上次密钥更改后经过一个间隔时打开它。模型让 H 在任一时刻都持有令牌，这是由代码推断的，未经测试。于是，无论所有者如何确认，被攻陷的 H 在经典条件下从上次密钥更改后一个间隔起就能获得所有者根密钥，在 Q 下则立即可得（\leanq{Level2Route}{h_reaches_root}、\lean{h_reaches_root_q}，计入时间见 \leanq{Level2Wait}{today_after_lock}、\lean{today_q}）。这一发现经代码确认，因而 \HV{} 增加了 L2W。若 K 采用类似 G 对授权所施加的时间条件，就能为直接确认到达 K 的所有者阻断此路径（\lean{k_gate_blocks_live}），代价是丢失全部设备的所有者须等待（\lean{k_gate_honest_after_window}）。
+
+\HV{} 的第 2 级等待（L2W）。K 的时间达到 $T_K = \mathit{base}_K + W_2$ 前，K 拒绝第 2 级。$\mathit{base}_K$ 是 K 自己记录的三个时间中最晚者：最近一次直接确认、最近一次释放代提交（也是 G 的时间来源）及 K 记录的所有者最近一次密钥代激活，包括后来回滚的激活。这样回滚绝不会使 $T_K$ 提前（\leandef{Level2Wait.baseK}，设计中的一个公式。模型将该时间作为参数，它与轮换轨迹的联系不在轮换模型内）。$W_2$ 是 K 当前执行的期限。K 记录获准入的更改后，该期限为所有者的间隔，即 15、30、60 或 90 天，尚无记录时为 30 天（\lean{no_period_wait}、\leanq{PresenceRecording}{default_not_earlier}、\leanq{FirstPeriod}{first_period_default_until_change}）。第 2 级份额 A 的到期时间 M 是另一个日期，应用在准备密钥代时确定它，确认不会改写它，K 也不读取它。在经典条件下，被攻陷的 H 恰好从 M 和 $T_K$ 中较晚的时刻起能获得根密钥，在 Q 下则恰好从 $T_K$ 起可得（\lean{root_iff}、\lean{root_q_iff}）。激活项使 $T_K$ 不早于激活时间 + $W_2$，因此仅当 M 晚于该时刻时才会增加等待时间，例如所有者缩短期限后（\lean{m_no_extra_wait}）。对于设备尚未确认的所有者，激活项也会在激活后 $W_2$ 内封闭该路径（\lean{wait_after_activation_closes}）。在 $W_2$ 内直接确认可在经典条件和 Q 下封闭该路径（\leanq{Level2Wait}{wait_recent_d_closes}、\lean{wait_punctual}）。H 无法阻止确认到达 K，因为 K 只凭设备证明就接受 D（\leanq{CheckInGate}{device_only_root_closed}）。在 M 前，份额 A 只在经典条件下封闭该路径（\lean{shareA_closed_before_maturity}）。较晚的记录，即使是没有混合设备密钥时在 Q 下伪造的记录，也只会推迟开启（\lean{later_d_never_opens}）。一旦 K 的时间达到 $T_K$（从完整的 $\mathit{base}_K$ 起算，而非仅按最近一次直接确认计算），被攻陷的 H 就能获得根密钥，经典条件下还须份额 A 已开启，在 Q 下则立即可得（\lean{wait_reachable_after}、\lean{wait_reachable_after_q}）。与城堡组合的结果见 \leanq{Baseline}{baseline_owner_root}。设计采用最短等待时间。因此，迟到但仍在阶梯式提醒期内的所有者，在 G 尚未开启时就已面临风险。风险期为提醒期内自 $T_K$ 起的部分，经典条件下还须份额 A 已开启。若直接确认之后没有更晚的 $\mathit{base}_K$ 项，且份额 A 至迟在到期日开启，该时段从到期日延续到迟来的确认（\lean{wait_late_owner_exposed}、\leanq{Baseline}{baseline_level2_late_limit}），即限制 7.4。把阶梯式提醒期计入等待可封闭这段时间（\lean{var_same_as_g}、\lean{var_late_owner_safe}），但该变体未获采用。单凭 H 的应答不会改变 K 的任何记录。若 K 未记录新的 D、释放代提交、激活或期限，则原 $T_K$ 仍有效。若 K 记录不同期限，则重新计算 $T_K$，沿用同一 $\mathit{base}_K$ 并采用新期限。即使没有 D，K 记录的释放代提交也会移动 $\mathit{base}_K$。K 未记录 D 时，应用显示一条不同的消息（延迟通知），按 K 的回执安排的 L 提醒仍沿用 K 的到期日。其中两次在按已记录确认计算的到期日之前到来，若 $T_K$ 因 $\mathit{base}_K$ 中较晚的一项而推迟，则可能有更多提醒先于它到来（\lean{wait_reminders_before}）。若 $\mathit{base}_K$ 没有更晚的项且份额 A 至迟在到期日开启，后一次确认只得到 H 应答的所有者会以为自己没有迟到，此时第 2 级却已开启（\lean{lost_d_gap_wait}）。
+
+\HV{} 的密码交换（PSWE）。第 2 级在 K 的代生命周期的 Auth 步骤更改登录密码，即份额 B 释放且候选代准备完毕后、激活前。若尝试在该步骤前结束，登录密码不变。客户端不会把存储的 $K_{\mathrm{owner}}$ 重新封装到仅登录接受的密码下。模型（\leanmod{PsweOrder}）包含登录密码与活跃代的信封密码，二者不同时称为所有者密码分离。按早期顺序，若在登录密码更改和激活之间结束，就会发生分离（\lean{today_split}）。按 PSWE 顺序，在登录调用前写日志标记，恢复执行时检查结果，仅在 \code{AUTH_COMMITTED} 后激活。在所建模的序列中，恢复执行先于任何关闭，因此无论在哪个点中断、登录调用有何结果，都不会留下密码分离（\lean{pswe_no_split}）。在标记前结束则两个密码均不变（\lean{pswe_end_before_auth}）。自标记起，尝试结束时要么已用新密码激活，要么两个密码均不变（\lean{pswe_after_auth}）。所有情况下所有者自己的密码都能打开保险库（\lean{pswe_owner_opens}）。获准入的第 1 级换钥从候选代开始，略过第 2 级释放。按相同的日志与恢复执行规则，每个前缀恢复执行后的密码状态都与多一步的相应第 2 级前缀相同。两个密码一致，所有者的密码能打开保险库（\lean{pswe_level1}）。模型假设恢复执行所需的设备和会话可用。
+
+没有重新对齐时，控制所有者电子邮箱的人可在上述顺序之外设置登录密码，造成所有者密码分离（\lean{outside_split}，登录服务已声明的残余风险）。但单独更改登录密码，即使在已登记设备上，保险库也保持关闭（\lean{no_realign_vault_closed}）。若从存储的密钥重新对齐，就会打开保险库（\lean{stored_key_realign_opens}）。模型涵盖 Heritage 客户端按该顺序执行的一次尝试。第 2 级模型中，失败的登录调用在截止时间后不再重复。
+
+第 2 级 PSWE 的关闭。尝试截止后，候选代至多保持开放至 K 激活。激活前，以下事件中最早发生的一项会使 K 在持有所有者锁时永久关闭候选代，无论其处于开放还是安全暂停状态：G 接受的受益人授权、L2W 接受的第 2 级、所有者密钥操作，或 K 尚未记录 \code{AUTH_COMMITTED} 时由尝试设备给出的经证明的否定结果。若在激活前终止关闭，K 为未改变的代恢复活跃头记录。截止后，若所有者密钥操作与原始绑定匹配且活跃代未变，该操作可以触发关闭。K 只在有经证明的肯定结果时才记录 \code{AUTH_COMMITTED}，即在尝试设备上输入的同一个密码先通过尝试的本地验证器，随后取得新密码的登录会话。肯定结果和激活都绑定到该会话。K 在一个事务内记录肯定结果和激活。H 凭 K 的激活回执无须尝试设备即可完成候选代，每一步都询问 K，若 K 已回滚就停止。模型允许在激活后、K 记录数据库切换前回滚（P07）。实现中，另一项由 K 准入并提交的第 2 级请求可在 H 切换前触发该回滚。此时 K 撤销临时目标设备（P08）。标记前的尝试在截止时结束，两个密码都不变。模型（\leanmod{PsweClosure}）：除受理新请求以外的关闭事件（尝试设备签名的拒绝、密钥操作或到期分发）不改变已释放的第 2 级份额 B 列表（\lean{closure_no_release}）。若受理新请求的时间不早于截止时间且不早于 $T_K$，就会关闭旧候选代并获得自身的释放（\lean{decided_intake_ends_block}）。诚实的 H 在 K 启用恢复请求的在场记录，此时每次交付都发生在 G 计入该记录后判定已到期的时刻（\lean{deliv_after_due}）。G 自身没有在场项，因而面对被攻陷的 H，界限仅由 G 决定，与没有候选代时相同（\lean{deliv_after_g_compromised}）。早于 \code{dueAt} 的分发事件、早于 $T_K$ 的请求受理以及截止前的拒绝或密钥操作均不改变状态（\lean{early_events_inert}）。一次新的密码登录不等于肯定结果。若登录密码更改未生效，旧密码就能登录，候选代会据此激活（\lean{amr_reverse_split}）。若肯定结果优先，在得到肯定结果后丢失设备的尝试就会阻断流程且没有时间限制（\lean{asWritten_unbounded_positive}）。以激活为分界，截止后的首次到期分发会结束任何尚未激活的候选代，无论有无肯定结果，自 $T_K$ 起的新第 2 级也一样（\lean{decided_due_ends_block}、\lean{decided_intake_ends_block}、\lean{decided_closes_after_positive}）。随后尾部流程无须设备即可完成，Auth 和信封都使用新密码（\lean{pswe_tail_device_free}）。若关闭事件先到，所有者密码就会正向分离，之后的尾部流程不再改变任何内容（\lean{pswe_tail_rollback_race}、\lean{pswe_tail_stops_after_rollback}）。安全暂停中的候选代若丢失设备，原本也会阻断流程且没有时间限制（\lean{asWritten_unbounded_hold}），现会在截止后的首次到期分发时关闭（\lean{decided_hold_closes}）。一旦 K 持有肯定结果，就拒绝经证明的否定结果（\lean{decided_negative_before_pos}）。有了绑定的肯定结果，所有轨迹上都不会出现所有者密码反向分离（\lean{bound_no_reverse_split}）。仅有时间流逝不会结束任何流程。若处理到期分发时已达到截止时间和 G 的开启时间，候选代要么已用新密码完成，要么已关闭（\lean{decided_bound_both_directions}）。在所述的延迟重启轨迹中，肯定结果和激活使用本次登录的会话，截止后重启不会把真实的肯定结果变成关闭（\lean{decided_late_restart}）。这只是一条轨迹，并非一般性结果。模型以关闭表示 K 的回滚，以一个事件表示无设备完成。K 的事务边界来自对实现的阅读。登录密码更改生效后再关闭，会留下所有者密码正向分离，即登录使用新密码，信封仍使用旧密码。自 $T_K$ 起可启动新的第 2 级（\lean{closed_recoverable}）。该尝试完成后会再次设置两个密码，这是根据新尝试的 PSWE 顺序和届时有效的 $T_K$ 作出的设计预期，并非已得结果，该引理没有证明这一点。这是已声明的残余风险。
+
+两部分的组合（\leanmod{Level2Machine}）。把第 2 级路径表示为一个状态机，敌手能按任意顺序、在任意时间安排事件（身份批准、K 释放、客户端开启份额 A、候选代、日志标记、登录调用、激活、停止链接、到期、安全暂停、K 关闭）。仅信任 K 与 Heritage 客户端的守卫条件，关闭自身的守卫条件取自 \leanmod{PsweClosure}。该状态机容许在标记后、激活前的任何时刻关闭，是一种过近似。关闭的守卫条件在 \leanmod{PsweClosure} 中检查，该模型假设 Auth 服务诚实。在每条轨迹上，K 只在 $T_K$ 或之后释放份额 B，不读取 M（\lean{release_after_tk}）。份额 A 只能在轨迹中的释放事件之后开启，经典条件下还须在 M 或之后（\lean{open_after_m}）。候选代需要根密钥，因此具备两个份额（\lean{candidate_needs_both}）。已结束的尝试保持两个密码不变且候选代未激活（\lean{ended_not_split}）。所有者密码仅在登录调用与激活之间或登录密码更改后又关闭时才会分离（\lean{split_only_authDone}）。停止、到期或暂停均不会结束登录调用与激活之间的状态，激活使两个密码一致（\lean{authDone_no_end}）。K 只在标记后、激活前关闭，已关闭的候选代绝不激活（\lean{close_before_activation}、\lean{closed_never_activated}）。份额 B 一旦释放，停止链接即被拒绝（\lean{stop_refused_after_release}）。H 的身份检查和等待窗口不计作屏障。
+
+\paragraph{P07，原子换钥。}\phantomsection\label{res:P07}
+对可用的存储执行所有者换钥的激活步骤后，存储仍可用（\leanq{RekeyInterruption}{activateFixed_usable}）。从任何可用存储开始，按任意顺序、用任意索引执行任意有限步骤序列，在任意点中断，存储都仍可用（\lean{runFixed_usable}、\lean{runFixed_prefix_usable}）。\HV{} 有两个提交点，即 K 激活和数据库切换，并采用回滚规则（RLB）。K 记录数据库切换并给出签名回执为一步，消耗该回执的数据库切换另为一步。回执在应用前可能丢失。轮换待完成时，K 的第 2 级接受活跃代，在 K 激活后、给出回执前还接受该次激活所取代的代。回执一旦存在，K 就拒绝被取代的代并返回回执。客户端预留数据库报告为当前的代。从初始状态起的每条轨迹，无论有多少次轮换、是否重复或交错、是否使用过时或相互竞争的代号、在何处中断或中止，都使第 2 级保持可用，或立即可用，或在 K 拒绝并给出回执且数据库切换后可用（\leanq{RekeyCommit}{rekey_commit_usable}）。轮换之间两个存储对当前代的记录一致（\lean{rekey_commit_agree}）。从任意可达状态开始，模型中不中断的第 2 级尝试至多经上述一次重试，恰好释放一次第 2 级份额 B，结束任何待完成轮换，使两个存储处于同一代（\lean{rekey_commit_level2}、\lean{level2_ends_rotation}）。拒绝可能发生在数据库仍指定上一代时的预留阶段，也可能发生在提交该代的早先预留时。两种情况下 K 都返回回执而不释放份额 B。连续执行应用回执、预留活跃代和提交三个步骤，就会释放一次并结束轮换，两个存储都处于该代（\lean{rekey_receipt_retry}）。K 提交时只依据自己的记录作决定，无须 H 的声明。在 K 激活前，中止轮换。对于被取代的代，若没有回执就回滚（K 回到该代，丢弃候选代，数据库保留当前代，K 不为此次轮换出具回执），若已有回执就拒绝并附回执。对于活跃代，已有回执时完成轮换。回执一旦存在，任何提交都不会使 K 回到其他代（\lean{no_rollback_after_receipt}）。若数据库在第 2 级预留与 K 提交之间切换，回执之后再回滚就会使第 2 级不可用（\lean{rollback_needs_receipt_check}）。模型还假设 K 对每名所有者一次只进行一次轮换，每次轮换为下一代激活一次，数据库在 K 激活后既不丢弃也不替换候选代（其 saga 只向前推进，每次转换都带 K 的回执），客户端在候选代持有份额 A 后即索取回执（回执请求）。包托管随新根密钥更新（\leanq{PackageEscrows}{rekey_escrow_root}、\lean{rekey_old_root_opens_nothing}）。
+安全暂停。在 Heritage 1.0 之前的代码中，H 能暂停轮换（\code{SAFETY_HOLD}）。暂停期间，H 拒绝第 2 级、新密钥操作及经 H 的确认，只有发起轮换的设备能解除暂停，因此设备丢失后暂停就永不结束（\leanq{RekeyHold}{code_hold_permanent}）。\HV{} 的暂停规则以两种方式结束暂停。解锁时，轮换设备本身在 Auth 调用前中止，凭其日志恢复执行，在 K 激活后完成。另一台已登记设备只能在 Auth 调用前中止，或在调用时有经证明的否定结果时中止。任何设备中止后都不会留下已改变的 Auth 密码（\leanq{HoldGrant}{device_abort_safe}、\lean{other_device_rules}、\lean{device_abort_ends}）。没有该设备时，K 在持有所有者锁时依据自身记录，在 L2W 接受第 2 级、活跃设备执行新的密钥操作或 G 判定受益人授权到期时，结束已暂停或因设备丢失而停滞的轮换。K 激活前中止，激活后回滚，K 记录数据库切换后则完成。H 只应用 K 的回执（\leanq{HoldGrant}{level2_trigger_ends}、\lean{keyop_ends}、\lean{grant_trigger_delivers}）。未结束的第 2 级登录密码更改绝不与待完成的所有者轮换并存。第 2 级提交在释放第 2 级份额 B 前按 L2W 决断轮换（\lean{level2_trigger_ends}），而登录密码更改仅在该释放之后才开始（PSWE），因此关闭更改时没有轮换需要决断。期间 K 也不准入新的所有者轮换。预留第 2 级因子期间，每名所有者只有一个已准备的预提交，候选代实体化后则检查是否有活跃头记录，而候选代使头记录保持待完成。这是 K 的代码行为，并非模型步骤。K 先决断再比较设备指定的代，因此在中止或回滚后该设备通过检查（\lean{decide_then_cas}）。对于待完成或暂停的头记录，K 也记录所有者的直接确认，只记时间。在 K 激活和轮换结束之间，若来自活跃设备绑定，K 也接受被取代的代。因此，指定 H 提供的代的设备在每个时点都能记录确认（\lean{presence_accepts_served}），确认不会改变轮换或授权（\lean{checkin_time_only}）。所以，只有所有者已停止确认时，授权才会结束暂停的轮换。若 K 在所考察时刻之前的窗口内记录了所有者最近一次尝试，就不会发生释放（\lean{always_no_release_while_checking_in}），且授权不释放第 2 级份额 B（\lean{grant_no_share_b}）。包含暂停的每条轨迹仍使第 2 级可用（\lean{hold_usable}、\lean{full_presence_usable}）。有一项已声明的限制：要推进流程，需要有人重试触发操作，而被攻陷的 H 可以扣住它（\leanq{RekeyHold}{hold_needs_h}）。
+
+重试定理涉及代的选择，抽象掉请求标识、挑战和时间检查。代码在新预留或替换时以及提交时重新检查窗口。回滚不会从 L2W 中抹去激活时间（P06）。模型也抽象掉了 K 在普通所有者轮换激活期间保留并在完成时停用的释放数据。
+
+\paragraph{P08，续期与撤销。}\phantomsection\label{res:P08}
+在设备模型中，经 H 的签名确认推进释放代（\leanq{AuthorityState}{checkin_supersedes}）。在交接模型中，K 在发布时停用先前的份额 B（\leanq{ReleaseCoverage}{atPublish_old_retired}，A1）。K 的普通撤销需要所有者的另一台已登记且活跃的设备，H 无法撤销（\leanq{PresenceRules}{server_cannot_revoke}）。以新根密钥换钥后，旧数据无法给出当前根密钥（\leanq{Level2Generations}{fresh_rekey_old_data_misses_current_root}）。
+更改信封密码会在 K 产生新的权威代（A3）。此后，无论 H 是否可用，旧密码都无法在其他设备上记录确认。新密码只须借助 H 一次，以后不再需要（\leanq{PresenceRecording}{old_password_after_change}、\lean{new_password_needs_h_once}）。
+
+K 用一个状态组合释放代、权威代、设备集和所有者状态（\leanmod{AuthorityState}）。经 H 的确认获接受时推进代计数器，被拒绝时计数器不变（\lean{checkin_supersedes}、\lean{refused_no_change}）。普通撤销后，被撤销设备的确认会遭拒绝。撤销不会停用签名设备，因此所有者保有一台活跃设备。H 的撤销或设备自我撤销都不改变任何状态（\lean{revoked_refused}、\lean{revoke_keeps_signer}、\lean{server_revoke_noop}、\lean{self_revoke_noop}）。除正在进行轮换的情形外，产生新权威代后，为上一代签名的所有确认均遭拒绝（\lean{stale_after_new_authority}）。所有者轮换尚未完成时，从 K 激活候选代至轮换结束，在场规则也接受针对被取代的代的直接确认，只记录时间（P07）。轮换一旦结束，只接受届时的活跃代（\leanq{HoldGrant}{presence_stale_after_end}）。完成后拒绝被取代的代，回滚后原先的代重新活跃。所有者状态为暂停时全部拒绝（\lean{inactive_owner_refused}）。
+
+普通登记或重新绑定需要已登记且活跃的设备出具的票据。被攻陷的 H 即使持有令牌和自己的回读也无法登记设备。K 拒绝凭已撤销设备的票据登记（\leanq{DeviceLifecycle}{server_cannot_enroll}、\lean{revoked_cannot_sign}）。在 A6 下，与撤销竞争的确认要么在撤销前记录，要么遭拒绝，绝不会在撤销后记录（\lean{race_checkin_revoke}、\lean{after_revoke_nothing}）。
+
+第 2 级尝试所用的设备即目标设备，从尝试完成起到 K 记录轮换已提交为止，在 K 处为临时设备，绑定到其自身操作。此后不能回滚。按规则，K 上所有需要活跃设备的检查均拒绝临时设备，只有其自身操作的步骤才接受它。K 在提交事务内使其活跃，在此前作出任何终局决定的同一事务内将其撤销（\leanmod{Level2TargetBinding}）。模型展示对直接确认和删除这两种一般操作的拒绝，不对候选代的步骤进行认证。若尝试在激活前关闭，无论其目标设备单独发送了什么，G 的基准、$\mathit{base}_K$ 以及 K 处所有者数据都不变（\lean{closed_attempt_moves_nothing}）。另一台活跃设备的直接确认仍计入，并可推进两个基准（\lean{other_device_moves}、\lean{other_status_kept}）。后来回滚的激活仍计入 $T_K$（\lean{activation_counts}）。在候选代开放的每个可达状态中，其目标设备既不能发送直接确认，也不能删除 K 处所有者数据（\lean{provisional_no_general_action}）。例如回滚会撤销该设备，而提交会使其活跃（\lean{provisional_rollback_revokes}）。被撤销的设备绝不会重新活跃（\lean{revoked_final}）。在 Heritage 1.0 之前的代码中，目标设备自候选代在 K 完成起即活跃。已关闭的尝试可推进两个基准，其目标设备可删除 K 处所有者数据（\lean{today_closed_attempt_moves_bases}、\lean{today_target_deletes}）。仅以激活为分界还不够，激活与提交之间目标设备能以设备身份操作，回滚后仍然活跃（\lean{cut_target_acts_before_commit}、\lean{cut_rollback_keeps_target}）。轮换的安全暂停不在此模型内。
+
+在一次第 2 级尝试中，所有者的其他设备至多在提交时变更一次（\leanmod{Level2OtherDevices}）。按规则，在准备候选代之前，只要所有者还有其他活跃设备，就在目标设备上询问哪些设备已丢失。所有者可一台也不标记。绝不根据使用了新安装的应用来推断名单，名单不含目标设备，确定后即固定。K 在提交事务内撤销声明丢失的设备，H 在应用 K 的回执时停用同一批设备。模型将两者合并为一步，将名单视为给定。撤销只作用于设备访问（设备状态、密钥版本、会话族、K 绑定和推送注册），不影响保险库或资产，模型也不含后两者。尝试若在提交前停止，不会使所有者原先活跃的其他设备在 K 或 H 停用（\lean{stop_keeps_k}、\lean{stop_keeps_h}）。模型未包含认证设备的服务。对于所有者从另一台设备在 K 发起删除，模型假设而未证明此次尝试重置密码不会终结其他设备在该服务的会话。D 不需要这样的会话。保留设备的 D 只有在使用当前代后才计入（见下文）。提交后，声明丢失的设备无法直接确认、在 K 删除或经 H 确认（\lean{commit_retired_final}）。在 K 和 H 都活跃且未声明丢失的设备继续活跃，其直接确认仍计入且能推进两个基准（\lean{declared_keeps_kept}）。此次尝试产生新的权威代后，只有当设备使用该代时才计入，和所有设备一样，这需要用新密码经 H 验证一次（\lean{stale_after_new_authority}、\lean{presence_stale_after_end}、\lean{new_password_needs_h_once}）。撤销所有其他设备也会撤销所有者保留的设备（\lean{all_retires_kept}）。在 Heritage 1.0 之前的代码中，目标设备一开启会话，H 就停用所有其他设备，即使尝试随后停止也一样，而 K 一台也不停用。尝试前丢失的设备在提交后仍能推进两个基准（\lean{session_retires_before_commit}、\lean{session_k_keeps_after_commit}）。
+
+将第 2 级恢复作为单个状态机的结果见 P06（\leanmod{Level2Machine}）。其激活产生新的权威代（A3），因此上述结果适用于上一代的设备。
+
+\paragraph{P09，抵抗重放与降级。}\phantomsection\label{res:P09}
+任何授权都不能用经典套件密封，授权绑定到当前接收方密钥（\leanq{GrantSuite}{grant_never_classical}、\lean{grant_bound_to_current_key}）。纯经典密封会在 Q 下被收集利用（\leanq{RestAndExit}{classical_suite_harvest}）。较旧的期限回执会被忽略（\leanq{PresenceRules}{adopt_old_ignored}）。除正在进行轮换的情形外，为旧权威代签名的确认会被拒绝（\leanq{PresenceRecording}{stale_generation_refused}，P08）。
+在 A6 下，活跃设备两次使用同一新挑战，恰好记录一次确认（\leanq{DeviceLifecycle}{one_challenge_once}）。所有者一旦有了混合设备，在 Q 下也无法用伪造票据登记设备，且每次登记都注册混合密钥（\lean{q_after_hybrid_keys_cannot_enroll}、\lean{enrolled_hybrid}）。在早期模型中，若有活跃的经典设备、尚无混合设备，且令牌和回读检查通过，在 Q 下伪造的票据会获准入（\lean{q_before_hybrid_keys_enrolls}）。因此 \HV{} 采用混合设备密钥。
+
+K 与 H 之间的回读、K 的回调和授权结果回执都采用混合签名。每个请求有新的一次性随机数、请求绑定和到期时间，用 ES256 与 ML-DSA-87 签名。在敌手观察、重放或伪造消息的每条轨迹中，每个随机数至多被接受一次（\leanq{ReplayFresh}{nonce_once}），因此重放的消息遭拒（\lean{replay_refused}）。每条获接受的消息都响应验证方发出的请求，并带有该请求的绑定（\lean{accepted_bound}）。每条获接受的消息在经典条件下都是真实的（\lean{classical_only_genuine}），使用混合签名时在 Q 下也是真实的（\lean{hybrid_only_genuine}）。模型将签名与绑定抽象化，密钥轮换和固定值不在其中。
+
+\paragraph{P10，活性与可用性。}\phantomsection\label{res:P10}
+\emph{命题及其两项限制。}（E）早期所有者，即在期限规则实施前已存在的所有者，属于释放设计中的过渡情形。其设备若没有校验值 $v$，在 H 不应答时就不发送确认。若 K 无期限记录，G 使用 30 天的默认值。（S）所有者仅登记了一台设备，且设备落入知道密码的人手中。此人能使所有者持续被视为在场，没有其他活跃设备，所有者便无法在 K 使用普通撤销。结束所有者的登录会话也无法阻止，因为 D 无须登录会话。S 依赖第 3.3 节的设备密钥假设。若无密码，除所有者会话中打开的应用以及 Windows 上以所有者用户身份运行的程序外，设备无法记录任何确认（\leanq{CheckInGate}{app_bound_needs_password}）。在 E 和 S 以外，假设 K 收到在场操作，且当前代的任何校验值都与该代密码相符。正确的在场操作会成功，除非 H 沉默且 $v$ 缺失或过时。成功时返回当前的 $v$。只要设备保留当前的 $v$ 且 K 接受该设备，后续正确操作无须 H。错误密码会失败。此外，拥有另一台已登记且活跃设备的所有者可在 K 撤销丢失的设备，此后该设备的确认均被拒绝，H 不能撤销。无论 H 做什么，从 K 两项记录中较晚的时间算起，窗口一过 G 就开启。若最近一次 D 不晚于代提交且阶梯式提醒期覆盖 $L_K$，G 不会给按时安排的诚实交付增加延迟。只要执行轮换模型的理想化步骤，即有人重试触发操作使其运行（被攻陷的 H 可以扣住此操作，见 P07），所有者第 2 级的份额 B 步骤就能从每条轮换轨迹的任意点完成轮换（\leanq{Liveness}{p10_baseline}，全部确认情形见 \lean{checkin_cases}、\lean{current_v_records}）。两项限制都在模型中出现（\lean{limit_earlier_owners}、\lean{limit_single_device}）。
+
+若 $L_K$ 不超过阶梯式提醒期，且最近一次直接确认不晚于最近一次代提交，G 绝不会延迟诚实交付（\leanq{Baseline}{baseline_no_refusal}、\leanq{PresenceRules}{g_no_delay}）。H 服务中断后，G 至多等待从最近一次直接确认和最近一次代提交中较晚的时间起算的一个窗口（\lean{g_outage_bounded}）。窗口内到达 K 的任何确认都会阻止释放（\leanq{ReleaseGate}{gateG_live_owner}）。因此确认需要所有者的在场操作，唯一无须此操作的发送是在所有者会话中打开的应用更改保险库后触发的（第 2.2 节），由所有者负责保管（第 3.2 节）。其他情况下，没有在场操作就不发送，包括打开界面、启动应用或同步（\leanq{PresenceRecording}{no_gesture_no_d}）。若 $v$ 与当前代密码相符，错误密码绝不会记录确认（\lean{wrong_password_no_d}）。若 $v$ 为当前值，正确密码在 H 不可用时仍能记录确认（\lean{local_check_no_h}）。K 没有期限时采用 30 天的默认值，相对于较短的期限，释放至多延迟 $30 - P$ 天，其中较短期限为 $P$（\lean{default_delay_bounded}、\lean{default_delays_15}）。
+释放连续性。从已发布的代开始，即使所有者中途停止，交接在一次确认的整个过程中也保留一个完整集合（\leanq{ReleaseCoverage}{atPublish_covered}）。与在提交时停用相比，保留先前的集合直至发布不改变在场时间（\lean{presence_same}）。授权仍须等该次在场之后的窗口过去（\lean{no_early_release}）。这些结果涉及覆盖和时间，不涉及交付。
+
+K 或 drand 不可用（\leanmod{Availability}）。drand 停止后，若无 Q 或达到门限的串通，停止后的轮次绝不会开启，因此需要该轮次的释放在任意时刻都被扣住（\lean{drand_halt_holds}）。K 不可用时不释放任何内容（\lean{k_down_holds}）。K 不可用时发送的 D 不会记录。恢复后 G 仍从 K 记录的最近一次 D 和最近一次释放代提交中较晚的时间起算（\lean{p10_baseline}）。若该 D 不早于提交，K 中断时间长于窗口剩余时间，G 就会对被攻陷的 H 开放（\lean{k_outage_opens_g}），直到 K 恢复后所有者的第一次 D 将其关闭一个完整窗口（\lean{k_back_first_d_closes}）。这涉及 K 及时记录 D 的条件（第 9 节）。针对 drand 永久停止，\HV{} 保留信标存储（限制 7.6）。若密封所用轮次不早于首个未发布轮次，密封就永远无法完成（\leanq{DrandFallback}{b_halt_never}）。停止前已发布相应轮次的释放，只要 H 提供服务、K 可用且 G 允许，仍可申领。若 M 早于停止时间、H 提供服务、K 可用且 K 准入请求，轮次 M 过去后第 2 级仍可用（\lean{b_passed_round_store}、\lean{b_level2_store}）。两项限制的细节如下。E，H 沉默时，没有 $v$ 的设备不发送确认（\lean{no_v_h_silent}）。\HV{} 从空白状态启动，排除了早期所有者。S 见第 7.5 节。代绑定依赖 A2 和 A3，均已经代码确认。轮换期间 K 接受的代由在场规则决定（P08）。该阶段未对验证器、$v$ 与该规则的组合建模。若无这些条件，持有设备且知道早期代密码的人就能重新记录确认（\lean{binding_needs_active_verifier}）。
+
+\paragraph{P11，\HV{} 的后量子安全性。}\phantomsection\label{res:P11}
+今天记录的内容日后也打不开受保护目标。即使有 Q，也无法从模型中表示的 \HV{} 材料推导出任何受保护目标（\lean{baseline_rest_and_exit}）。份额 A 按设计开启，结果以理想原语为前提，并依赖组合器假设。K 未被攻陷时，Q 下的结果适用于使用原生应用且从不解锁被 H 篡改的 PWA 的所有者。对受益人资产，条件是 K 如 P04 所述及时记录确认（\lean{baseline_release_native}）。对所有者根密钥，条件是 A8，包括在当前执行的期限内有一次记录在案的直接确认（\lean{baseline_owner_root}）。缺少 \HV{} 的组件时哪些屏障在 Q 下失效，以及每个组件存在的理由，见 \leanmod{QuantumCastle} 和第 6 节。
+\HVc{} 从零账户开始，没有继承的记录或副本。在模型中，每名新所有者完成初始登记时都有一台活跃的混合设备，混合标志已设置。从该状态开始的每条登记轨迹都使所有已注册设备保持混合（\leanq{CleanSlate}{clean_slate_all_hybrid}），因此无论有无 Q，伪造者的设备证明都不会获接受（\lean{clean_slate_no_forged_proof}）。自 \HV{} 启动起，经过任意登记轨迹后这都成立（\lean{clean_start_no_upgrade_window}）。所以 \leanq{DeviceLifecycle}{upgrade_window} 中的经典升级窗口在 \HV{} 中不存在。保留经典设备或以后准入经典设备均超出 P11 范围。
+
+\paragraph{P12，对算法的依赖。}\phantomsection\label{res:P12}
+对于混合 KEM 和混合签名各保留一个安全分量且 AEAD 和 KDF 保持安全的所有情景，无论时间锁和密码哈希是否被攻破，静态存储和唯一出口的结果（\lean{baseline_rest_and_exit}）以及 K 未被攻陷时的城堡结果（\lean{baseline_castle}）都成立（\lean{thesis_of_residual}）。四项契约缺一不可。第 8 节介绍契约、组合器、时间锁情形、配置及 Q 与格假设失效并存的情形，此时当前配置无法维持授权保密性、真实性和保险库的封闭性（\lean{current_three}）。
+
+\section{量子敌手下的城堡}\label{sec:6}
+
+Q 是攻击时可用的、具备密码学实用能力的量子计算机（第 3.2 节）。6.1 的“Q 下”一栏来自 3.3 的假设。6.2 和 6.3 中的陈述是定理。
+
+\subsection{屏障}\label{sec:6.1}
+
+表~\ref{tab:barriers} 列出各道屏障。
+
+\begin{table}[tbp]
+\centering\small
+\caption{\HV{} 的各道屏障及量子敌手对它们的影响。}\label{tab:barriers}
+\begin{tabularx}{\linewidth}{@{}Y Y L{0.3\linewidth}@{}}
+\toprule
+\textbf{屏障} & \textbf{原语} & \textbf{Q 下} \\
+\midrule
+H 处的所有者信封 & Argon2id、HKDF-SHA256、XChaCha20-Poly1305 & 有效 \\
+K 处静态存储的 $F_g$ 和份额 B & K 数据库之外的 $S_K$ & 有效 \\
+传输中的因子、份额 B 和授权 & P-256 + ML-KEM-1024 & 有效（ML-KEM 分量）\\
+包正文和封装 & XChaCha20-Poly1305、AES-256-GCM & 有效 \\
+K 的回执、回读、设备证明 & 经典 + ML-DSA-87，两者均须具备 & 有效 \\
+每个份额 A 的时间锁 & drand quicknet & \textbf{失效}，所有份额 A 立即开启 \\
+登录令牌 & ES256 & \textbf{失效} \\
+WebPKI 证书 & ECDSA & \textbf{失效} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{\HV{} 中仍然有效的保护}\label{sec:6.2}
+
+\begin{itemize}
+  \item 记录的任何内容日后都无法打开模型的受保护目标（份额 A 按设计开启）。所有静态存储均采用对称加密，发送给密钥持有者的全部内容都采用混合保护（\lean{baseline_rest_and_exit}、\leanq{QuantumCastle}{harvest_gives_nothing}）。
+  \item 控制路径的外部人无法获得所有者根密钥或受益人密钥。仅凭 K 一方也无法获得，尽管 K 按设计持有其因子 $F_g$ 和全部份额 B（\lean{q_outsider}、\lean{q_k_platform_alone}）。
+  \item K 未被攻陷时，对于 K 及时记录其原生应用确认且从不解锁被 H 篡改的 PWA 的所有者，释放前受益人资产的结果成立（\lean{baseline_release_native}）。对于所有者根密钥，还要求自 K 记录直接确认起 K 当前执行的期限尚未届满，且 H 未持有该代的根密钥或先前为该代释放的第 2 级份额 B（\lean{baseline_castle}、\lean{baseline_owner_root}、P06、A8）。时间锁失效，但 K 的 G 是不依赖时间锁的时间条件。
+\end{itemize}
+
+\subsection{每个组件存在的理由}\label{sec:6.3}
+
+若缺少 \HV{} 的组件，同一敌手能做到更多（\leanmod{QuantumCastle}、\leanmod{AdversaryCases}）：
+
+\begin{itemize}
+  \item 没有混合回读，凭 H 的记录副本和路径控制即可伪造回读（\lean{q_copy_net}）。
+  \item 没有混合设备密钥，在 Q 下仅凭 H 主机就能获得所有者根密钥（\lean{q_h_host_owner}）。
+  \item 没有 G 和 D，时间锁一旦失效，H 主机就能单独决定受益人授权（\lean{q_h_host_beneficiary}）。在经典条件下，只要拒绝确认达一个期限，也能做到这一点（\lean{h_forces_absence}）。
+  \item 没有 L，沉默的 H 就能击败只在收到提醒时才确认的所有者（\leanq{SilentServer}{prompted_no_reminder}）。
+\end{itemize}
+
+\section{已声明的限制}\label{sec:7}
+
+这些限制与具体实现无关。每项均说明敌手从何时起能获得什么。
+
+\subsection{被攻陷的 Key Authority}\label{sec:7.1}
+K 持有 $F_g$ 及全部份额 B。若有 CopyH，被攻陷的 K 一旦等到所有者第 2 级份额 A 的轮次过去或猜中密码，就能获得所有者根密钥。受益人份额 A 的轮次一过，就能获得受益人密钥。在 Q 下则立即可得（\leanq{Baseline}{baseline_k_limit}，定理讨论两种密钥任一种的总体可达性，两者共用一个轮次标志）。若无 CopyH，K 没有份额 A、信封或包密钥封装，既得不到所有者根密钥，也得不到受益人密钥，在 Q 下亦然（\leanq{QuantumCastle}{q_k_platform_alone}）。
+
+\subsection{PWA 确认与保险库解锁}\label{sec:7.2}
+H 提供 PWA 的代码，所以被攻陷的 H 能阻断或伪造只使用 PWA 的所有者的确认，D 或 L 都无法阻止。PWA 不存储校验值，确认时先从 H 读取所有者的密钥材料。因此无论 K 对 D 有什么要求，都由 H 决定确认是否发生（\leanq{CheckInGate}{pwa_gate_irrelevant}）。只要 K 记录的一次确认落在 $P + L_K$ 内，G 仍会阻止所有释放（\leanq{ReleaseGate}{gateG_live_owner}），在 Q 下亦然。对于 30 天的默认期限，模型给出了确切日期，即 K 最后一次记录确认后第 46 天（\leanq{Baseline}{baseline_pwa_limit}，一个实例，并非一般性定理）。之后，被攻陷的 H 可以获得该所有者的受益人资产。所有者根密钥有另一项限制。被攻陷的 H 可以提供篡改过的 PWA，在所有者解锁时获得根密钥，即使该所有者也通过原生应用确认（\leanq{CredentialPlacement}{h_root_reaches_pwa_owners}）。
+
+\subsection{到期释放被改道}\label{sec:7.3}
+真实缺席后，当释放到期时，被攻陷的 H 可以将其转向自己选择的申领人，因为 K 从 H 接收申领状态、申领会话和许可。H 恰好能获得当前代已释放的包（\leanq{BeneficiaryIsolation}{diversion_scope}）。要封闭这条路径，需要由所有者在 K 授权的受益人凭据，\HV{} 不包含这项机制。
+
+\subsection{K 记录的最后一个基准事件后一个间隔的第 2 级}\label{sec:7.4}
+这是设计为丢失所有设备的所有者选择最短等待时间（L2W）的结果。若在一个完整间隔内 K 既未记录所有者的直接确认，也未记录 $\mathit{base}_K$ 的更晚项，被攻陷的 H 就能获得该所有者的根密钥，经典条件下须等第 2 级份额 A 开启，在 Q 下则立即可得（\leanq{Level2Wait}{wait_reachable_after}、\lean{wait_reachable_after_q}）。其中也包括只是迟到的所有者，条件是 $\mathit{base}_K$ 没有更晚的项，且在经典条件下份额 A 至迟在到期日开启。从到期日至迟来的确认，最长为阶梯式提醒期的 16 天，此时 G 仍阻止所有受益人释放（\leanq{Baseline}{baseline_level2_late_limit}）。这些天数限定的是 H 可以取得根密钥的窗口，并不限定暴露的持续时间。若在此窗口内通过被攻陷的 H 完成第 2 级，一旦 K 提交轮换，持有者还会在 K 获得一台所有者的活跃设备。凭该设备，持有者可以发送直接确认，从而推迟 G 及受益人释放，也可删除 K 处所有者数据。提交前该设备是临时的，两项权限均无（P08）。持有者还能选择此次尝试将所有者的哪些其他设备声明为丢失。若全部声明丢失，K 就会在提交时撤销它们，效果与撤销所有其他设备一样，H 应用 K 的回执时也会停用它们（\lean{declared_everything_is_all}、\lean{all_commit_only_target}）。即使 H 从未应用回执，所有者此时也没有可在 K 撤销持有者设备或发送直接确认的活跃设备。后续确认能阻断新的第 2 级请求，但不能收回 K 已释放的份额 B 或 H 已持有的根密钥。同一密钥代的份额 A 一经开启，结合这份份额 B 仍能得到根密钥。确认不会更改密钥代，因此该根密钥能打开受其保护的内容。轮换根密钥保护的是之后封装的内容，不能保护此前已截获的材料。模型描述各时刻的访问能力，不描述敌手保留了什么。例如间隔为 30 天，份额 A 至迟在第 30 天开启（或处于 Q 下），$\mathit{base}_K$ 无更晚的项，第 10 天有一次确认，则自第 40 天起根密钥可达。若第 50 天记录一次直接确认，就会阻断新请求，在没有进一步更改时将 G 最早的开启时间从第 56 天推到第 96 天（$50 + 30 + 16$）。六次 L 提醒中有两次在第 40 天前到来（\lean{wait_reminders_before}）。这是已声明的限制，并非待修正的缺陷。
+
+\subsection{次要残余风险}\label{sec:7.5}
+\begin{itemize}
+  \item 丢失的设备在 K 保持活跃，直至所有者用另一台活跃设备在 K 撤销它，或 K 在声明该设备丢失的第 2 级尝试提交时撤销它。结束所有者的登录会话无法阻止该设备确认，因为 D 不需要会话。持有该设备且知道密码的人可使所有者持续被视为在场，推迟释放。若设备已解锁，持有保险库材料且保留经密码认证的有效会话，控制所有者电子邮箱并在适用时满足第二因子要求的人还能通过第 1 级设置新密码。执行操作的设备在更改后退出登录。用新密码重新登录并使用当前代后，持有者可以确认并推迟释放。这条路径会改变信封代。仅更改登录密码不会改变信封（P06）。应用在身份未经验证的试用所有者主动退出登录前，会提醒其将失去这条恢复路径。密码更改或第 1 级换钥提交时处于活跃状态的其他设备，可在下次获准访问时读到通知。没有第二台活跃设备，所有者就无法在 K 使用普通撤销（\leanq{PresenceRules}{single_device_cannot_revoke}）。若第 2 级尝试声明设备丢失，尝试一旦提交就会撤销该设备（P08）。
+  \item 若某台设备在第 2 级尝试前丢失且在该次尝试中未被声明丢失，提交后它在 K 和 H 仍然活跃（\lean{declared_keeps_kept}）。只要绑定保持活跃，持有者就能用它执行任何满足要求的操作，例如在使用新权威代后直接确认（\lean{undeclared_keeps_d}，P08），直至另一台活跃设备执行普通撤销或后续声明它丢失的第 2 级尝试提交时将其撤销。
+  \item 在另一台设备上完成密码更改或第 2 级后，本设备的本地密钥过时，确认不会被记录，直到经 H 成功验证一次新密码，而被攻陷的 H 可以拒绝此操作。若所有者本人执行更改，执行更改的设备处于最新状态。经被攻陷的 H 执行第 2 级见限制 7.4。此项仅涉及可用性。
+  \item 提取设备保险库存储的人可以针对 $v$ 离线猜测密码，每次付出 Argon2id 的代价。同一存储中已有 $K_{\mathrm{owner}}$，因此额外暴露的只有密码本身。在 Android 和 Apple 上，存储由不可导出的密钥封装，提取需要以用户身份实时访问设备。在 Windows 上，有 TPM 时由 TPM 持有的不可导出密钥封装，否则由 Windows 为用户保护的软件密钥封装。以该用户身份运行的任何进程都能读取存储。若无可用的 TPM，仅凭磁盘和该用户的 Windows 凭据就足以离线读取。两者都属于所有者对该计算机的保管责任（第 3.2 节）。
+  \item 提取设备签名密钥，或以用户身份实时访问设备并在应用外使用该密钥的人，无须密码就能记录确认，直到设备在 K 被撤销。这违反第 3.3 节的假设（\leanq{CheckInGate}{extracted_key_records}）。在 Windows 上，以所有者用户身份运行的进程可以这样做，属于所有者的保管责任（第 3.3 节）。每次确认都会推迟释放，并使第 2 级等待窗口关闭一个间隔，也影响所有者自身的恢复（\lean{recorded_d_closes_level2}）。这涉及可用性，不涉及保密性，因为 D 只移动 K 的时间记录。
+  \item 从空白状态启动且仅准入混合登记，使 \HV{} 不存在从经典到混合的升级窗口（P11，\lean{clean_start_no_upgrade_window}）。若保留经典设备，其升级仍将依赖该密钥（\leanq{DeviceLifecycle}{upgrade_window}）。
+  \item 对于期限规则实施前已存在且从不运行新版应用的所有者，K 采用 30 天的默认值。\HV{} 从空白状态启动，因此开始时没有这样的所有者。
+  \item 达到门限数量的 drand 运营方协同即可像 Q 一样提前开启时间锁。在 \HV{} 中，对于使用原生应用的所有者，G 仍能抵御这种情况。即使全部时间锁开启，释放结果也成立（Q 下的 \lean{baseline_release_native}）。
+\end{itemize}
+
+\subsection{drand 永久停止}\label{sec:7.6}
+若 drand 永久停止，h 为首个未发布轮次，那么密封到轮次 h 或其后轮次的份额 A 在既没有 Q 也没有达到门限的串通时永远不会开启（\leanq{Availability}{drand_halt_holds}、\leanq{DrandFallback}{b_halt_never}）。对于当前释放密封目标为轮次 h 或更晚轮次的所有者，受益人释放都将被扣住。若密封指向更早轮次，一旦该轮次已发布并保存，只要 H 提供服务、K 可用且 G 允许释放，就可使用该密封。H 保留信标存储，固定 Quicknet 的密钥与链哈希，存放经验证且为密文所指向的过去轮次的信标，即每个密钥代的轮次 M 和每个已到期释放密封的轮次。只要仍有密文指向某轮次，就保留对应记录。对于第 2 级，若 M 早于 h、H 提供服务、K 可用且其第 2 级关卡准入请求，M 过后存储的信标就已足够（\lean{b_passed_round_store}、\lean{b_level2_store}）。若 M 为 h 或更晚，第 2 级继续暂停。模型假设存储的信标真实且得到保留，未检查实际存储。已登记设备上的第 1 级不用信标。安全性论断均不依赖 drand 持续运行。我们也为替代方案建模后将其否决，即对部分或全部密封，在份额 A 上添加以份额 B 为密钥的第二把锁。每种方案要么改变部分密封的 P02，要么使停止后的释放时间仅取决于 K 的时钟（\leanmod{DrandFallback}）。
+
+\subsection{量子计算机与格假设失效并存}\label{sec:7.7}
+\HV{} 的后量子保护基于模格，即 ML-KEM-1024 和 ML-DSA-87，各自配合一种椭圆曲线方案。假设两者都被攻破，即 Q 加 LB（第 8.6 节）。此时，掌握 H 的副本和已记录流量的敌手无须伪造任何操作。它从授权密封中取得受益人密钥，从发给所有者设备的 $F_g$ 的密封和已开启的份额 A 中取得所有者根密钥（\lean{current_three}、\lean{both_passive_owner_root}）。有目标密钥对应的已记录授权密封和设备密封，加上 H 处配套材料就足够了。对于所有者根密钥，配套的份额 A 还须开启。模型未表示截获时间或计算耗时。被攻陷的 H 或控制路径的外部人还能伪造所有签名操作。被动路径只需要 KEM 的两个分量都被攻破。即使所有操作真实，保险库仍会打开（\lean{both_third_halves}）。只有 Q 时会失去一项保证，即时间锁提前开启，但保险库仍关闭（第 8.4 节）。此处则能打开保险库。AEAD 和 KDF 没有被攻破。密钥来自已记录的密封和份额 A，并非来自攻破存储的密文。
+
+\HVc{} 保留原设计，不改变信封、KEM、drand 或 XChaCha20-Poly1305。没有第三种 KEM，也没有 SLH-DSA 签名，连试点也没有。第三个分量只能保护其覆盖的部分（第 8.6 节），而在 K 测得采用紧凑型 SLH-DSA 参数集签名耗时 1.5 至 3.1 秒，代价不小。优先考虑非格 KEM，即 HQC，标准出台后作为无须用户操作的新套件。以下任一情况出现就重新审视该限制：
+\begin{itemize}
+  \item FIPS 207（HQC）草案发布。
+  \item 对 ML-KEM-1024 或 ML-DSA-87 参数下的 Module-LWE 或 Module-SIS，已有低于天文数量级的具体成本估计发表，或针对它们有任何经典算法改进发表。
+  \item NIST 发布指南，将基于哈希的签名加入在线协议。
+\end{itemize}
+
+\section{对算法的依赖}\label{sec:8}
+
+第 5 和第 6 节的模型用一个标志 Q 同时撤去三项经典假设，即时间锁、每种签名的经典分量和 KEM 的经典分量。本节将其拆分为各原语的契约，并说明每项结果需要哪些契约（\leanmod{AlgorithmAgility}）。这是模型中的依赖关系图，不证明算法满足其契约。
+
+\subsection{槽位与契约}\label{sec:8.1}
+
+每种原语占一个槽位。情景是契约失效的槽位集合。一个槽位失效，就无须任何密钥即可得到它保护的内容。表~\ref{tab:slots} 列出各槽位。\textbf{已证明}表示符号模型中的定理，\textbf{外部}表示所引结果在其自身模型下成立，\textbf{假设}表示不属于前两者。
+
+\begin{table}[tbp]
+\centering\small
+\caption{槽位、各槽位在模型中的契约及其状态。}\label{tab:slots}
+\begin{tabularx}{\linewidth}{@{}L{0.17\linewidth}L{0.21\linewidth}Y L{0.25\linewidth}@{}}
+\toprule
+\textbf{槽位} & \textbf{\HVc{}} & \textbf{模型中的契约} & \textbf{状态} \\
+\midrule
+KEM 经典分量 & P-256 ECDH & 只有持有接收方私钥才能得到密封的共享秘密 & 假设，在 Q 下失效 \\
+KEM 后量子分量 & ML-KEM-1024 & 同上 & 外部：IND-CCA2，类别 5~\cite{FIPS203} \\
+KEM 组合器 & 对两个共享秘密及上下文使用 HKDF-SHA256 & 密封密钥需要两个共享秘密 & 已证明（符号模型），IND-CCA 为外部结果，哈希视为随机预言机~\cite{SP800227,GHP18} \\
+签名经典分量 & Ed25519、ES256 & 密钥持有者未签名的消息没有有效签名 & 假设，在 Q 下失效 \\
+签名后量子分量 & ML-DSA-87 & 同上 & 外部：SUF-CMA，类别 5~\cite{FIPS204} \\
+签名组合器 & 必须同时具备两个签名，绑定到同一消息 & 伪造需同时伪造两个分量 & 已证明（符号模型），外部~\cite{BHMS17} \\
+AEAD & XChaCha20-Poly1305、AES-256-GCM & 只有持有密钥才能得到明文 & 假设，无第二分量 \\
+KDF & HKDF-SHA256 & 只有具备全部秘密输入才能得到输出 & 假设，无第二分量 \\
+密码哈希 & Argon2id & 字典外的密码仍未知 & 假设 \\
+时间锁 & drand quicknet & 份额 A 只能在相应轮次过去后开启 & 假设，面对 Q 或达到门限数量的 drand 运营方时失效 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+异或拆分具有结构性，单个份额不给出任何信息。受益人密钥的两个份额都服从均匀分布，因此这是信息论性质。第 2 级份额 B 由 HKDF 从 $F_g$ 派生，该性质依赖 KDF。用于承诺和摘要的哈希不在模型内，传输也不在其中，每种情况都赋予敌手路径控制能力。参数集不出现在模型中，它们只确定计算安全强度，即类别 3 或 5。
+
+\subsection{各项结果需要哪些契约}\label{sec:8.2}
+
+四项契约支撑本文论点，即混合 KEM 的一个分量、每种混合签名的一个分量、AEAD 和 KDF。只要情景保留这四项，即使密码已猜中、密码哈希被攻破、所有轮次已过去且时间锁被攻破，静态存储和唯一出口的结果（\lean{rest_residual}）以及 K 未被攻陷时的城堡结果（\lean{castle_residual}）也同时成立（\lean{thesis_of_residual}）。四项缺一不可。KEM 两个分量均被攻破时，可直接从授权密封取得受益人密钥（\lean{needs_one_kem_half}）。AEAD 被攻破会打开所有者信封（\lean{needs_aead}）。KDF 被攻破会给出信封密钥（\lean{needs_kdf}）。签名两个分量均被攻破时，被攻陷的 H 能达到目标（\lean{needs_one_sig_half}）。无须时间锁和密码哈希（\lean{tlock_pwh_not_needed}）。对于这些结果，密码哈希只在 K 被攻陷这一已声明的残余风险中起作用（7.1）。第 7.5 节另行讨论针对设备校验值猜测密码的代价。P09 中获接受消息的真实性需要一个签名分量（\lean{replay_residual}）。随机数唯一性、请求绑定及拒绝重复交付均不需要原语。模型未对 P05 至 P08 作完整的槽位分析。P06 中，在经典条件下由时间锁决定份额 A 何时开启（第 8.4 节）。
+
+在 Q 情景中，拆分模型在不增加初始知识的前提下，对列举的情形给出与早期模型相同的判定（\lean{rest_bridge_baseline}、\lean{rest_bridge_missing}、\lean{castle_bridge}、\lean{replay_bridge}），先前结果均未改变。
+
+\subsection{混合组合器}\label{sec:8.3}
+
+\paragraph{KEM。}设 AEAD 和 KDF 完好，没有已过去的轮次、猜中的密码或 K 数据库副本。在没有设备私钥时，密封密钥可推导当且仅当 KEM 两个分量均被攻破（\lean{kem_combiner_and}）。有经典私钥时，密封可开启当且仅当后量子分量被攻破，反之亦然（\lean{kem_each_half}）。早期模型没有考察后量子分量被攻破而经典分量仍有效的情况。符号模型无法根据哈希输入区分组合器，而这恰是它们的计算安全性差异所在。无论使用何种 KDF，只从两个共享秘密派生密钥都不能保持 IND-CCA 安全性。将两个密文和两把公钥与秘密一起哈希，且把哈希视为随机预言机，则可以保持~\cite{SP800227,GHP18}。可省去 ML-KEM 的密文，不可省去 X25519 的密文~\cite{XWing}。\HV{} 的授权套件中，HKDF-SHA256 以 ML-KEM-1024 和 P-256 的共享秘密为输入。其 info 字符串绑定 ML-KEM 密文、临时 P-256 公钥和两把接收方公钥的摘要，还绑定用途、所有者、接收方、代、密钥引用、挑战和到期时间。AES-256-GCM 认证该上下文及接收方密钥摘要。计算安全性论断把组合器视为随机预言机，并假设摘要绑定有效。
+
+\paragraph{签名。}模型中，若两个签名均为必需且绑定到同一消息，则消息获接受当且仅当消息真实或两个分量都被攻破（\lean{sig_both_and}）。只要一个分量仍有效，无论敌手附加什么，都不能使伪造消息获接受（\lean{sig_no_downgrade}）。经典分量被攻破时，两个条件缺一不可。可选的后量子签名会被剥离（\lean{sig_strip}），而允许覆盖其他字节的签名会从真实消息中被复制过来（\lean{sig_split}）。模型检查真实性，将摘要绑定、编码及两个签名是否都在场抽象化。我们假设验证方固定两把密钥，并将两个签名绑定到同一操作。例如，候选代回执对同一消息使用两个签名。对于授权提交，ML-DSA-87 签名绑定已验证的回执摘要和对应 ES256 签名的摘要。任一格式都要求两项检查通过才准入。\HV{} 的混合规则对回调、设备密钥、托管和申领作同样要求。只要任一分量不可伪造，拼接签名就不可伪造~\cite{BHMS17}。NIST 要求双签名的所有分量都通过验证~\cite{NISTIR8547}。
+
+\subsection{提前开启的时间锁}\label{sec:8.4}
+
+量子计算机或达到门限数量的 drand 运营方能立即开启所有份额 A。时间锁被攻破时，其他条件无论如何，只要每种混合签名保留一个安全分量，且 K 已记录的一次直接确认落在 K 当前执行的期限内，K 之外任何人都不能经模型的主动路径，即城堡或第 2 级释放，达到目标（\lean{tlock_open_vault_closed}）。该结果只涵盖主动路径。从已记录的密封作推导，即静态存储结果，还需要每种 KEM 的一个分量、AEAD 和 KDF。在 Q 与 LB 并存时，仍有效的第三种签名维持真实性且满足上述假设，却仍可从密封推导根密钥（\lean{both_passive_owner_root}）。面对沉默或阻断的服务器，若使用原生应用的所有者如 P04 所述响应提醒或以短于期限的间隔确认，仍能阻止向受益人释放（\lean{tlock_open_release_holds}）。K 的时间规则 G 和 L2W 维持时间约束。若无这些规则，时间锁一旦被攻破就立即释放（\lean{tlock_open_needs_time_rule}）。在 Q 下 P03 依赖 G，时间锁只增加经典条件下的延迟。若份额 A 从一开始就已开启，无论时间锁被攻破还是不存在，也无论到期时间 M 为何，被攻陷的 H 通过第 2 级路径恰好从 $T_K$ 起能获得根密钥，持有 H 副本且控制路径的外部人通过这些主动路径则一无所获（\lean{shareA_at_once}）。相比正常运行的时间锁，路径提前开启的时段仅限于 $T_K$ 和晚于它的到期时间 M 之间（\lean{shareA_at_once_cost}）。
+
+\subsection{配置}\label{sec:8.5}
+
+配置为各槽位指定算法，空槽位按失效处理。有三种情景：Q，LB（即以经典计算攻破模格假设，亦即攻破 ML-KEM 和 ML-DSA），以及 Q 与 LB 并存。区分三项性质。C，授权保密性：在模型的任何情形下，都无法从 H 的副本和已记录流量推导出受益人密钥。A，每项签名操作的真实性：若诚实签名者未签署某项混合操作，该操作就会遭拒。V，保险库保持关闭：静态存储和城堡结果成立，因此列举的 K 之外的攻陷均无法经这些路径达到目标。V 不涵盖第 2 级路径。被攻陷的 H 经该路径自 $T_K = \mathit{base}_K + W_2$ 起可获得根密钥，其中 $\mathit{base}_K$ 为 P06 三项记录中最晚者，在经典条件下还须等份额 A 在 M 开启（A8，限制 7.4，\lean{baseline_owner_root}、\lean{root_iff}）。表~\ref{tab:profiles} 给出每种配置下成立的性质（\lean{current_three}、\lean{nist_pq_three}、\lean{national_pq_three}、\lean{national_only_three}）。前四行与剩余契约的判定一致（\lean{profile_table}、\lean{current_lattice_holds}、\lean{nist_pq_lattice_falls}、\lean{national_pq_q_holds}、\lean{national_only_q_falls}）。末三行在当前配置上增加第三分量（第 8.6 节，\lean{third_halves_single}、\lean{both_third_halves}）。
+
+\begin{table}[tbp]
+\centering\small
+\caption{三种情景下各配置仍成立的性质。C 为授权保密性，A 为每项签名操作的真实性，V 为保险库保持关闭。\emph{无}表示三者均失去。末三行不属于 \HV{}（限制 7.7）。}\label{tab:profiles}
+\begin{tabularx}{\linewidth}{@{}Y L{0.11\linewidth}L{0.11\linewidth}L{0.11\linewidth}@{}}
+\toprule
+\textbf{配置} & \textbf{Q} & \textbf{LB} & \textbf{Q 与 LB} \\
+\midrule
+当前（\HV{}） & C, A, V & C, A, V & 无 \\
+仅 NIST 后量子（ML-KEM-1024、ML-DSA-87、AES-256-GCM、HKDF-SHA256） & C, A, V & 无 & 无 \\
+国密算法加后量子分量（SM2 配合 ML-KEM-1024 和 ML-DSA-87，SM4-GCM，HMAC-SM3） & C, A, V & C, A, V & 无 \\
+仅国密算法（SM2、SM3、SM4） & 无 & C, A, V & 无 \\
+\midrule
+当前配置，每项操作加用 SLH-DSA 作为第三种签名 & C, A, V & C, A, V & A \\
+当前配置，加用 HQC 作为 KEM 组合器的第三个输入 & C, A, V & C, A, V & C \\
+当前配置，同时增加两个第三分量 & C, A, V & C, A, V & C, A, V \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+国密算法加后量子分量的配置可用同样的证明保持本文论点的结果。在模型之外，其中三个槽位需重新论证。SM4 的密钥长 128 位~\cite{RFC8998}，为类别 1，而 AES-256 为类别 5。NIST 将经典安全强度至少为 128 位的对称原语计入类别 1~\cite{NISTIR8547}。HMAC-SM3 用于 KDF 和组合器槽位，所引结果将哈希视为随机预言机。SM2 规定了密钥交换、签名和加密方案，并未规定 KEM~\cite{RFC8998}。若用作 KEM 的一个分量，其密文和公钥必须输入组合器。截至 2026-12-04，中国尚未发布后量子标准。国家公钥算法征集已于 2026-06-30 截止提交~\cite{ICCS25}。仅用国密算法不能提供量子安全保证，因为 SM2 在 Q 下失效。仅用 NIST 后量子算法能保持抵御 Q 的保证，却失去了应对格假设失效的后备保护。
+
+\subsection{Q 与格假设失效并存}\label{sec:8.6}
+
+\paragraph{已发表的结果。}2026-11-30，一种求解模格问题的量子算法与其证明的 Lean 形式化一同发表~\cite{GQPL26}。对于任意固定的秩，该算法可以在拟多项式时间内求解搜索型 Module-LWE。其界是渐近的，作者指出，在 ML-KEM 和 ML-DSA 的参数集下并不实用。一个事件审查小组当天对其进行了评估~\cite{CIRG1}。对于 ML-KEM 和 ML-DSA 的参数，该算法所需的计算量远超此前已知的最佳攻击，而后者早已远超实际可行范围。作者未报告经典攻击方面的改进。该小组建议使用应用所支持的最高安全级别、结合不同数学基础的混合方案以及能快速替换方案的设计。\HVc{} 满足前两项：两个后量子分量均为类别 5（之前使用的套件为类别 3），各自配有椭圆曲线分量。
+
+该算法是量子算法。如果它或其改进版本变得实用，运行它的计算机也会攻破经典分量。这对应表~\ref{tab:profiles} 的 Q 与 LB 并存情景，而非单独的 LB。当前配置在该情景下失去全部三项性质（\lean{current_three}）。KEM 的两个分量均失效，因此能从授权密封取得受益人密钥（\lean{needs_one_kem_half}）。签名的两个分量均失效，因此所有操作都可伪造（\lean{sig_both_and}）。保险库可经两条路径打开。被动路径无须伪造操作。利用 H 的副本和已记录的流量，从发给所有者设备的密封取得 $F_g$，从 $F_g$ 取得第 2 级份额 B，从被攻破的时间锁取得份额 A，无须密码也无须等待轮次就能获得所有者根密钥（\lean{both_passive_owner_root}）。在主动路径上，被攻陷的 H，或持有 H 副本且控制路径的外部人，可伪造城堡读取的操作（\lean{slh_one_act_castle_open}）。在这里，该结构无法保持保险库关闭，因为各方之间传递的每项秘密都通过公钥密封传递，城堡检查的每项授权依据都是签名。
+
+\paragraph{失去一项保证不等于保险库被打开。}只有 Q 时，时间锁（第 8.4 节）和经典分量失效。只有 LB 时，后量子分量失效。两种情况下保险库都不会打开。Q 与 LB 并存时，来自另一种数学基础的第三分量只能维持它所覆盖的保护（\lean{both_third_halves}）。为每项操作添加第三种签名能维持真实性，但仍能从记录的密封打开保险库。加入第三个 KEM 输入可维持授权保密性，但伪造操作会打开保险库。两个第三分量同时存在则保持全部三项性质。对同一组字节的三个签名等效于两个签名，其中第二个分量只有在其两种算法都被攻破时才失效（\lean{sig_triple_merge}）。对 KEM，依据 KDF 契约，作用于三个共享秘密的组合器也有同样的性质。模型将该契约作为假设，未加推导。来自其他数学基础的候选方案有基于哈希的 SLH-DSA~\cite{FIPS205} 和基于编码、已选定进行标准化的 HQC~\cite{NISTIR8545}。
+
+\paragraph{单项操作的第三种签名。}若要求对同一组字节同时提供经典签名、格签名和基于哈希的签名，只有三个分量都被攻破时，伪造操作才会获接受（\lean{sig_triple_and}）。因此，验证方要求 SLH-DSA 签名的操作在三种情景下都保持真实性（\lean{slh_act_authentic}）。收益仅此而已。在只有 Q 或只有 LB 时，两个分量已经能拒绝所有伪造操作（\lean{slh_no_gain_single}）。第三种签名不增加保密性。Q 与 LB 并存时，仍能通过密封和第三种签名未覆盖的操作打开保险库。反例如下：签名者持有全部三把密钥，但在 Q 与 LB 并存时，若验证方只要求经典签名和格签名，相应操作仍可伪造（\lean{slh_counterexample}）。第三把密钥只保护验证方要求其签名的操作，所以验证方必须像混合规则固定签名对那样，为每类操作固定这一要求（第 8.3 节）。若为城堡读取的每项操作（回读、设备证明和确认记录）添加第三种签名，城堡在三种情景下都保持关闭（\lean{slh_castle_acts_closed}），被动路径仍然存在。SLH-DSA 依赖哈希函数的性质，KDF 槽位已依赖这类函数，无须增加数论或格假设。它有利于在签名很久以后仍须核查来源的操作，对保险库本身没有增益。\HVc{} 既未采用第三种签名，也未采用第三种 KEM。限制 7.7 说明后果及重新审视该限制的条件。
+
+\subsection{结果的含义}\label{sec:8.7}
+
+在该配置的剩余契约下（每种混合 KEM 和签名各一个分量、AEAD 和 KDF），模型排除了从存储的副本推导出保险库密钥的可能，包括 K 数据库的副本。城堡结果要求 K 本身未被攻陷（限制 7.1）。第 2 级路径保留 A8（限制 7.4）。这是符号层面的命题，说明每项保证需要哪些契约，并不说明算法满足这些契约。给假设换个名字并不构成归约。只有所引结果给出优势可忽略的论断时，该论断才在该结果的模型下成立。Q 与 LB 并存时，当前配置对保险库不提供保护，见限制 7.7。表~\ref{tab:profiles} 说明哪个第三分量可以维持哪项性质。尚无已发表的结果在该情景下给出实际可行的攻击。已发表的量子算法在 ML-KEM 和 ML-DSA 的参数下所需的计算量为天文数量级~\cite{GQPL26,CIRG1}。
+
+\section{本分析未涵盖的内容}\label{sec:9}
+
+\begin{itemize}
+  \item \textbf{与实现的对应关系。}模型描述设计。我们将相关源代码路径与模型的假设作了比较（第~\ref{sec:9.1} 节）。证明既未确立模型与实现的等价性，也未确定生产环境正在运行的软件。
+  \item \textbf{计算安全性。}原语视为理想。未给出到 ML-KEM、ML-DSA、Argon2id 或各 AEAD 的归约。混合组合器已在符号层面获得证明（第 8.3 节）。其计算安全性引自文献，本文未予证明。P-256 + ML-KEM-1024 并非文献分析过的固定组合之一（第 10 节）。若派生时像当前授权套件那样对两个密文和两把公钥进行哈希（第 8.3 节），则 SP 800-227 的通用 IND-CCA 组合器在哈希视为随机预言机时涵盖该组合。
+  \item \textbf{派生标签。}我们假设 HKDF 与 HMAC 各用途采用不同标签。对两个密码标签的检查没有涵盖全部用途。
+  \item \textbf{限定论断范围的建模选择。}K 仅凭设备证明及时记录 D。设备密钥在 Android 和 Apple 上绑定到应用，在 Windows 上绑定到用户，由所有者保管（第 3.3 节）。所有者已登录会话中打开的应用由所有者保管（第 3.2 节）。P02 的运行条件 OP1 和 OP2。\HV{} 的组合可达性取城堡路径与第 2 级路径的并集。所有者每次缺席释放一次。K 串行处理同一所有者的相关操作（A6）。P06 的 $\mathit{base}_K$ 三项和独立的份额 A 到期时间 M。所有者收到延迟通知后的行动。\leanmod{ReleaseCoverage} 中一次释放交接，不含轮换、设备撤销或终局擦除，以及 \leanmod{ReleasePublication} 中的连续交接，其中撤回结果需要 H 的当前回复。PSWE 针对 Heritage 客户端的一次尝试建模。
+  \item 字节和时序层面的\textbf{侧信道、随机数重复使用、随机性失效及拒绝服务}。
+  \item \textbf{外部各方的运行安全}，包括托管服务商、所有者的工作站、代码库托管方和 drand 运营方。第 3.1 节说明各方能获得什么，模型不证明它们是否会采取行动。
+  \item \textbf{受益人的身份。}申领意味着向指定地址交付。谁能读取该地址的内容不在模型内，这也是限制 7.3 的原因。
+  \item \textbf{从早期版本迁移。}P11 涵盖从空白状态启动和只登记混合设备的情况，不涵盖保留早期账户或设备的情况。
+\end{itemize}
+
+\subsection{实现范围与假设}\label{sec:9.1}
+\HVc{} 从零账户开始（P11）。客户端为每个新账户用不同 HKDF 标签分别派生登录和信封的分量。登录前，客户端请求账户盐值和参数配置。未知地址收到合成盐值和相同配置。该比较只涵盖响应字段。更改电子邮箱时保留存储的盐值，因此当旧地址返回匹配的合成盐值时，知道两个地址的人就能将它们关联起来。
+
+预留时，K 针对每个用途将 $F_g$ 密封给混合接收方。K 验证 H 的决策回复上的两个签名。回执读取端在准入时要求两个签名。后续步骤可使用先前已验证的结果。新设备、托管、换钥和申领操作需要混合证明。
+
+在第 2 级，肯定结果将尝试设备的证明绑定到一次新的密码登录会话。要推断所用密码是新密码，需要客户端在本地校验该密码，并依赖 H 和认证服务的诚实回复。K 一旦记录激活，工作进程就可在无该设备的情况下继续（P06 至 P08）。
+
+K 的存储密钥必须保存在其数据库之外（表~\ref{tab:keys}，P01、P11）。一名操作人员观察到外部密钥来源，以及包含密文、密钥标识符和随机数的数据库模式。该观察不足以证明这种分离会持续，也不能证明能从备份恢复。以 K 的权限访问正在运行的数据库属于限制 7.1。
+
+\section{相关工作}\label{sec:10}
+
+\begin{itemize}
+  \item \textbf{定时释放。}时间锁谜题与定时释放加密始于 Rivest、Shamir 和 Wagner~\cite{RSW96}。\Hn{} 使用 tlock~\cite{GMR23} 和 drand quicknet 门限 BLS 信标~\cite{drandTlock}。tlock 的作者指出，量子计算机能打开其全部密文。基于格的门限 KEM~\cite{LP25} 中的门限 IBE 组件是实现后量子信标的一种潜在途径。NIST 的门限方案征集~\cite{NISTIR8214C} 并不意味着已选定方案。
+  \item \textbf{逾期未续即释放。}Dead Man's Switch Cryptography~\cite{BBHR26} 首次在 UC 框架下处理存活信号停止后的释放或删除，采用动态演变的委员会，假设多数诚实，不涉及个人恢复或后量子论断。CryptoWills~\cite{SST20} 使用 TEE 或链上时间锁，提供非形式化证明。\Hnc{} 不主张首创这一原语。其贡献在于在两个固定运营域和一个信标下与个人恢复组合，并通过机器验证给出哪些性质在哪些攻陷下仍然成立的对应关系。
+  \item \textbf{已部署的继承机制。}密码管理器中的紧急访问~\cite{BitwardenEA}、Apple 遗产联系人~\cite{AppleLegacy} 和 Google 闲置账户管理工具~\cite{GoogleIAM} 通过服务器计时器或证明文件检查执行时间条件，没有用密码学强制执行。Inheritor~\cite{Inheritor} 在公链上保存确认截止时间，并由经证明的应用限制受益人密钥的使用、控制解密准入。内容用混合后量子 KEM 加密，未给出形式化分析。其可移植路径需要预先导出受益人密钥并使用释放服务。这是受益人的路径，不供所有者恢复。
+  \item \textbf{加密恢复。}Signal SVR3~\cite{SVR3}、WhatsApp 加密备份~\cite{WAbackup}、Apple 和 Google 密钥保险库~\cite{AppleKeychainEscrow,GoogleCKV}、PPSS 和 TOPPSS~\cite{PPSS,TOPPSS}、SafetyPin~\cite{SafetyPin} 以及 Juicebox~\cite{Juicebox} 通过 HSM、TEE 或门限限制猜测。其分析采用纸笔推导或假设 HSM 不可攻陷。\Hnc{} 用 Argon2id 限制离线猜测，把因子保存在第二家服务商处。
+  \item \textbf{混合方案的形式化分析。}PQXDH~\cite{PQXDH} 已用 ProVerif 和 CryptoVerif 分析。KEM 组合器~\cite{GHP18} 和 X-Wing~\cite{XWing} 给出了混合 KEM 的条件。混合签名通过拼接保持不可伪造性~\cite{BHMS17}。本文工作与之互补，对状态和密钥流性质作机器验证，不提供计算安全性证明。
+\end{itemize}
+
+\section{复现结果}\label{sec:11}
+
+环境要求：通过 \code{elan} 使用 Lean 4 v4.36.0，无其他依赖。构建和检查命令如下：
+
+\begin{verbatim}
+cd formal
+lake build --wfail
+lake env lean SmokeCheck.lean
+lake env lean AxiomCheck.lean
+lake env leanchecker HeritageFormalSecurity
+\end{verbatim}
+
+构建将警告视为错误。公理检查仅允许 \code{propext}、\code{Classical.choice} 和 \code{Quot.sound}，并输出检查的常量数目。附录~\ref{app:index} 列出本文引用的每个定理及其模块。作者保存了所用的设计文档和代码修订版本，并附有精确到行的引用。
+
+\paragraph{证明材料。}使用 Zenodo 中的 \code{formal/}（DOI~\href{https://doi.org/10.5281/zenodo.25481404}{\mbox{10.5281/zenodo.25481404}}）。上述命令检查附录~\ref{app:index} 中的定理。开发代码库的持续集成在每项任务覆盖的文件发生变化时运行相应任务。Lean 源文件变化时，重复构建和公理检查，并通过所有随附内核对库重放检查（\code{lake check --paranoid}）。论文变化时，检查本文引用的每个定理是否存在于相应模块且已列入索引，并编译本文。
+\bibliographystyle{alphaurl}
+\bibliography{references}
+
+\appendix
+\section{术语表}\label{app:glossary}
+
+主要术语和符号按英文的字母顺序排列。主要符号见表~\ref{tab:notation}。
+
+{\small
+\begin{xltabular}{\linewidth}{@{}L{0.22\linewidth}Y@{}}
+\toprule
+\textbf{术语} & \textbf{含义} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{术语} & \textbf{含义} \\
+\midrule
+\endhead
+A1 至 A8 & 作为假设的设计事实（表~\ref{tab:assumptions}）。\\
+A & 第 8 节中指每项签名操作的真实性。若诚实签名者未签署某项混合操作，该操作就会遭拒。 \\
+激活 & K 提交新密钥代，是轮换的第一个提交点。\\
+活跃设备 & 在 K 的绑定活跃，即已登记且未撤销的设备。撤销终止绑定，不会卸载应用。尚未结束的第 2 级尝试的目标设备不属于活跃设备，在 K 提交轮换前始终是临时设备（P08）。第 2 级尝试中声明丢失的设备在提交时不再活跃。\\
+AEAD & 带关联数据的认证加密，即 XChaCha20-Poly1305 或 AES-256-GCM。 \\
+Argon2id & 信封使用的内存困难型密码哈希~\cite{RFC9106}。 \\
+Auth 步骤 & 两个级别中，K 的代生命周期内更改登录密码的步骤（PSWE）。\\
+\code{AUTH_COMMITTED} & K 记录登录密码更改已生效的标记，仅在得到经证明的肯定结果时写入。 \\
+权威代 $g$ & K 为所有者密码与在线因子 $F_g$ 设定的代，每次更改信封密码都产生新的一代。\\
+信标存储 & H 保存的经验证的 drand 信标，对应密文指向的过去轮次（限制 7.6）。\\
+$\mathit{base}_K$ & K 记录的最近一次 D、最近一次代提交及所有者最近一次密钥代激活（包括后来回滚的激活）三者中最晚的时间。 \\
+C & 第 8 节中指授权保密性。无法从 H 的副本和已记录流量推导出受益人密钥。 \\
+候选代 & 轮换或第 2 级尝试在激活前准备的新密钥代。\\
+城堡 & 设计原则。没有哪一道屏障单独就坚不可摧。要获得所有者根密钥，或在到期释放前获得受益人密钥，每条路径都需要结合多次攻陷的结果。\\
+确认 & 所有者表明在场的行为。先执行在场操作，再向 K 发送 D，最后执行 H 负责的部分。在所有者会话中打开的应用里更改保险库，也会发送 D，并可能经 H 发送确认，无须在场操作（第 2.2 节）。K 在释放代提交时认定在场。单独的 D 只移动 K 的时间记录。\\
+空白启动 & \HVc{} 启动时没有来自早期版本的账户、记录或副本。\\
+CopyH & H 现在或曾经存储的全部字节（数据库、备份、存储、日志），只读。 \\
+D & 直接确认。所有者的原生设备签名后不经 H 发给 K，K 仅凭该签名即可接受。 \\
+数据库切换 & H 的数据库采用新密钥代，是轮换的第二个提交点，消耗 K 的回执。\\
+延迟通知 & H 已接受确认而 K 未记录 D 时应用显示的消息。\\
+drand quicknet & 公共门限 BLS 信标，其轮次开启时间锁~\cite{drandTlock}。 \\
+E & P10 的一项限制，指期限规则实施前已存在的早期所有者。 \\
+信封 & H 处对 $K_{\mathrm{owner}}$ 的密封，将密码的 Argon2id 结果与 $F_g$ 经 HKDF-SHA256 派生后采用 XChaCha20-Poly1305 保护。\\
+$F_g$ & 权威代 $g$ 的在线因子，由 K 持有并租给所有者的设备。 \\
+G & K 的释放关卡。按 K 的时钟，在 $t_0 + P + L_K$ 之前不向受益人授权。 \\
+授权 & K 释放受益人份额 B，将其密封给与申领会话绑定的接收方密钥。在模型中接收方密封直接给出受益人密钥，因此攻破该密封的两个 KEM 分量即可获得该密钥（第 8.3 节）。\\
+H & Heritage 服务，包括应用服务器、数据库、存储和 PWA 的源站。 \\
+HKDF & 基于 HMAC 的密钥派生函数~\cite{RFC5869}。 \\
+暂停规则 & \HV{} 中结束安全暂停轮换的方式，即在已登记设备解锁时结束，或由 K 在第 2 级、密钥操作或到期授权时结束（P07）。\\
+HQC & 已选定进行标准化的基于编码的 KEM~\cite{NISTIR8545}。 \\
+混合 & 由经典和后量子两个分量组成的 KEM 或签名，两者均须具备。\\
+IND-CCA & 选择密文攻击下的不可区分性。 \\
+日志标记 & 登录调用前，设备记录 PSWE 尝试已到达 Auth 步骤的标记。\\
+K & Key Authority，独立服务商，持有 $F_g$ 及全部份额 B，不是基于身份加密意义下的密钥生成器（第~\ref{sec:1} 节）。 \\
+$K_{\mathrm{owner}}$ & 所有者根密钥，即所有者保险库的密钥。 \\
+$K_{\mathrm{pack}}$ & 包密钥。 \\
+KDF, KEM & 密钥派生函数、密钥封装机制。 \\
+L & 所有者的原生设备安排在到期日前和阶梯提醒日的本地提醒。 \\
+$L_K$ & 阶梯式提醒期，共 16 天，即 G 在到期日 $t_0 + P$ 后的宽限期。 \\
+L2W & K 的第 2 级等待，在 $T_K$ 前不释放第 2 级份额 B。 \\
+LB & 第 8 节中指以经典计算攻破模格假设，即攻破 ML-KEM 和 ML-DSA。 \\
+第 1 级 & 所有者使用密码或第 2 节所述的会话和确认，在已登记且活跃的设备上恢复。\\
+第 2 级 & 所有者使用第 2 级份额 A 和 K 释放的第 2 级份额 B，在替换设备上恢复。\\
+M & 第 2 级份额 A 的到期时间，即相应 drand 轮次开启之时。 \\
+ML-KEM, ML-DSA & NIST 后量子 KEM 和签名~\cite{FIPS203,FIPS204}，采用类别 5（ML-KEM-1024、ML-DSA-87）。 \\
+原生应用 & 所有者在 Android、iOS、macOS 或 Windows 上使用的应用，由发布者通过应用商店签名发布。\\
+OP1, OP2 & P02 的运行条件。OP1：除特定干预外，平台之外没有任何一方同时持有 H 和 K 的凭据。OP2：保存在 H 服务器上的服务密钥不赋予对 K 的运行环境、部署或秘密的访问权限。 \\
+$P$ & 所有者的确认期限为 15、30、60 或 90 天，由所有者设备签名、K 保存。K 尚无记录时为 30 天。 \\
+P01 至 P12 & 十二项性质（表~\ref{tab:status}）。\\
+配置 & 向各槽位分配算法的方案（第 8.5 节）。\\
+PSWE & 任一恢复路径中，在候选代准备后、激活前的 K 的 Auth 步骤进行的密码交换。第 2 级还要求事先释放。 \\
+PWA & 渐进式网页应用，即由 H 提供代码的网页客户端。 \\
+Q & 敌手掌握的具备密码学实用能力的量子计算机。 \\
+回执 & K 对某一步骤的签名记录（ES256 和 ML-DSA-87，两者均须具备），此处指数据库切换。\\
+回执请求 & 候选代一旦持有份额 A，客户端便向 K 索取回执。\\
+释放代 & 经 H 的一次确认所对应的受益人份额。H 选定完整的一代后，K 将其发布。\\
+RLB & 回滚规则。K 仅在出具数据库切换回执前回滚密钥轮换。 \\
+轮换 & 所有者密钥轮换（换钥），包括候选代、K 激活、数据库切换。\\
+S & P10 的一项限制，唯一已登记的设备落入知道密码的人手中。 \\
+$S_K$ & K 的存储密钥，保存在 K 的数据库之外，保护静态存储的 $F_g$ 和全部份额 B。 \\
+安全暂停 & H 设置的一种轮换状态（\code{SAFETY_HOLD}）。在 Heritage 1.0 之前的代码中，H 在暂停结束前拒绝第 2 级、密钥操作和确认。在 \HV{} 中，暂停规则无须轮换设备即可结束暂停（P07）。\\
+份额 A、份额 B &受益人密钥或第 2 级密钥的两个份额。份额 A 由时间锁锁定至 drand 的某一轮，份额 B 存于 K。\\
+槽位 & 原语所承担的角色。它的契约就是模型对它的假设（第 8.1 节）。\\
+SLH-DSA & 基于哈希的签名标准~\cite{FIPS205}。 \\
+SUF-CMA & 选择消息攻击下的强不可伪造性。 \\
+$T_K$ & $\mathit{base}_K + W_2$，即 K 最早释放第 2 级份额 B 的时间。 \\
+$t_0$ & K 记录的最近一次代提交与最近一次 D 中较晚的时间。 \\
+时间锁 & 面向未来某一 drand 轮次的加密（tlock~\cite{GMR23}）。\\
+$v$ & 设备的密码校验值，从不离开设备。 \\
+V & 第 8 节中指保险库保持关闭。经静态存储和城堡路径，列举的 K 之外的攻陷均无法达到目标。第 2 级路径保留 A8 条件（限制 7.4）。 \\
+$W_2$ & 第 2 级等待时间，等于所有者的间隔，长 15 至 90 天。 \\
+\bottomrule
+\end{xltabular}}
+
+\section{定理索引}\label{app:index}
+
+本文引用的全部定理及其所在模块。模块 \code{Name} 对应证明材料中的文件 \code{formal/HeritageFormalSecurity/Name.lean}。正文中的每个名称都链接到此处。
+
+\begin{multicols}{2}\TrIndexFont
+\leanrow{accepted_bound}{ReplayFresh}
+\leanrow{activateFixed_usable}{RekeyInterruption}
+\leanrow{activation_counts}{Level2TargetBinding}
+\leanrow{adopt_never_back}{PresenceRules}
+\leanrow{adopt_old_ignored}{PresenceRules}
+\leanrow{after_revoke_nothing}{DeviceLifecycle}
+\leanrow{all_commit_only_target}{Level2OtherDevices}
+\leanrow{all_retires_kept}{Level2OtherDevices}
+\leanrow{always_no_release_while_checking_in}{HoldGrant}
+\leanrow{amr_reverse_split}{PsweClosure}
+\leanrow{app_bound_needs_password}{CheckInGate}
+\leanrow{architecture_claim1}{ApprovedArchitecture}
+\leanrow{asWritten_unbounded_hold}{PsweClosure}
+\leanrow{asWritten_unbounded_positive}{PsweClosure}
+\leanrow{atPublish_covered}{ReleaseCoverage}
+\leanrow{atPublish_old_retired}{ReleaseCoverage}
+\leanrow{authDone_no_end}{Level2Machine}
+\leanrow{b_halt_never}{DrandFallback}
+\leanrow{b_level2_store}{DrandFallback}
+\leanrow{b_passed_round_store}{DrandFallback}
+\leanrow{baseline_castle}{Baseline}
+\leanrow{baseline_h_only_level2}{Baseline}
+\leanrow{baseline_k_limit}{Baseline}
+\leanrow{baseline_level2_late_limit}{Baseline}
+\leanrow{baseline_no_refusal}{Baseline}
+\leanrow{baseline_owner_root}{Baseline}
+\leanrow{baseline_pwa_limit}{Baseline}
+\leanrow{baseline_reach_iff}{MinimalSets}
+\leanrow{baseline_release_native}{Baseline}
+\leanrow{baseline_rest_and_exit}{Baseline}
+\leanrow{baseline_spontaneous_iff}{Baseline}
+\leanrow{before_round_nothing}{Level2Generations}
+\leanrow{ben_key_scope}{RestAndExit}
+\leanrow{binding_needs_active_verifier}{PresenceRecording}
+\leanrow{both_passive_owner_root}{AlgorithmAgility}
+\leanrow{both_third_halves}{AlgorithmAgility}
+\leanrow{bound_no_reverse_split}{PsweClosure}
+\leanrow{candidate_needs_both}{Level2Machine}
+\leanrow{castle_bridge}{AlgorithmAgility}
+\leanrow{castle_residual}{AlgorithmAgility}
+\leanrow{checkin_between_refuses_commit}{PresenceRecording}
+\leanrow{checkin_cases}{Liveness}
+\leanrow{checkin_supersedes}{AuthorityState}
+\leanrow{checkin_time_only}{HoldGrant}
+\leanrow{claim_retry_completes}{AuthorityState}
+\leanrow{claim_retry_keeps_claim}{AuthorityState}
+\leanrow{claim_retry_window}{AuthorityState}
+\leanrow{classical_only_genuine}{ReplayFresh}
+\leanrow{classical_suite_harvest}{RestAndExit}
+\leanrow{clean_slate_all_hybrid}{CleanSlate}
+\leanrow{clean_slate_no_forged_proof}{CleanSlate}
+\leanrow{clean_start_no_upgrade_window}{CleanSlate}
+\leanrow{clock_below_mark}{PresenceRecording}
+\leanrow{close_before_activation}{Level2Machine}
+\leanrow{closed_attempt_moves_nothing}{Level2TargetBinding}
+\leanrow{closed_never_activated}{Level2Machine}
+\leanrow{closed_recoverable}{PsweClosure}
+\leanrow{closure_no_release}{PsweClosure}
+\leanrow{code_hold_permanent}{RekeyHold}
+\leanrow{commit_retired_final}{Level2OtherDevices}
+\leanrow{constant_window_breaks_d}{ReleaseRules}
+\leanrow{credential_deny_releases}{CheckInGate}
+\leanrow{current_lattice_holds}{AlgorithmAgility}
+\leanrow{current_three}{AlgorithmAgility}
+\leanrow{current_v_records}{Liveness}
+\leanrow{cut_rollback_keeps_target}{Level2TargetBinding}
+\leanrow{cut_target_acts_before_commit}{Level2TargetBinding}
+\leanrow{decide_then_cas}{HoldGrant}
+\leanrow{decided_bound_both_directions}{PsweClosure}
+\leanrow{decided_closes_after_positive}{PsweClosure}
+\leanrow{decided_due_ends_block}{PsweClosure}
+\leanrow{decided_hold_closes}{PsweClosure}
+\leanrow{decided_intake_ends_block}{PsweClosure}
+\leanrow{decided_late_restart}{PsweClosure}
+\leanrow{decided_negative_before_pos}{PsweClosure}
+\leanrow{declared_everything_is_all}{Level2OtherDevices}
+\leanrow{declared_keeps_kept}{Level2OtherDevices}
+\leanrow{default_delay_bounded}{PresenceRecording}
+\leanrow{default_delays_15}{PresenceRecording}
+\leanrow{default_not_earlier}{PresenceRecording}
+\leanrow{deliv_after_due}{PsweClosure}
+\leanrow{deliv_after_g_compromised}{PsweClosure}
+\leanrow{delivered}{BeneficiaryIsolation}
+\leanrow{device_abort_ends}{HoldGrant}
+\leanrow{device_abort_safe}{HoldGrant}
+\leanrow{device_only_deny_is_block}{CheckInGate}
+\leanrow{device_only_release_native}{CheckInGate}
+\leanrow{device_only_root_closed}{CheckInGate}
+\leanrow{diversion_scope}{BeneficiaryIsolation}
+\leanrow{drand_collusion_plus_single}{Availability}
+\leanrow{drand_halt_holds}{Availability}
+\leanrow{early_events_inert}{PsweClosure}
+\leanrow{ended_not_split}{Level2Machine}
+\leanrow{enrolled_hybrid}{DeviceLifecycle}
+\leanrow{every_reminder_in_time}{PresenceRules}
+\leanrow{extracted_key_records}{CheckInGate}
+\leanrow{fg_alone}{RestAndExit}
+\leanrow{first_period_default_until_change}{FirstPeriod}
+\leanrow{first_period_first_wins}{FirstPeriod}
+\leanrow{first_period_inactive_cannot_set}{FirstPeriod}
+\leanrow{first_period_needs_admission}{FirstPeriod}
+\leanrow{first_period_owner_change}{FirstPeriod}
+\leanrow{first_period_presence_recorded}{FirstPeriod}
+\leanrow{first_period_server_cannot_set}{FirstPeriod}
+\leanrow{fresh_rekey_current_recovery}{Level2Generations}
+\leanrow{fresh_rekey_old_data_misses_current_root}{Level2Generations}
+\leanrow{full_presence_usable}{HoldGrant}
+\leanrow{g_holds_with_open_timelock}{Availability}
+\leanrow{g_no_delay}{PresenceRules}
+\leanrow{g_outage_bounded}{PresenceRules}
+\leanrow{gateG_live_owner}{ReleaseGate}
+\leanrow{grant_bound_to_current_key}{GrantSuite}
+\leanrow{grant_never_classical}{GrantSuite}
+\leanrow{grant_no_share_b}{HoldGrant}
+\leanrow{grant_scope_every_grant}{AuthorityState}
+\leanrow{grant_scope_owner_not_gated}{AuthorityState}
+\leanrow{grant_trigger_delivers}{HoldGrant}
+\leanrow{h_alone}{MinimalSets}
+\leanrow{h_forces_absence}{ReleaseGate}
+\leanrow{h_reaches_root}{Level2Route}
+\leanrow{h_reaches_root_q}{Level2Route}
+\leanrow{h_root_reaches_pwa_owners}{CredentialPlacement}
+\leanrow{harvest_gives_nothing}{QuantumCastle}
+\leanrow{hold_needs_h}{RekeyHold}
+\leanrow{hold_usable}{HoldGrant}
+\leanrow{hybrid_only_genuine}{ReplayFresh}
+\leanrow{inactive_owner_refused}{AuthorityState}
+\leanrow{isolation}{BeneficiaryIsolation}
+\leanrow{k_alone}{MinimalSets}
+\leanrow{k_back_first_d_closes}{Availability}
+\leanrow{k_down_holds}{Availability}
+\leanrow{k_gate_blocks_live}{Level2Route}
+\leanrow{k_gate_honest_after_window}{Level2Route}
+\leanrow{k_outage_opens_g}{Availability}
+\leanrow{kem_combiner_and}{AlgorithmAgility}
+\leanrow{kem_each_half}{AlgorithmAgility}
+\leanrow{keyop_ends}{HoldGrant}
+\leanrow{later_d_never_opens}{Level2Wait}
+\leanrow{level2_ends_rotation}{RekeyCommit}
+\leanrow{level2_trigger_ends}{HoldGrant}
+\leanrow{limit_earlier_owners}{Liveness}
+\leanrow{limit_single_device}{Liveness}
+\leanrow{local_check_no_h}{PresenceRecording}
+\leanrow{lost_d_gap_wait}{Level2Wait}
+\leanrow{m_no_extra_wait}{Level2Wait}
+\leanrow{national_only_q_falls}{AlgorithmAgility}
+\leanrow{national_only_three}{AlgorithmAgility}
+\leanrow{national_pq_q_holds}{AlgorithmAgility}
+\leanrow{national_pq_three}{AlgorithmAgility}
+\leanrow{needs_aead}{AlgorithmAgility}
+\leanrow{needs_kdf}{AlgorithmAgility}
+\leanrow{needs_one_kem_half}{AlgorithmAgility}
+\leanrow{needs_one_sig_half}{AlgorithmAgility}
+\leanrow{new_password_needs_h_once}{PresenceRecording}
+\leanrow{nist_pq_lattice_falls}{AlgorithmAgility}
+\leanrow{nist_pq_three}{AlgorithmAgility}
+\leanrow{no_early_release}{ReleaseCoverage}
+\leanrow{no_gesture_no_d}{PresenceRecording}
+\leanrow{no_period_wait}{Level2Wait}
+\leanrow{no_realign_vault_closed}{PsweOrder}
+\leanrow{no_rollback_after_receipt}{RekeyCommit}
+\leanrow{no_single_compromise}{MinimalSets}
+\leanrow{no_single_provider}{DecryptionCapabilities}
+\leanrow{no_v_h_silent}{PresenceRecording}
+\leanrow{nonce_once}{ReplayFresh}
+\leanrow{old_generation_never_read}{BeneficiaryIsolation}
+\leanrow{old_password_after_change}{PresenceRecording}
+\leanrow{one_challenge_once}{DeviceLifecycle}
+\leanrow{open_after_m}{Level2Machine}
+\leanrow{ordered_checkin_recorded}{PresenceRecording}
+\leanrow{other_device_moves}{Level2TargetBinding}
+\leanrow{other_device_rules}{HoldGrant}
+\leanrow{other_status_kept}{Level2TargetBinding}
+\leanrow{outside_split}{PsweOrder}
+\leanrow{owner_root_fg_shareA}{RestAndExit}
+\leanrow{owner_root_fg_v}{RestAndExit}
+\leanrow{p10_baseline}{Liveness}
+\leanrow{pair_copy_k}{MinimalSets}
+\leanrow{pair_host_k}{MinimalSets}
+\leanrow{pair_needs_more}{MinimalSets}
+\leanrow{pairs_minimal}{MinimalSets}
+\leanrow{password_alone}{RestAndExit}
+\leanrow{presence_accepts_served}{HoldGrant}
+\leanrow{presence_same}{ReleaseCoverage}
+\leanrow{presence_stale_after_end}{HoldGrant}
+\leanrow{profile_table}{AlgorithmAgility}
+\leanrow{prompted_no_reminder}{SilentServer}
+\leanrow{provisional_no_general_action}{Level2TargetBinding}
+\leanrow{provisional_rollback_revokes}{Level2TargetBinding}
+\leanrow{pswe_after_auth}{PsweOrder}
+\leanrow{pswe_end_before_auth}{PsweOrder}
+\leanrow{pswe_level1}{PsweOrder}
+\leanrow{pswe_no_split}{PsweOrder}
+\leanrow{pswe_owner_opens}{PsweOrder}
+\leanrow{pswe_tail_device_free}{PsweClosure}
+\leanrow{pswe_tail_rollback_race}{PsweClosure}
+\leanrow{pswe_tail_stops_after_rollback}{PsweClosure}
+\leanrow{pwa_gate_irrelevant}{CheckInGate}
+\leanrow{q_after_hybrid_keys_cannot_enroll}{DeviceLifecycle}
+\leanrow{q_before_hybrid_keys_enrolls}{DeviceLifecycle}
+\leanrow{q_copy_net}{QuantumCastle}
+\leanrow{q_h_host_beneficiary}{QuantumCastle}
+\leanrow{q_h_host_owner}{QuantumCastle}
+\leanrow{q_k_platform_alone}{QuantumCastle}
+\leanrow{q_outsider}{QuantumCastle}
+\leanrow{q_today_open}{ReleaseGate}
+\leanrow{race_checkin_revoke}{DeviceLifecycle}
+\leanrow{reaches_iff}{CredentialPlacement}
+\leanrow{read_before_prompt_loses}{PresenceRecording}
+\leanrow{recorded_d_closes_level2}{CheckInGate}
+\leanrow{recover_shareA}{Level2Generations}
+\leanrow{refused_no_change}{AuthorityState}
+\leanrow{rekey_commit_agree}{RekeyCommit}
+\leanrow{rekey_commit_level2}{RekeyCommit}
+\leanrow{rekey_commit_usable}{RekeyCommit}
+\leanrow{rekey_escrow_root}{PackageEscrows}
+\leanrow{rekey_old_root_opens_nothing}{PackageEscrows}
+\leanrow{rekey_receipt_retry}{RekeyCommit}
+\leanrow{release_after_tk}{Level2Machine}
+\leanrow{release_native}{PresenceRules}
+\leanrow{reminders_in_hours}{PresenceRules}
+\leanrow{reminders_need_ten}{PresenceRules}
+\leanrow{replay_bridge}{AlgorithmAgility}
+\leanrow{replay_refused}{ReplayFresh}
+\leanrow{replay_residual}{AlgorithmAgility}
+\leanrow{rest_and_exit}{RestAndExit}
+\leanrow{rest_bridge_baseline}{AlgorithmAgility}
+\leanrow{rest_bridge_missing}{AlgorithmAgility}
+\leanrow{rest_residual}{AlgorithmAgility}
+\leanrow{retired_below_pub}{ReleasePublication}
+\leanrow{revoke_keeps_signer}{AuthorityState}
+\leanrow{revoked_cannot_sign}{DeviceLifecycle}
+\leanrow{revoked_final}{Level2TargetBinding}
+\leanrow{revoked_refused}{AuthorityState}
+\leanrow{rollback_needs_receipt_check}{RekeyCommit}
+\leanrow{root_iff}{Level2Wait}
+\leanrow{root_q_iff}{Level2Wait}
+\leanrow{runFixed_prefix_usable}{RekeyInterruption}
+\leanrow{runFixed_usable}{RekeyInterruption}
+\leanrow{self_revoke_noop}{AuthorityState}
+\leanrow{seq_monotone}{PresenceRules}
+\leanrow{server_cannot_change}{PresenceRules}
+\leanrow{server_cannot_enroll}{DeviceLifecycle}
+\leanrow{server_cannot_revoke}{PresenceRules}
+\leanrow{server_never_records}{CheckInGate}
+\leanrow{server_revoke_noop}{AuthorityState}
+\leanrow{session_k_keeps_after_commit}{Level2OtherDevices}
+\leanrow{session_retires_before_commit}{Level2OtherDevices}
+\leanrow{share_b_ben}{RestAndExit}
+\leanrow{shareA_at_once}{AlgorithmAgility}
+\leanrow{shareA_at_once_cost}{AlgorithmAgility}
+\leanrow{shareA_closed_before_maturity}{Level2Wait}
+\leanrow{sig_both_and}{AlgorithmAgility}
+\leanrow{sig_no_downgrade}{AlgorithmAgility}
+\leanrow{sig_split}{AlgorithmAgility}
+\leanrow{sig_strip}{AlgorithmAgility}
+\leanrow{sig_triple_and}{AlgorithmAgility}
+\leanrow{sig_triple_merge}{AlgorithmAgility}
+\leanrow{silent_defeats_o1}{SilentServer}
+\leanrow{single_device_cannot_revoke}{PresenceRules}
+\leanrow{slh_act_authentic}{AlgorithmAgility}
+\leanrow{slh_castle_acts_closed}{AlgorithmAgility}
+\leanrow{slh_counterexample}{AlgorithmAgility}
+\leanrow{slh_no_gain_single}{AlgorithmAgility}
+\leanrow{slh_one_act_castle_open}{AlgorithmAgility}
+\leanrow{split_only_authDone}{Level2Machine}
+\leanrow{stale_after_new_authority}{AuthorityState}
+\leanrow{stale_change_refused}{PresenceRules}
+\leanrow{stale_generation_refused}{PresenceRecording}
+\leanrow{stop_keeps_h}{Level2OtherDevices}
+\leanrow{stop_keeps_k}{Level2OtherDevices}
+\leanrow{stop_refused_after_release}{Level2Machine}
+\leanrow{storage_key_needed}{RestAndExit}
+\leanrow{stored_key_realign_opens}{PsweOrder}
+\leanrow{thesis_of_residual}{AlgorithmAgility}
+\leanrow{third_halves_single}{AlgorithmAgility}
+\leanrow{tlock_open_needs_time_rule}{AlgorithmAgility}
+\leanrow{tlock_open_release_holds}{AlgorithmAgility}
+\leanrow{tlock_open_vault_closed}{AlgorithmAgility}
+\leanrow{tlock_pwh_not_needed}{AlgorithmAgility}
+\leanrow{today_after_lock}{Level2Wait}
+\leanrow{today_closed_attempt_moves_bases}{Level2TargetBinding}
+\leanrow{today_q}{Level2Wait}
+\leanrow{today_split}{PsweOrder}
+\leanrow{today_target_deletes}{Level2TargetBinding}
+\leanrow{undeclared_keeps_d}{Level2OtherDevices}
+\leanrow{unreleased_never_read}{BeneficiaryIsolation}
+\leanrow{upgrade_window}{DeviceLifecycle}
+\leanrow{var_late_owner_safe}{Level2Wait}
+\leanrow{var_same_as_g}{Level2Wait}
+\leanrow{wait_after_activation_closes}{Level2Wait}
+\leanrow{wait_late_owner_exposed}{Level2Wait}
+\leanrow{wait_punctual}{Level2Wait}
+\leanrow{wait_reachable_after}{Level2Wait}
+\leanrow{wait_reachable_after_q}{Level2Wait}
+\leanrow{wait_recent_d_closes}{Level2Wait}
+\leanrow{wait_reminders_before}{Level2Wait}
+\leanrow{withdrawn_never_released}{ReleasePublication}
+\leanrow{wrong_password_no_d}{PresenceRecording}
+\end{multicols}
+
+\end{document}

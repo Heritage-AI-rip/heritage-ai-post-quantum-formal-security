@@ -1,0 +1,1025 @@
+\TrSource{Heritage 1.0}{fa7cf89e9e5c84ea128eed8ceaf5c2f93f20e9c8}{2026-12-21}
+\TrScope{full}
+\TrTitle{Heritage 1.0: seguridad poscuántica de un protocolo de herencia con custodia dividida, verificada por computadora}
+\TrSubtitle{Ningún compromiso de seguridad abre por sí solo la bóveda}
+\TrNotice{Traducción al español de \TrVersion{}, revisión \TrCommit{}, del \TrDate{}. En caso de discrepancia prevalece el original en inglés, disponible en \TrOriginal{}.}
+\renewcommand{\StProvedName}{Demostrado}
+\renewcommand{\StPartialName}{Parcial}
+\begin{document}
+\TrMakeTitle
+
+\begin{abstract}
+\textbf{En pocas palabras.} Está verificado matemáticamente que ningún compromiso de seguridad, ni siquiera por parte de un adversario cuántico, abre por sí solo tu bóveda, siempre que tus confirmaciones desde la app nativa de Heritage lleguen a la Key Authority (K) antes de que venza el período vigente en K y nunca desbloquees una aplicación web modificada. K aplica 30 días hasta que registra el período que elegiste. «Verificado» significa verificado por computadora en Lean 4 sobre modelos del diseño de \HtheV{}, suponiendo primitivas ideales. Las excepciones se declaran en la sección 7.
+
+\textbf{La misma tesis, en términos precisos.} Partimos del supuesto de que K registra a tiempo las confirmaciones del titular desde la app nativa y que el titular nunca desbloquea una PWA modificada por H. Para la clave raíz del titular, añadimos el supuesto de que hay una confirmación directa registrada en K dentro del período allí vigente y que H no posee ni la raíz de la generación actual ni un fragmento B de Nivel 2 liberado anteriormente para ella (A8). En estas condiciones y bajo los supuestos operativos de la sección 3, los siguientes actores no pueden obtener la clave raíz del titular ni el contenido de la bóveda:
+
+\begin{itemize}
+  \item \textbf{El servidor de Heritage H}, equipo anfitrión y base de datos, junto con la red, tanto en el caso clásico como bajo Q: no obtiene la clave raíz del titular (\leanq{Baseline}{baseline_owner_root}) ni una clave de beneficiario antes de que corresponda su liberación (\leanq{Baseline}{baseline_castle}), y no logra ninguna liberación mientras K siga registrando a tiempo las confirmaciones del titular (\leanq{Baseline}{baseline_release_native}).
+  \item \textbf{La Key Authority K por sí sola}, todo su dominio sin los datos de H: no obtiene la clave raíz del titular ni una clave de beneficiario, tampoco bajo Q (\leanq{QuantumCastle}{q_k_platform_alone}). Por diseño, K posee $F_g$ y todos los fragmentos B.
+  \item \textbf{La red}, con Q: no obtiene la clave raíz del titular ni una clave de beneficiario (\leanq{QuantumCastle}{q_outsider}).
+  \item \textbf{Copias almacenadas}: ni siquiera combinando copias de ambas bases de datos (sin $S_K$), la red, una contraseña adivinada, todas las rondas de bloqueo temporal ya transcurridas y Q se deriva objetivo alguno (\leanq{Baseline}{baseline_rest_and_exit}).
+  \item \textbf{Un adversario cuántico} abre de inmediato todos los bloqueos temporales (\leanq{ReleaseGate}{q_today_open}), pero la regla temporal G de K sigue impidiendo toda liberación para un titular de la app nativa cuyas confirmaciones K registra a tiempo (\lean{baseline_release_native} con Q).
+\end{itemize}
+
+Es un castillo. Ninguna barrera es invencible por sí sola y cada vía para obtener la clave raíz del titular o una clave de beneficiario antes de que corresponda liberarla exige combinar varios compromisos de seguridad. Si K está comprometida y tiene una copia de la base de datos de H, alcanza objetivos en cuanto pasa una ronda de bloqueo temporal o se adivina la contraseña, y de inmediato bajo Q (\leanq{Baseline}{baseline_k_limit}).
+
+\textbf{Algoritmos} (sección 8). Los resultados para datos en reposo y el resultado del castillo con K sin comprometer se mantienen bajo cuatro contratos, los de una mitad de cada KEM y firma híbridos, el AEAD y la KDF. No necesitan el bloqueo temporal ni el hash de la contraseña. Los algoritmos nacionales junto a una mitad poscuántica los conservan. Por sí solos, los algoritmos nacionales no ofrecen la garantía cuántica. Frente a una computadora cuántica que además invalide el supuesto de retículos, el perfil actual pierde el secreto de la concesión, la autenticidad de los actos firmados y el cierre de la bóveda. Un tercer componente con otro fundamento conserva solo lo que cubre.
+
+\textbf{Límites declarados} (sección 7). K comprometida junto con los datos de H (7.1), confirmaciones solo por PWA y desbloqueo de una PWA modificada por H (7.2), desvío de una liberación ya exigible tras una ausencia real (7.3), acceso a la clave raíz del titular un intervalo después del último evento de base registrado por K como consecuencia de la espera mínima de Nivel 2 del diseño (7.4), casos residuales menores (7.5), parada permanente de drand (7.6) y una computadora cuántica junto con la invalidación del supuesto de retículos, caso en el que se abre la bóveda a partir del tráfico registrado (7.7).
+
+\textbf{Estado.} Las doce propiedades están demostradas (sección 5.1) con el alcance allí indicado (P10 con dos límites en su enunciado). Cada resultado está verificado por computadora en el modelo. La sección 9 enumera lo que el análisis no cubre.
+\end{abstract}
+
+\paragraph{Base de esta versión.} El diseño de \HVc{} abarca la arquitectura aprobada, el inventario criptográfico, las firmas y los sellos híbridos para las llamadas de retorno, las claves de dispositivo, los depósitos en custodia y las reclamaciones, los componentes de liberación G, D y L, la espera de Nivel 2 en K (L2W), el intercambio de contraseñas en ambas vías de recuperación (PSWE) y el Nivel 2 durante una rotación de claves con la regla de reversión (RLB). La custodia de claves de dispositivo en Apple y Windows forma parte del diseño y queda fuera de los modelos. Demostraciones en Lean 4 v4.36.0, \code{formal/} en la instantánea correspondiente del código fuente (sección~\ref{sec:11}). Véanse la tabla~\ref{tab:notation} para la notación y el apéndice~\ref{app:glossary} para la terminología.
+
+\setcounter{tocdepth}{2}
+\tableofcontents
+
+\section{Introducción}\label{sec:1}
+
+\Hnc{} conserva el material cifrado de un titular con dos fines, la recuperación por el propio titular y la liberación a favor de beneficiarios designados cuando el titular deja de enviar confirmaciones. Ambos fines tiran en direcciones opuestas. La recuperación debe funcionar cuando el titular ha perdido dispositivos. La liberación no debe producirse mientras el titular siga vivo, aunque un proveedor la desee.
+
+El diseño divide la custodia entre dos proveedores, el servicio de Heritage H y una Key Authority K, y añade una baliza pública de bloqueo temporal. K conserva el factor activo $F_g$ del titular y todos los fragmentos B, y solo libera un fragmento B a un beneficiario en una concesión, conforme a su regla temporal. Esta función de custodia difiere de la del generador de claves privadas en el cifrado basado en identidad de Boneh y Franklin~\cite{BF03} y de la de la autoridad en el cifrado basado en atributos con política en el texto cifrado de Bethencourt, Sahai y Waters~\cite{BSW07}. Cada uno posee un secreto maestro a partir del cual calcula una clave de descifrado para cualquier identidad o conjunto de atributos, por lo que puede descifrar lo cifrado para cualquier usuario. Para el cifrado basado en identidad, Boneh y Franklin señalan que la custodia de claves es inherente~\cite{BF03}. K por sí sola, todo su dominio sin los datos de H, no obtiene la clave raíz del titular ni una clave de beneficiario, tampoco bajo Q (\leanq{QuantumCastle}{q_k_platform_alone}). K junto con los datos de H constituye el límite 7.1. \HVc{} añade transporte de claves y firmas poscuánticos, tres componentes de liberación (una regla temporal en K (G), una confirmación enviada directamente a K (D) y recordatorios locales en los dispositivos del titular (L)) y una regla temporal en K para la recuperación de Nivel 2 del titular, la espera de Nivel 2 (L2W).
+
+\textbf{Objetivo.} Para los titulares que nunca desbloquean una PWA modificada por H, ningún proveedor obtiene por sí solo una clave raíz del titular ni el contenido de la bóveda. Para la clave raíz del titular esto rige mientras las confirmaciones directas del titular lleguen a K dentro del período vigente en K (A8, sección 3.4). H comprometido no puede provocar una liberación en vida del titular, ni en el caso clásico ni con una computadora cuántica, si el titular envía confirmaciones desde una app nativa por iniciativa propia con una frecuencia superior a una vez por período o al recibir un recordatorio, y K las registra a tiempo.
+
+\textbf{Alcance.} El diseño de \HtheVc{}, no su implementación. La sección~\ref{sec:9} enumera lo que queda fuera.
+
+\textbf{Contribución.}
+
+\begin{itemize}
+  \item Un análisis verificado por computadora en Lean 4 de qué propiedades de la composición (recuperación personal y liberación salvo renovación, con dos dominios de operadores y una baliza) subsisten ante cada compromiso de seguridad, en el caso clásico y frente a un adversario cuántico.
+  \item Resultados negativos que motivan los componentes de \HV{}. En el diseño anterior, H comprometido provoca la ausencia del titular (\lean{h_forces_absence}). Una confirmación directa por sí sola no detiene a un H silencioso (\lean{silent_defeats_o1}). Una ventana de liberación fija de 15 días inutiliza la confirmación directa para un titular cuyo período es de 30 días y que confirma cada 20 (\lean{constant_window_breaks_d}, un ejemplo).
+  \item Una demostración de que la regla temporal en K (G), con D y L, es la condición temporal que se mantiene cuando un adversario cuántico abre de inmediato todos los bloqueos temporales (\lean{baseline_release_native}).
+\end{itemize}
+
+\textbf{Límites.} La liberación salvo renovación como primitiva no es nuestra (sección 10). Los resultados se refieren a modelos, suponiendo primitivas ideales. Los límites declarados figuran en la sección~\ref{sec:7}, con lo que obtiene el adversario en cada caso y desde cuándo.
+
+\section{Sistema}\label{sec:2}
+
+Esta sección presenta el diseño de \HtheV{} según su inventario criptográfico y su diseño de liberación. Sirve de entrada a los modelos, no es un resultado. Los hechos en que se apoyan los modelos se enumeran en 3.4. La tabla~\ref{tab:notation} recoge la notación y la figura~\ref{fig:architecture} muestra a las partes y lo que posee cada una. El apéndice~\ref{app:glossary} explica los principales términos y símbolos.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Notación. El glosario completo figura en el apéndice~\ref{app:glossary}.}\label{tab:notation}
+\begin{tabularx}{\linewidth}{@{}L{0.2\linewidth}Y@{}}
+\toprule
+\textbf{Símbolo} & \textbf{Significado} \\
+\midrule
+H & El servicio de Heritage, con el servidor de aplicaciones, la base de datos, el almacenamiento y el origen de la PWA. \\
+K & La Key Authority, proveedor independiente que posee $F_g$ y todos los fragmentos B. No es un generador de claves en el sentido del cifrado basado en identidad (sección~\ref{sec:1}). \\
+Q & Una computadora cuántica de relevancia criptográfica en manos del adversario. \\
+CopyH & Todos los bytes que H almacena o ha almacenado, en modo de solo lectura. \\
+G & El control de liberación de K. Ninguna concesión a un beneficiario antes de $t_0 + P + L_K$ según el reloj de K. \\
+D & Una confirmación directa, firmada por el dispositivo nativo del titular y enviada a K sin pasar por H. K la acepta solo con esa firma. \\
+L & Recordatorios locales que programan los dispositivos nativos del titular. \\
+$P$ & El período de confirmación del titular, de 15, 30, 60 o 90 días. \\
+$L_K$ & La secuencia de recordatorios, 16 días de margen de G tras el vencimiento $t_0 + P$. \\
+$t_0$ & El más reciente entre el último acto de formalización de generación y la última D, según los registros de K. \\
+$K_{\mathrm{owner}}$ & La clave raíz del titular, clave de su bóveda. \\
+$F_g$ & El factor activo de la generación de autoridad $g$, en poder de K. Junto con la contraseña, abre el sobre de $K_{\mathrm{owner}}$. \\
+$S_K$ & La clave de almacenamiento de K, conservada fuera de la base de datos de K. Protege $F_g$ y cada fragmento B en reposo. \\
+$K_{\mathrm{pack}}$ & Una clave de paquete. \\
+$v$ & El valor de comprobación de contraseña del dispositivo. Nunca sale de este. \\
+Fragmento A, fragmento B & Las dos partes de una clave de beneficiario o de la clave de Nivel 2. El fragmento A tiene un bloqueo temporal ligado a una ronda de drand. El fragmento B está en K. \\
+M & El vencimiento del fragmento A de Nivel 2, cuando se abre su ronda de drand. \\
+$\mathit{base}_K$ & El más reciente entre la última D, el último acto de formalización de generación y la última activación de una generación de claves del titular, incluso si luego se revirtió, según los registros de K. \\
+$W_2$ & La espera de Nivel 2, el intervalo del titular, de 15 a 90 días. \\
+$T_K$ & $\mathit{base}_K + W_2$, el primer instante en que K libera el fragmento B de Nivel 2. \\
+L2W & La espera de Nivel 2 en K. No hay fragmento B de Nivel 2 antes de $T_K$. \\
+PSWE & El intercambio de contraseñas en los niveles 1 y 2 en el paso de autenticación de K previo a la activación. \\
+RLB & La regla de reversión. K solo revierte una rotación de claves antes de emitir su recibo del cambio en la base de datos. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\TrCanvas
+\begin{tikzpicture}[TrArchitecture,
+  font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=left, inner sep=3pt, text width=#1},
+  dom/.style={draw, dashed, rounded corners=4pt, inner sep=3pt},
+  arr/.style={-{Stealth[length=1.6mm]}, semithick},
+  lbl/.style={font=\scriptsize, align=center, inner sep=1pt}
+]
+\node[box=2.5cm] (pwa) at (0,0) {\textbf{PWA}\\ ejecuta el código que sirve H};
+\node[box=2.5cm] (dev) at (0,-3.6) {\textbf{Dispositivos nativos del titular}\\ Bóveda: $K_{\mathrm{owner}}$, $v$. Claves Ed25519 + ML-DSA-87};
+\node[box=3.3cm] (H) at (5.5,0) {\textbf{H}, servicio de Heritage\\ sobre de $K_{\mathrm{owner}}$, fragmento A de cada generación de liberación y del Nivel 2, envolturas de paquetes y estado de reclamación};
+\node[box=3.3cm] (K) at (5.5,-3.6) {\textbf{K}, Key Authority\\ $F_g$ y cada fragmento B bajo $S_K$ externa a su base de datos. Reglas temporales G y L2W con reloj propio};
+\node[box=2.1cm] (drand) at (10.4,0) {\textbf{drand quicknet}\\ baliza pública};
+\node[box=2.1cm] (ben) at (10.4,-3.6) {\textbf{Beneficiario}\\ vista de reclamación};
+\node[dom, fit=(H), label={[font=\scriptsize]above:proveedor 1}] {};
+\node[dom, fit=(K), label={[font=\scriptsize]below:proveedor 2}] {};
+\draw[arr, dashed] (H.west) -- node[lbl, above] {sirve código} (pwa.east);
+\draw[arr, <->] (dev.north east) -- node[lbl, sloped, above] {confirmación\\ (parte de H)} (H.south west);
+\draw[arr, very thick] ($(dev.east)+(0,0.2)$) -- node[lbl, above] {D: confirmación\\ firmada} ($(K.west)+(0,0.2)$);
+\draw[arr] ($(K.west)+(0,-0.2)$) -- node[lbl, below] {$F_g$ con\\ permiso temporal} ($(dev.east)+(0,-0.2)$);
+\draw[arr, <->] (H.south) -- node[lbl, left, align=right] {lecturas y retornos\\ con firma híbrida} (K.north);
+\draw[arr, dashed] (drand.west) -- node[lbl, above] {rondas abren\\ fragmento A} (H.east);
+\draw[arr, <->] (ben.north west) -- node[lbl, sloped, above] {reclamación,\\ fragmento A} (H.south east);
+\draw[arr] (K.east) -- node[lbl, above] {concesión si\\ G lo permite} node[lbl, below] {sello híbrido} (ben.west);
+\end{tikzpicture}
+\TrEndCanvas
+\caption{Arquitectura de \HtheVc{} (sección~\ref{sec:2}). H y K son proveedores distintos. La clave raíz del titular $K_{\mathrm{owner}}$ requiere la contraseña, el sobre en H y el factor activo $F_g$ en K por la vía de la contraseña, o los dos fragmentos de Nivel 2 por la vía de recuperación. Una clave de beneficiario requiere un fragmento A, abierto por una ronda de drand, y un fragmento B, que K solo libera cuando su regla temporal G lo permite. La confirmación directa D va del dispositivo nativo del titular a K sin pasar por H. El transporte de claves hacia y desde K es híbrido (P-256 + ML-KEM-1024).}
+\label{fig:architecture}
+\end{figure}
+\FloatBarrier
+
+
+\subsection{Claves y primitivas}\label{sec:2.1}
+
+La tabla~\ref{tab:keys} enumera las claves, quién las posee y qué las protege.
+
+{\small
+\begin{xltabular}{\linewidth}{@{}L{0.25\linewidth}L{0.17\linewidth}Y@{}}
+\caption{Claves y primitivas de \HV{}.}\label{tab:keys}\\
+\toprule
+\textbf{Elemento} & \textbf{En poder de} & \textbf{Protección} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Elemento} & \textbf{En poder de} & \textbf{Protección} \\
+\midrule
+\endhead
+$K_{\mathrm{owner}}$, la clave raíz del titular & Dispositivos del titular (almacén de la bóveda) & Sellada en H en un sobre mediante Argon2id de la contraseña (46 MiB, t = 1, p = 1 para cuentas nuevas), HKDF-SHA256 y XChaCha20-Poly1305, con el factor activo $F_g$ de K. HKDF deriva por separado las contribuciones para el inicio de sesión y el sobre (sección~\ref{sec:9.1}). \\
+$F_g$, el factor activo de la generación de autoridad $g$ & K & En reposo bajo $S_K$, conservada fuera de la base de datos de K. En tránsito, esquema híbrido P-256 + ML-KEM-1024. \\
+Claves de paquete $K_{\mathrm{pack}}$ & H, envueltas & XChaCha20-Poly1305 o AES-256-GCM bajo $K_{\mathrm{owner}}$ o una clave de beneficiario. \\
+Fragmento A de cada generación de liberación & H y el reclamante & Bloqueo temporal de drand quicknet (BLS12-381, clásico). \\
+Fragmento A de Nivel 2, uno por generación de autoridad & H & Se escribe una vez por generación de autoridad, con bloqueo temporal de aproximadamente un intervalo (drand quicknet). El fragmento B de Nivel 2 correspondiente está en K. \\
+Fragmento B de cada asignación de un paquete a un beneficiario, por generación de liberación & K & Como $F_g$. \\
+Claves de dispositivo & Cada dispositivo & Ed25519 + ML-DSA-87. \\
+Recibos de K & K & ES256 + ML-DSA-87, se exigen ambas. \\
+Lecturas de verificación de la autoridad activa de H a K & H & ES256 + ML-DSA-87. \\
+Concesiones a un beneficiario & Selladas por K & Solo suite híbrida, vinculada a la clave actual del destinatario. \\
+$v$, valor de comprobación de contraseña del dispositivo & Cada dispositivo nativo & $\mathrm{HMAC\text{-}SHA256}(K_{\mathrm{owner}},\ \mathit{label} \parallel g \parallel \mathrm{Argon2id}(\mathit{password}, s))$, nunca sale del dispositivo. \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{Flujos}\label{sec:2.2}
+
+La figura~\ref{fig:timelines} muestra las dos reglas temporales de K.
+
+\begin{figure}[!htbp]
+\centering
+\TrCanvas
+\begin{tikzpicture}[TrTimeline,font=\scriptsize,
+  tick/.style={draw, semithick},
+  lbl/.style={font=\tiny, align=center}]
+
+\node[anchor=west, font=\footnotesize\bfseries] at (0,1.35) {Liberación (G y L)};
+\draw[-{Stealth[length=1.6mm]}, thick] (0,0) -- (13.2,0);
+\draw[tick] (0,-0.12) -- (0,0.12) node[above, lbl] {$t_0$};
+\draw[tick] (5.0,-0.12) -- (5.0,0.12) node[above, lbl] {vencimiento $= t_0 + P$};
+\foreach \x in {4.2,4.6} \fill (\x,0) circle (1.2pt);
+\foreach \x in {5.5,6.0,6.5,7.0} \fill (\x,0) circle (1.2pt);
+\node[below, lbl] at (4.4,-0.12) {L al plazo$-3$\\ y al plazo$-1$};
+\node[below, lbl] at (6.25,-0.12) {L en los días\\ de la secuencia};
+\draw[tick] (8.2,-0.12) -- (8.2,0.12) node[above, lbl] {G abre:\\ $t_0 + P + L_K$};
+\draw[decorate, decoration={brace, amplitude=3pt, mirror}] (0,-0.75) -- (8.2,-0.75) node[midway, below=3pt, lbl] {una D que K registra aquí desplaza $t_0$ e impide toda liberación};
+\node[lbl, anchor=north west, text width=4.4cm, align=left] at (8.6,-0.15) {también se necesitan el fragmento A abierto, una reclamación vigente y controles de admisión};
+
+\begin{scope}[yshift=-3.2cm]
+\node[anchor=west, font=\footnotesize\bfseries] at (0,1.35) {Nivel 2 (L2W y PSWE)};
+\draw[-{Stealth[length=1.6mm]}, thick] (0,0) -- (13.2,0);
+\draw[tick] (0,-0.12) -- (0,0.12) node[above, lbl] {$\mathit{base}_K$};
+\draw[tick] (5.0,-0.12) -- (5.0,0.12) node[above, lbl] {$T_K = \mathit{base}_K + W_2$};
+\draw[tick] (7.0,-0.12) -- (7.0,0.12) node[above, lbl] {K libera\\ fragmento B};
+\draw[tick, dashed] (8.6,-0.12) -- (8.6,0.12) node[above, lbl] {cliente abre\\ fragmento A ($\geq$ M)};
+\draw[tick] (10.4,-0.12) -- (10.4,0.12) node[above, lbl] {autenticación:\\ clave de acceso};
+\draw[tick] (12.3,-0.12) -- (12.3,0.12) node[above, lbl] {activación:\\ nueva generación};
+\draw[decorate, decoration={brace, amplitude=3pt, mirror}] (0,-0.3) -- (5.0,-0.3) node[midway, below=3pt, lbl] {una D que K registra aquí desplaza $\mathit{base}_K$};
+\node[lbl, anchor=north west, text width=7.0cm, align=left] at (5.6,-0.25) {K libera el fragmento B a partir de $T_K$ sin leer M. En el caso clásico el cliente solo abre el fragmento A a partir de M. La contraseña de acceso cambia tras la liberación y antes de la activación};
+\end{scope}
+\end{tikzpicture}
+\TrEndCanvas
+\caption{Esquema de las dos reglas temporales de K, sin escala (secciones~\ref{sec:2.2} y~\ref{sec:5.2}). Arriba, la regla de liberación G con los recordatorios L. Abajo, recuperación de Nivel 2 con la espera de Nivel 2 L2W y el intercambio de contraseñas PSWE. El eje representa el reloj de K. $t_0$ es el más reciente entre el último acto de formalización de generación y la última D registrada por K. $\mathit{base}_K$ es el más reciente entre la última D, el último acto de formalización de generación y la activación de la generación de claves del titular, según los registros de K.}
+\label{fig:timelines}
+\end{figure}
+\FloatBarrier
+
+
+\begin{itemize}
+  \item \textbf{Acceso del titular.} El dispositivo abre el sobre con la contraseña y $F_g$, obtenido de K con un permiso temporal.
+  \item \textbf{Confirmación.} El titular hace el gesto de presencia, un toque y la contraseña, que el dispositivo coteja con $v$. El dispositivo envía una confirmación firmada directamente a K (D) y luego realiza la parte de H. K acepta D y su desafío solo con la prueba de un dispositivo registrado y activo, sin token de acceso ni sesión de H. El dispositivo sigue necesitando el token de acceso para otras acciones del titular en K. K registra D en su propio reloj. Una confirmación a través de H abre una nueva generación de liberación. K contabiliza la presencia al formalizarla. Si ya hay una generación publicada, K conserva su fragmento B hasta que H selecciona una sucesora completa y K la publica. Solo entonces pierde su contraparte el fragmento A anterior. Una D registrada por sí sola desplaza el registro temporal de K y conserva la generación. Si H acusa recibo de la confirmación y K no registra D, la app muestra un mensaje distinto y los recordatorios conservan el vencimiento de K (aviso de demora). El acuse de H por sí solo no desplaza ningún registro de K. Dos envíos no requieren gesto. Cuando el titular modifica la bóveda en la app abierta en su sesión autenticada, el dispositivo envía de inmediato la misma D. Si entonces el conjunto de liberación no está al día, la app intenta una confirmación a través de H sin contraseña (el sello silencioso), que inicia el mismo relevo. Ni el inicio de la app ni la sincronización en segundo plano envían ninguno de los dos. Ambos se activan desde la app abierta en la sesión del titular y requieren allí un token de acceso, por lo que H puede detenerlos y ninguna afirmación depende de ellos. K sigue comprobando cada D solo con la prueba del dispositivo. Quien use esa app abierta actúa como titular (sección 3.2).
+  \item \textbf{Liberación.} Un beneficiario presenta una reclamación a través de H. K inicia y formaliza una concesión solo si el fragmento A del beneficiario está abierto y lo permite su propia regla temporal G. La hora de K debe ser al menos la del más reciente entre el último acto de formalización de generación y la última confirmación directa, más el período del titular y $L_K$.
+  \item \textbf{Recordatorios.} El dispositivo avisa localmente al titular tres días y un día antes del vencimiento y en los días de la secuencia (L), y reprograma los avisos después de cada confirmación registrada por K.
+  \item \textbf{Recuperación del titular.} En el Nivel 1 el titular usa un dispositivo activo registrado. Con la contraseña actual puede abrir la bóveda. Sin ella puede fijar una nueva si el dispositivo está desbloqueado, dispone del material de la bóveda y conserva una sesión vigente autenticada mediante contraseña. Este cambio de claves exige un código por correo electrónico. Si hay un segundo factor registrado y verificado, la sesión también debe cumplir el segundo nivel de garantía de autenticación. El correo por sí solo no puede reabrir una sesión terminada. El Nivel 2 usa un dispositivo de reemplazo tras una ventana de espera impuesta por H, con el fragmento A de Nivel 2 del titular una vez abierto y el fragmento B de Nivel 2 liberado por K. K solo lo libera cuando ha transcurrido el intervalo del titular desde $\mathit{base}_K$, el más reciente entre la última confirmación directa, el último acto de formalización de generación y la activación de la generación de claves del titular, según los registros de K (L2W). En ambas vías, la contraseña de acceso cambia en el paso de autenticación del ciclo de vida de generaciones de K, tras preparar la candidata y antes de la activación (PSWE). Solo el Nivel 2 requiere la liberación previa del fragmento B.
+  \item \textbf{Cambio de contraseña.} Cambiar la contraseña del sobre crea una nueva generación de autoridad en K. El valor $v$ de un dispositivo escrito para una generación anterior deja de producir confirmaciones hasta que el dispositivo verifica una vez la nueva contraseña.
+\end{itemize}
+
+\section{Modelo de amenazas y supuestos}\label{sec:3}
+
+\subsection{Partes y dominios}\label{sec:3.1}
+
+\begin{itemize}
+  \item \textbf{H}, el servicio de Heritage, con servidor de aplicaciones, base de datos, almacenamiento y origen de la PWA. Un proveedor.
+  \item \textbf{K}, la Key Authority, un proveedor distinto. Posee el factor activo $F_g$ del titular y los fragmentos B de los beneficiarios, envueltos con una clave externa a su base de datos ($S_K$, la clave de almacenamiento de K).
+  \item \textbf{Los dispositivos del titular}, con apps nativas en Android, iOS, macOS y Windows o la PWA servida por H.
+  \item \textbf{La vista de reclamación del beneficiario}, donde se recibe una clave liberada.
+  \item \textbf{Partes externas}, que solo intervienen como supuestos declarados. Son el proveedor de alojamiento de H, el proveedor de K, la estación de trabajo del titular, el anfitrión del repositorio y los operadores de la red drand. El modelo no demuestra nada sobre ellos. Establece qué obtendría cada uno si actuara contra \Hn{} (sección 7, \leanmod{CredentialPlacement} y, para los operadores de drand, \leanmod{Availability}).
+\end{itemize}
+
+\subsection{Capacidades del adversario}\label{sec:3.2}
+
+Según el caso, el adversario combina las siguientes capacidades:
+
+\begin{itemize}
+  \item \textbf{CopyH}. Todos los bytes que H almacena o ha almacenado (base de datos, copias de seguridad, almacenamiento, registros), en modo de solo lectura.
+  \item \textbf{Un dominio comprometido}. H o K ejecuta código y posee claves que el adversario elige. A lo sumo uno de los dos.
+  \item \textbf{La red}. Observa, retrasa, descarta y reproduce mensajes, y puede situarse en cualquier trayecto.
+  \item \textbf{Q}. Una computadora cuántica de relevancia criptográfica. Recupera toda clave privada clásica cuya clave pública ve, falsifica cualquier firma clásica y certificado WebPKI y abre de inmediato todos los bloqueos temporales de drand.
+  \item \textbf{Adivinación de contraseñas.} Cada intento contra un sobre cuesta una derivación con su perfil Argon2id registrado. Las cuentas nuevas usan 46 MiB, t = 1, p = 1. Si el dispositivo no puede asignar esta memoria, la derivación falla. El lector también acepta sobres anteriores de 19 MiB, t = 2, p = 1. Las filas que parten del supuesto de una contraseña adivinada lo indican.
+\end{itemize}
+
+El modelo excluye al adversario que controla a la vez el dispositivo desbloqueado, la contraseña y la sesión del titular. Ese adversario es el titular. La app abierta en la sesión autenticada del titular también está bajo su custodia, al igual que la elección del bloqueo del dispositivo. Heritage no puede distinguir quién está ante la pantalla y quien use esa app actúa como titular. Sus cambios entran en el conjunto de liberación y los envíos de la sección 2.2 registran la presencia del titular, lo que pospone las liberaciones y mantiene cerrada la espera de Nivel 2. En Windows ocurre lo mismo con todo lo que se ejecute como el usuario de Windows del titular. Puede leer el almacén de la bóveda, dispone de la sesión del titular y actúa ante K como su dispositivo, incluso para revocar los demás dispositivos del titular (sección 3.3).
+
+\subsection{Supuestos que se mantienen}\label{sec:3.3}
+
+\begin{itemize}
+  \item \textbf{Primitivas.} XChaCha20-Poly1305~\cite{XChaCha,RFC8439}, AES-256-GCM~\cite{SP80038D}, HKDF-SHA256~\cite{RFC5869}, Argon2id~\cite{RFC9106} y HMAC-SHA256 son seguros. ML-KEM-1024~\cite{FIPS203} y ML-DSA-87~\cite{FIPS204} son seguros frente a Q. Las construcciones híbridas (P-256~\cite{FIPS1865} con ML-KEM-1024, ES256~\cite{RFC7518} o Ed25519~\cite{RFC8032} con ML-DSA-87, ambas firmas obligatorias) son tan fuertes como su mitad más fuerte. Los modelos tratan las primitivas como ideales. Aquí no se hace la reducción a sus supuestos estándar. La sección 8 indica qué contratos necesita cada resultado.
+  \item \textbf{Código del cliente.} Las apps nativas ejecutan el código firmado por su editor y distribuido por las tiendas. La PWA ejecuta el código que sirve H, de modo que H comprometido la controla (sección 7).
+  \item \textbf{Claves de dispositivo.} En Android y Apple la clave de firma de cada dispositivo nativo no se puede exportar y está vinculada a la app. En Windows la app la guarda en el almacén de su bóveda, envuelta con una clave no exportable en poder del TPM si lo hay o, en caso contrario, de Windows para el usuario. La clave está vinculada al usuario de Windows, no a la app, y todo lo que se ejecute como ese usuario en la computadora del titular está bajo la custodia del titular (sección 3.2). Fuera del caso de la app abierta en la sesión autenticada del titular, la app solo la usa tras el gesto de presencia y la comprobación de la contraseña frente a $v$. Dentro de esa sesión también firma la D que sigue a un cambio de la bóveda (sección 2.2), bajo custodia del titular (sección 3.2). K interpreta la prueba de un dispositivo activo como presencia del titular (sección 2.2), de ahí que quien tenga un dispositivo perdido también necesite la contraseña (\leanq{CheckInGate}{app_bound_needs_password}). Una clave extraída registraría confirmaciones sin ella (\lean{extracted_key_records}, sección 7.5).
+  \item \textbf{Tiempo.} K usa el reloj de su propia base de datos. drand quicknet publica sus rondas~\cite{drandTlock}. Un número de operadores que alcance el umbral y actúe de común acuerdo, o Q, abre cualquier ronda antes de tiempo.
+  \item \textbf{Parámetros.} Período de confirmación $P$ de 15, 30, 60 o 90 días, firmado por el dispositivo del titular, admitido por H y conservado por K con un número de secuencia. Se aplican 30 días mientras K no tenga ninguno. Secuencia de recordatorios vigente en H de $L_K$ = 16 días. Recordatorios de L al vencimiento $-$ 3 y al vencimiento $-$ 1 días y en los días de la secuencia, a las 10:00 hora local.
+\end{itemize}
+
+\subsection{Hechos del diseño tomados como supuestos}\label{sec:3.4}
+
+Cada supuesto es una afirmación sobre el diseño o el código que los modelos dan por sentada (tabla~\ref{tab:assumptions}).
+
+{\small
+\begin{xltabular}{\linewidth}{@{}L{0.04\linewidth}Y L{0.17\linewidth}Y@{}}
+\caption{Hechos del diseño tomados como supuestos.}\label{tab:assumptions}\\
+\toprule
+\textbf{ID} & \textbf{Supuesto} & \textbf{Fuente} & \textbf{Estado} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Supuesto} & \textbf{Fuente} & \textbf{Estado} \\
+\midrule
+\endhead
+A1 & Una vez que H selecciona una sucesora completa y K la publica, K elimina el fragmento B anterior del beneficiario. El fragmento A de Nivel 2 sigue en cambio la generación de autoridad. & Inventario criptográfico & Confirmado en el código \\
+A2 & El verificador de contraseñas existente, que pasa por H, solo acepta la contraseña de la generación de autoridad activa de K. & Diseño de liberación, control 8 & Confirmado en el código. K solo libera el factor activo de su generación activa y la clave del sobre requiere ese factor y la contraseña. La reserva de candidata para un cambio de claves también devuelve el factor de la nueva generación candidata, nunca el de una generación sustituida \\
+A3 & Todo cambio de contraseña del sobre (cambio de contraseña, cambio de claves de Nivel 1, recuperación de Nivel 2) hace avanzar la generación de autoridad activa de K. & Diseño de liberación, control 9 & Confirmado por lectura del código, sin efectuar pruebas sobre la versión de lanzamiento. Un caso cambia solo la contraseña de acceso, un intento de Nivel 2 que se cierra tras el paso de contraseña y antes del de clave. La generación, el sobre y su contraseña no cambian, así que $v$ sigue siendo exacto. A3 se cumple bajo el diseño actual de claves. Se rechaza una vía anterior que volvía a envolver la clave de bóveda envuelta con contraseña sin una nueva generación \\
+A4 & Toda vía hacia una concesión a un beneficiario pasa por G. & Diseño de liberación, alcance de concesiones (toda concesión a un beneficiario, buzón designado o predeterminado), control 1 & Confirmado en el código. G se ejecuta en la transacción que formaliza cada concesión, bajo el bloqueo del titular \\
+A5 & Un rechazo en G conserva la reclamación y su plazo. Un reintento parte del supuesto de que la hora de apertura no cambia y la reclamación sigue vigente. Si hay un plazo finito, la última comprobación del plazo debe preceder a su vencimiento (\lean{claim_retry_window}). & Diseño de liberación, reintento de reclamación, control 2 & K comprueba por separado la ventana y el plazo. El cliente muestra la hora de apertura. El reclamante elige cuándo volver a intentarlo. \\
+A6 & En K las operaciones pertinentes de un mismo titular son secuenciales. Una confirmación consume su desafío en la transacción que la registra. & Diseño de liberación, desafío de confirmación & Confirmado para la confirmación bajo el bloqueo del titular \\
+A7 & H vincula la sesión de reclamación de una liberación exigible al beneficiario de la dirección designada. & Comportamiento del servicio & Solo con H honesto. En otro caso, límite 7.3 \\
+A8 & K solo libera el fragmento B de Nivel 2 con una entrada que H no puede producir por sí solo. En \HV{} se compara la hora de K con registros propios de K que H no puede desplazar (L2W). La condición se mantiene mientras no haya vencido el período vigente en K desde una confirmación directa registrada por K ($\mathit{base}_K$, el más reciente entre la última confirmación directa, el último acto de formalización de generación de liberación y la última activación de una generación de claves registrados por K, incluso si luego se revirtió la activación). Los resultados parten del supuesto de que H no posee la raíz de esa generación de claves ni un fragmento B de Nivel 2 que K hubiera liberado antes para ella. Una confirmación posterior detiene nuevas liberaciones, no una ya realizada (límite 7.4). & Espera de Nivel 2 (L2W), no satisfecha antes de Heritage 1.0 (sección 5, P06) & Espera en K confirmada en el código. Fuera de ese tiempo, límite 7.4 \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{Objetivos}\label{sec:3.5}
+
+$K_{\mathrm{owner}}$ (la clave raíz del titular), una clave de beneficiario antes de que corresponda liberarla, una clave de paquete $K_{\mathrm{pack}}$ y los secretos intermedios que las abren, $F_g$ y cada fragmento B.
+
+\section{Método}\label{sec:4}
+
+Todos los resultados son teoremas de Lean 4~\cite{Lean4} en \code{formal/}. Se usan cuatro familias de modelos.
+
+\begin{itemize}
+  \item \textbf{Modelos de capacidades.} Cada parte es un conjunto de capacidades. Se alcanza un objetivo si un conjunto de capacidades satisface una condición fija. Se usan para la separación de proveedores y la ubicación de credenciales (\leanmod{ApprovedArchitecture}, \leanmod{CredentialPlacement}, \leanmod{QuantumCastle}, \leanmod{AdversaryCases}).
+  \item \textbf{Clausura simbólica.} Las formas almacenadas y transmitidas son átomos. Las reglas de Horn dan lo que deriva una parte. Se calcula la clausura con un número acotado de pasos y se comprueba que es un punto fijo, por lo que la cota no implica pérdida alguna (\leanmod{RestAndExit}).
+  \item \textbf{Modelos de tiempo y estado.} El tiempo es un número natural de días (horas donde se indica). El control de liberación, el registro del período, la revocación, el orden de los pasos de una entrada, la vinculación a la generación de autoridad, el estado del titular en K, el registro de dispositivos, la liberación de Nivel 2 en K y el orden de la contraseña de Nivel 2 son pequeñas máquinas de estados o condiciones booleanas (\leanmod{ReleaseGate}, \leanmod{PresenceRules}, \leanmod{PresenceRecording}, \leanmod{RekeyInterruption}, \leanmod{Level2Generations}, \leanmod{AuthorityState}, \leanmod{DeviceLifecycle}, \leanmod{BeneficiaryIsolation}, \leanmod{Level2Route}, \leanmod{Level2Wait}, \leanmod{PsweOrder}, \leanmod{Level2Machine}).
+  \item \textbf{Modelos de ciclos.} Se simula el comportamiento de un titular (por iniciativa propia, tras un recordatorio, solo PWA) frente a un servidor silencioso o que bloquea a lo largo de ciclos de confirmación (\leanmod{SilentServer}, \leanmod{ReleaseRules}).
+\end{itemize}
+
+Qué significa un teorema. Enuncia una propiedad del modelo bajo los supuestos de la sección 3. No dice nada sobre el código desplegado ni sobre aspectos computacionales. Las primitivas son ideales.
+
+Ausencia de vacuidad. Las filas concretas quedan demostradas mediante \code{decide} y algunos módulos incluyen una sección de no vacuidad con trazas concretas. Para los resultados principales queda demostrada la falsedad de una variante de la afirmación en el mismo modelo al omitir una hipótesis o quitar un elemento del diseño, mediante una negación o un contraejemplo concreto (\leanmod{NonVacuity}). Esta comprobación muestra que el elemento omitido importa en ese caso, no que la hipótesis sea necesaria en general. Cuando importa la frontera exacta, queda demostrada como equivalencia. Un titular que confirma por iniciativa propia impide la liberación a un beneficiario si y solo si su intervalo es menor que $P + L_K$ (\leanq{Baseline}{baseline_spontaneous_iff}). La clave raíz del titular exige la condición más estricta de A8. En el modelo en días, los seis recordatorios llegan a tiempo si y solo si el margen es de al menos 10 días (\leanq{PresenceRules}{reminders_need_ten}).
+
+Control de axiomas. \code{AxiomCheck.lean} recorre cada constante definida en un módulo bajo \code{HeritageFormalSecurity}, omitiendo los nombres auxiliares internos de Lean, y rechaza toda constante cuya clausura transitiva de axiomas contenga un axioma distinto de \code{propext}, \code{Classical.choice} y \code{Quot.sound}. También rechaza todo archivo fuente de la biblioteca que el módulo raíz no importe. No se acepta ningún \code{sorry}.
+
+\paragraph{Uso de herramientas de IA.} El protocolo analizado en este artículo, su arquitectura y su lógica son diseño del autor. Agentes de IA generativa realizaron el análisis bajo la dirección del autor, incluidos los modelos, enunciados y demostraciones en Lean 4, las pruebas, las revisiones internas, el texto, las tablas y figuras y la búsqueda bibliográfica. Los agentes pusieron a prueba la lógica del diseño y sus propiedades quedaron demostradas en Lean 4, algo que el autor no habría podido hacer solo. El autor fijó la pregunta de investigación y el alcance, tomó las decisiones de diseño y modelado, decidió qué afirmaciones hace el artículo, aprobó el texto y asume plena responsabilidad por su contenido. Los resultados verificados por computadora no dependen de la confianza en las herramientas de IA. El núcleo de Lean 4 comprueba cada demostración, la compilación no admite axiomas aparte de \code{propext}, \code{Classical.choice} y \code{Quot.sound}, y núcleos independientes vuelven a comprobar la compilación (sección~\ref{sec:11}). Ningún núcleo comprueba que cada enunciado de Lean diga lo mismo que el texto inglés ni que los modelos se ajusten al diseño. Agentes de IA revisaron esta correspondencia y es la parte que el lector debería comprobar. Cada referencia se verificó en su fuente primaria.
+
+\section{Propiedades y resultados}\label{sec:5}
+
+Estados. \textbf{Demostrado} significa verificado por computadora en el modelo, con los supuestos de la sección 3. \textbf{Parcial} significa que se ha demostrado una parte de la propiedad y se indica el resto. \textbf{Pendiente} significa que aún no se ha modelado. Ningún estado constituye una afirmación sobre el código desplegado.
+
+\subsection{Resumen}\label{sec:5.1}
+
+La tabla~\ref{tab:status} indica el estado de cada propiedad.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Las doce propiedades y su estado. Cada identificador enlaza a sus resultados en la sección~\ref{sec:5.2}.}\label{tab:status}
+\begin{tabularx}{\linewidth}{@{}L{0.05\linewidth}L{0.27\linewidth}Y@{}}
+\toprule
+\textbf{ID} & \textbf{Propiedad} & \textbf{Estado} \\
+\midrule
+\hyperref[res:P01]{P01} & Confidencialidad del contenido & \stproved{} (simbólico) \\
+\hyperref[res:P02]{P02} & Separación en la custodia dividida & \stproved{}. Para la clave raíz del titular, mientras haya una confirmación directa dentro del período vigente en K (A8, límite 7.4) \\
+\hyperref[res:P03]{P03} & Vinculación temporal criptográfica & \stproved{}. Bajo Q la condición temporal es G en K (A4) \\
+\hyperref[res:P04]{P04} & Autorización de liberación & \stproved{} para titulares cuyas confirmaciones directas K registra a tiempo \\
+\hyperref[res:P05]{P05} & Aislamiento de beneficiarios & \stproved{} con vinculación honesta de la reclamación. En otro caso, límite 7.3 \\
+\hyperref[res:P06]{P06} & Recuperación del titular & \stproved{} con L2W y PSWE (contraejemplo sin L2W). Clave raíz del titular como en P02 (límite 7.4) \\
+\hyperref[res:P07]{P07} & Cambio atómico de claves & \stproved{} bajo la regla de reversión RLB y las reglas de retención, con recibo para reintentar \\
+\hyperref[res:P08]{P08} & Renovación y revocación & \stproved{} \\
+\hyperref[res:P09]{P09} & Resistencia a la repetición y la degradación & \stproved{} \\
+\hyperref[res:P10]{P10} & Progreso y disponibilidad & \stproved{}, con dos límites en el enunciado. E, titulares anteriores a la regla del período, y S, un único dispositivo perdido en manos de alguien que conoce la contraseña. La parada definitiva de drand es el límite 7.6 \\
+\hyperref[res:P11]{P11} & Seguridad poscuántica de \HV{} & \stproved{}. Clave raíz del titular como en P02 \\
+\hyperref[res:P12]{P12} & Dependencia de los algoritmos & \stproved{} (simbólico). Los resultados en reposo y el resultado del castillo con K sin comprometer se mantienen para todo algoritmo que satisfaga los contratos residuales (sección 8). El cumplimiento de estos contratos por un algoritmo se justifica con una cita o se toma como supuesto. Q con una ruptura de la seguridad de los retículos constituye el límite 7.7 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Resultados por propiedad}\label{sec:5.2}
+
+\paragraph{P01, confidencialidad del contenido.}\phantomsection\label{res:P01}
+Con CopyH, la red, una copia de la base de datos de K sin $S_K$, una contraseña adivinada, todas las rondas de bloqueo temporal transcurridas y Q, el adversario no deriva ningún objetivo ni $F_g$ ni fragmento B alguno, ya sea de los beneficiarios o de Nivel 2 (\leanq{Baseline}{baseline_rest_and_exit}, a partir de \leanq{RestAndExit}{rest_and_exit}, 16 combinaciones de cuatro condiciones booleanas. Se mantiene el control del destinatario, $S_K$ no se filtra y no se usa ningún sello exclusivamente clásico). La clausura se calcula a partir de las reglas de derivación escritas según el diseño. Su exhaustividad respecto del diseño es un juicio de modelado. En \leanmod{RestAndExit}, el átomo \code{v} denota la contribución al sobre derivada de la contraseña, distinta del valor de comprobación del dispositivo $v$. Con $F_g$, basta esa contribución o un fragmento A de Nivel 2 abierto para obtener la clave raíz del titular (\lean{owner_root_fg_v}, \lean{owner_root_fg_shareA}). Un fragmento B de beneficiario junto con un fragmento A abierto proporciona la clave del paquete a través de la clave de beneficiario. Antes de la ronda, ese fragmento B por sí solo no proporciona la clave de beneficiario (\lean{share_b_ben}). Se trata de combinaciones suficientes y casos negativos concretos (\lean{fg_alone}, \lean{password_alone}), no de una clasificación de todos los conjuntos mínimos de compromisos de seguridad. Una clave de beneficiario abre los paquetes de ese beneficiario y nada del titular, en un modelo con un solo paquete (\lean{ben_key_scope}, el aislamiento entre beneficiarios corresponde a P05). En el caso indicado, una copia de la base de datos de K sin $S_K$ no proporciona la clave raíz del titular (\lean{storage_key_needed}).
+Siguen pendientes la reducción a supuestos estándar y la comprobación de todas las etiquetas de derivación. Comprobamos las dos etiquetas de contraseña en la sección~\ref{sec:9.1}.
+
+\paragraph{P02, separación en la custodia dividida.}\phantomsection\label{res:P02}
+Para un cliente nativo cuyo código el proveedor no puede cambiar, ningún proveedor obtiene por sí solo una clave raíz del titular por las vías de servidor modeladas (\leanq{ApprovedArchitecture}{architecture_claim1}, \leanq{DecryptionCapabilities}{no_single_provider}), bajo las condiciones operativas de ese teorema, sin filas heredadas ni almacén de operador, H sin el entorno de ejecución de K y con la separación de credenciales OP1 y OP2. P01 y P05 cubren el contenido y las claves de beneficiario. Una ubicación solo obtiene una raíz si puede cambiar el código del cliente o si posee las filas de H junto con el entorno de ejecución de K o con el SQL y los secretos de K (\leanq{CredentialPlacement}{reaches_iff}). Frente a H comprometido, con CopyH, todos los casos sin K comprometida se mantienen tanto en el caso clásico como bajo Q para un titular de la app nativa que nunca desbloquea una PWA modificada por H (\leanq{Baseline}{baseline_castle}). El castillo no incluye la liberación de Nivel 2 en K. El modelo de alcance compuesto de \HV{} la añade como vía para H comprometido (\leandef{Baseline.reachBaseline}). Bajo A8, incluido que H no tenga ya la raíz ni un fragmento B de Nivel 2 previamente liberado y que haya una confirmación directa dentro del período vigente en K, ninguna vía del modelo obtiene la clave raíz del titular ni una clave de beneficiario antes de que corresponda liberarla, en el caso clásico ni bajo Q (\leanq{Baseline}{baseline_owner_root}), y fuera del castillo el Nivel 2 es la única vía que queda a H (\lean{baseline_h_only_level2}). Que las vías del modelo sean todas las del diseño es un juicio de modelado. Fuera de ese tiempo rige el límite 7.4.
+Conjuntos mínimos explícitos de compromisos de seguridad (\leanmod{MinimalSets}) para un titular vivo que confirma desde una app nativa, sobre todas las combinaciones del equipo anfitrión de H, una copia de la base de datos de H, el dominio de K, el control del trayecto, Q, una contraseña adivinada y rondas del fragmento A ya transcurridas. Se obtiene la clave raíz del titular o una clave de beneficiario antes de que corresponda liberarla exactamente cuando el adversario posee los datos de H (equipo o copia) y el dominio de K, más un acierto de contraseña, Q o una ronda transcurrida (\leanq{MinimalSets}{baseline_reach_iff}). K posee $F_g$ y cada fragmento B por diseño. Ningún compromiso de seguridad por sí solo obtiene ninguna de las dos (\lean{no_single_compromise}, \lean{k_alone}, \lean{h_alone}). Los conjuntos mínimos son \{equipo de H, K\} y \{copia de la base de datos de H, K\} (\lean{pair_host_k}, \lean{pair_copy_k}, \lean{pairs_minimal}), e incluso ellos necesitan un acierto, Q o tiempo (\lean{pair_needs_more}). La vía de Nivel 2 de 7.4 y los límites 7.2 y 7.3 quedan fuera de este modelo.
+
+\paragraph{P03, vinculación temporal criptográfica.}\phantomsection\label{res:P03}
+En el caso clásico, un fragmento A permanece cerrado hasta su ronda. Bajo Q todas las rondas se abren de inmediato (\leanq{ReleaseGate}{q_today_open}). Un número de operadores de drand que alcance el umbral puede hacer lo mismo (\leanmod{Availability}, más abajo). En \HV{} la condición temporal que se mantiene bajo Q es G en K, no el bloqueo temporal. No hay liberación mientras una confirmación ya registrada por K esté dentro de la ventana (\leanq{ReleaseGate}{gateG_live_owner}, con la ventana $P + L_K$ de \leandef{PresenceRules.gOpen}). Esto se apoya en A4.
+El umbral de drand, formalmente. Una coalición que alcance el umbral abre todas las rondas del fragmento A, igual que Q. No añade ninguna vía. Con un solo compromiso de seguridad adicional no se obtiene la clave raíz del titular ni una clave de beneficiario antes de que corresponda liberarla mientras el titular está vivo y confirma desde una app nativa, por las vías de \leanmod{MinimalSets}, que omiten el Nivel 2 (\leanq{Availability}{drand_collusion_plus_single}). Para la clave raíz del titular, el Nivel 2 añade la condición de A8 sobre la confirmación directa, como en P02, y G se mantiene con todos los bloqueos temporales abiertos (\lean{g_holds_with_open_timelock}). El cese de drand es una cuestión de disponibilidad (P10).
+
+\paragraph{P04, autorización de liberación.}\phantomsection\label{res:P04}
+Frente a H comprometido, el titular de la app nativa conserva la protección en ambos modos (H silencioso o H que rechaza confirmaciones), en el caso clásico y bajo Q, tanto si confirma por iniciativa propia más de una vez por período como si responde a un recordatorio (\leanq{Baseline}{baseline_release_native}, \leanq{PresenceRules}{release_native}), siempre que K registre su D a tiempo. La red puede descartarla y el aviso de demora solo informa al titular. H no puede impedirla de otro modo. K acepta D solo con la prueba del dispositivo, por lo que un H que también rechaza el acceso del titular es un H que rechaza confirmaciones (\leanq{CheckInGate}{device_only_deny_is_block}, \lean{device_only_release_native}), y H, que no posee claves de dispositivo, no logra que K registre D alguna (\lean{server_never_records}). Para un titular que confirma por iniciativa propia, la condición exacta contra una liberación es un intervalo menor que $P + L_K$ (\lean{baseline_spontaneous_iff}). Para la clave raíz del titular, A8 exige una confirmación directa dentro de $P$ (P06). El modelo de ciclos comprueba un titular en un primer ciclo y, si H bloquea y el titular conserva la protección, un ciclo posterior basado solo en D. Todos los recordatorios de L, incluidos los días de la secuencia, llegan antes de que K abra, también en horas con cualquier hora de recepción, un desfase fijo y una demora no negativa menor de 120 horas, todo en horas enteras, para $P$ de al menos 15 (\lean{every_reminder_in_time}, \lean{reminders_in_hours}). En el modelo en días necesitan un margen nominal de 10 días (\lean{reminders_need_ten}, P10). La demostración en horas usa los 16 días vigentes, procedentes de la secuencia de H. La programación en un dispositivo apagado, un cambio de zona horaria, la entrega de la notificación y la reacción del titular quedan fuera de la demostración. H no puede cambiar el período, se rechaza un cambio obsoleto y un dispositivo nunca adopta un período anterior (\lean{server_cannot_change}, \lean{stale_change_refused}, \lean{seq_monotone}, \lean{adopt_never_back}). La confirmación directa se registra aunque H se demore. Cada entrada consta del gesto de presencia, seguido de D y luego la parte de H (\leanq{PresenceRecording}{ordered_checkin_recorded}). Con el orden anterior, donde se lee primero H, se pierde (\lean{read_before_prompt_loses}). Bajo la ventana de liberación de G, una confirmación registrada por K entre el inicio y la formalización hace que esta se rechace si cae dentro de la nueva ventana (\lean{checkin_between_refuses_commit}), y mientras el reloj de K esté por debajo de la última hora registrada por K, ambos pasos se rechazan (\lean{clock_below_mark}). Sin período en K, el valor predeterminado de 30 días nunca abre una liberación antes de lo que lo haría un período de como máximo 30 días (\lean{default_not_earlier}). Motivo de los componentes: sin ellos H provoca la ausencia del titular (\leanq{ReleaseGate}{h_forces_absence}), y un H silencioso vence a una confirmación directa por sí sola (\leanq{SilentServer}{silent_defeats_o1}). Si D necesitara una credencial de acceso de un servicio controlado por H, un H que la rechazara obtendría los activos al final de la ventana mientras el titular sigue confirmando (\leanq{CheckInGate}{credential_deny_releases}).
+G se aplica a toda concesión a un beneficiario, con buzón designado o predeterminado, y nunca a los permisos temporales, la recuperación de Nivel 2 ni las operaciones propias del titular (\leanq{AuthorityState}{grant_scope_every_grant}, \lean{grant_scope_owner_not_gated}). Un rechazo conserva la reclamación (\lean{claim_retry_keeps_claim}). Con una hora de apertura $e$ sin cambios y no posterior al plazo, un reintento en $e$ supera el control de G considerado por separado (\lean{claim_retry_completes}). Para una reclamación vigente con plazo finito $d$, sean $t$ el control de apertura y $u\geq t$ la última comprobación del plazo. Ambos controles temporales se superan exactamente cuando $e\leq t\leq u<d$ (\lean{claim_retry_window}). En $u=d$ falla la comprobación del plazo.
+
+La tabla~\ref{tab:assumptions} distingue estos controles de la decisión del reclamante de reintentar. Registro del período (\leanmod{FirstPeriod}). D solo registra la presencia y nunca escribe un período (\lean{first_period_presence_recorded}). Un período solo llega a K mediante el cambio de período del titular, firmado por un dispositivo registrado y activo con el número de secuencia actual de K y admitido por H. Si K está vacía es el primer período (\lean{first_period_owner_change}). Sin admisión de H no se escribe nada, ni siquiera el primer período (\lean{first_period_needs_admission}), y ni H ni un dispositivo que no esté registrado y activo pueden escribir uno (\lean{first_period_server_cannot_set}, \lean{first_period_inactive_cannot_set}). Si dos dispositivos compiten por un primer cambio, K conserva el primero y rechaza el segundo, efectuado con un número obsoleto (\lean{first_period_first_wins}). Hasta que se admite un cambio, K no posee período alguno y ambas ventanas usan el valor predeterminado de 30 días (\lean{first_period_default_until_change}). H puede denegar la admisión, lo que conserva el valor de K o el predeterminado, y la app muestra el valor de K. H no puede escribir un período.
+
+\paragraph{P05, aislamiento de beneficiarios.}\phantomsection\label{res:P05}
+Cada asignación de paquete recibe una clave de beneficiario nueva por generación de liberación. Aquí actual significa la generación seleccionada para la concesión. K puede conservar tanto el conjunto publicado como un sucesor durante el relevo (A1). Una vez que K publica, no conserva ningún fragmento B de generaciones anteriores (\leanq{ReleasePublication}{retired_below_pub}). Con una nueva comprobación de la autorización vigente de H al formalizar la concesión, un paquete retirado permanece retenido (\lean{withdrawn_never_released}). K sella cada concesión para la clave del destinatario vinculada a la sesión de reclamación (\leanq{GrantSuite}{grant_bound_to_current_key}). Con una vinculación honesta, todo paquete que lee un beneficiario se le ha asignado a él, pertenece a la generación actual y se ha liberado (\leanq{BeneficiaryIsolation}{isolation}), y todo paquete así figura entre los que lee ese beneficiario (\lean{delivered}). La entrega efectiva y el texto cifrado son pasos adicionales, y la regla de concesión comprueba la suite y la vinculación a la clave actual. Sea cual sea la vinculación, nunca se lee un paquete no liberado ni la envoltura de una generación anterior (\lean{unreleased_never_read}, \lean{old_generation_never_read}). Un H comprometido que vincula a su propia clave cada reclamación exigible lee exactamente los paquetes liberados de la generación actual (\lean{diversion_scope}). Este es el límite 7.3, acotado en el tiempo por G.
+Pendiente: nada aparte de A7, que es el límite declarado 7.3 y no una obligación de demostración. El modelo toma una liberación por ausencia del titular. No se modelan las liberaciones parciales por paquete.
+
+\paragraph{P06, recuperación del titular.}\phantomsection\label{res:P06}
+Los fragmentos de Nivel 2 siguen siendo recuperables al cambiar las claves con una raíz nueva (\leanq{Level2Generations}{fresh_rekey_current_recovery}, \lean{recover_shareA}). Antes de su ronda, el bloqueo temporal clásico del modelo no da nada (\lean{before_round_nothing}).
+Contraejemplo sin A8. En el diseño anterior a Heritage 1.0, K libera el fragmento B de Nivel 2 con el token de acceso del titular, la lectura de verificación de H y una prueba de la propia clave de destino, sin condición temporal, comprobante de dispositivo registrado ni veto propio. G no se aplica al Nivel 2. El token no pone límite a H comprometido. La propia K reenvía a H el token al portador del titular en cada lectura de verificación en vivo. El fragmento A de Nivel 2 se escribe y bloquea temporalmente una vez por generación de claves, con aproximadamente un intervalo de antelación, de modo que H lo abre un intervalo después del último cambio de claves. El modelo da a H el token en todo momento, una inferencia del código, no una prueba experimental. H comprometido obtiene entonces la clave raíz del titular en el caso clásico a partir de un intervalo después del último cambio de claves, independientemente de las confirmaciones del titular, y bajo Q de inmediato (\leanq{Level2Route}{h_reaches_root}, \lean{h_reaches_root_q}, con tiempo, \leanq{Level2Wait}{today_after_lock}, \lean{today_q}). El hallazgo se confirmó en el código y por eso \HV{} añade L2W. Una condición temporal en K como la que G aplica a las concesiones lo impediría para un titular cuyas confirmaciones directas lleguen a K (\lean{k_gate_blocks_live}), a costa de una espera para un titular que haya perdido todos sus dispositivos (\lean{k_gate_honest_after_window}).
+
+La espera de Nivel 2 (L2W) de \HV{}. K rechaza el Nivel 2 hasta que la hora de K llega a $T_K = \mathit{base}_K + W_2$. $\mathit{base}_K$ es el más reciente de tres instantes que la propia K registra, la última confirmación directa, el último acto de formalización de generación de liberación (también fuente temporal de G) y la última activación de una generación de claves del titular registrada por K, incluso si luego se revirtió, de modo que una reversión nunca adelanta $T_K$ (\leandef{Level2Wait.baseK}, una fórmula del diseño. El modelo toma ese instante como parámetro y su relación con la traza de rotación queda fuera del modelo de rotación). $W_2$ es el período vigente en K, el intervalo del titular de 15, 30, 60 o 90 días una vez que K ha registrado un cambio admitido, y 30 días mientras K no tenga ninguno (\lean{no_period_wait}, \leanq{PresenceRecording}{default_not_earlier}, \leanq{FirstPeriod}{first_period_default_until_change}). El vencimiento M del fragmento A de Nivel 2 es una fecha independiente. La app la fija al preparar una generación de claves, una confirmación no la reescribe y K no la lee. En el caso clásico H comprometido obtiene la raíz exactamente a partir del más tardío entre M y $T_K$, y bajo Q exactamente a partir de $T_K$ (\lean{root_iff}, \lean{root_q_iff}). El término de activación mantiene $T_K$ en la activación + $W_2$ o después, así que M solo añade espera cuando es posterior, por ejemplo si el titular ha acortado el período (\lean{m_no_extra_wait}). También cierra la vía durante $W_2$ tras la activación para un titular cuyos dispositivos aún no han enviado confirmaciones (\lean{wait_after_activation_closes}). Una confirmación directa dentro de $W_2$ cierra la vía en el caso clásico y bajo Q (\leanq{Level2Wait}{wait_recent_d_closes}, \lean{wait_punctual}), y H no puede impedir que llegue a K, que acepta D solo con la prueba del dispositivo (\leanq{CheckInGate}{device_only_root_closed}). Antes de M la vía está cerrada solo en el caso clásico, por el fragmento A (\lean{shareA_closed_before_maturity}). Un registro posterior, incluso falsificado bajo Q sin claves híbridas de dispositivo, solo la retrasa (\lean{later_d_never_opens}). Una vez que la hora de K llega a $T_K$, contado desde la totalidad de $\mathit{base}_K$ y no solo desde la última confirmación directa, H comprometido obtiene la raíz, en el caso clásico cuando el fragmento A también está abierto y bajo Q de inmediato (\lean{wait_reachable_after}, \lean{wait_reachable_after_q}). En combinación con el castillo, \leanq{Baseline}{baseline_owner_root}. El diseño adopta la espera más corta. Un titular que se retrasa pero sigue dentro de la secuencia de recordatorios queda por tanto expuesto mientras G sigue cerrada, durante la parte de la secuencia a partir de $T_K$ y, en el caso clásico, solo una vez abierto el fragmento A. Si ningún término posterior de $\mathit{base}_K$ sigue a la confirmación directa y el fragmento A se abre a más tardar al vencimiento, ese tramo va desde el vencimiento hasta la confirmación tardía (\lean{wait_late_owner_exposed}, \leanq{Baseline}{baseline_level2_late_limit}). Es el límite 7.4. Se descartó la variante que sumaba la secuencia y que cerraría ese tramo (\lean{var_same_as_g}, \lean{var_late_owner_safe}). Un acuse de H por sí solo no desplaza ningún registro de K. Si K no registra una nueva D, acto de formalización de generación de liberación, activación o período, se mantiene el $T_K$ anterior. Si K registra otro período, $T_K$ se recalcula desde la misma $\mathit{base}_K$ con el nuevo período. Una formalización de generación de liberación registrada por K desplaza $\mathit{base}_K$ incluso sin D. Cuando K no registra D, la app muestra un mensaje distinto (el aviso de demora) y los recordatorios L, que parten del recibo de K, conservan el vencimiento de K. Dos llegan antes del vencimiento contado desde la confirmación registrada y pueden llegar más antes de $T_K$ cuando un término posterior de $\mathit{base}_K$ lo desplaza (\lean{wait_reminders_before}). Sin término posterior de $\mathit{base}_K$ y con el fragmento A abierto a más tardar al vencimiento, un titular que solo recibió de H el acuse de su confirmación posterior cree estar a tiempo mientras el Nivel 2 está abierto (\lean{lost_d_gap_wait}).
+
+El intercambio de contraseñas (PSWE) de \HV{}. El Nivel 2 cambia la contraseña de acceso en el paso de autenticación del ciclo de vida de generaciones de K, tras liberar el fragmento B y preparar la generación candidata, y antes de la activación. Un intento que termina antes de ese paso deja intacta la contraseña de acceso. Ningún cliente vuelve a envolver la $K_{\mathrm{owner}}$ almacenada con una contraseña que solo se acepta para iniciar sesión. El modelo (\leanmod{PsweOrder}) representa la contraseña de acceso y la del sobre de la generación activa. El titular queda en estado dividido cuando difieren. Con el orden anterior, terminar entre el cambio de acceso y la activación deja al titular dividido (\lean{today_split}). Con el orden PSWE, la marca en el diario antes de la llamada de acceso, una reanudación que comprueba el resultado y la activación solo después de \code{AUTH_COMMITTED}, en la secuencia modelada, cuya reanudación se ejecuta antes de cualquier cierre, ningún punto de interrupción ni resultado de la llamada de acceso deja una división (\lean{pswe_no_split}). Terminar antes de la marca deja ambas contraseñas intactas (\lean{pswe_end_before_auth}). Desde la marca, el intento acaba activado con la nueva contraseña o con ambas sin cambios (\lean{pswe_after_auth}). La propia contraseña del titular abre la bóveda en todos los casos (\lean{pswe_owner_opens}). Un cambio de claves admitido de Nivel 1 comienza con la candidata y omite la liberación de Nivel 2. Bajo las mismas reglas de diario y reanudación, cada prefijo da el mismo estado de contraseñas tras la reanudación que el prefijo correspondiente de Nivel 2 con un paso más. Las contraseñas coinciden y la del titular abre la bóveda (\lean{pswe_level1}). El modelo parte del supuesto de que están disponibles el dispositivo y la sesión necesarios para reanudar.
+
+Sin realineación, quien controle el correo del titular puede fijar una contraseña de acceso fuera de orden y dejar al titular dividido (\lean{outside_split}, caso residual declarado del servicio de acceso), pero ese cambio de acceso por sí solo deja la bóveda cerrada incluso en un dispositivo registrado (\lean{no_realign_vault_closed}). Una realineación a partir de la clave almacenada la habría abierto (\lean{stored_key_realign_opens}). El modelo cubre al cliente de Heritage que sigue el orden durante un intento. En el modelo de Nivel 2 una llamada de acceso fallida no se repite vencido el plazo.
+
+Cierre del PSWE de Nivel 2. Tras el plazo del intento, la candidata solo permanece abierta hasta la activación por K. Antes de la activación K la cierra definitivamente, tanto si está abierta como si está en retención de seguridad, bajo el bloqueo del titular, al ocurrir el primero de estos eventos: una concesión a un beneficiario aceptada por G, un Nivel 2 aceptado por L2W, una operación de claves del titular o un resultado negativo demostrado por el dispositivo del intento mientras K no haya registrado \code{AUTH_COMMITTED}. En un cierre definitivo antes de la activación, K restaura la cabecera activa para la generación sin cambios. Tras el plazo, una operación de claves del titular puede provocar este cierre si coincide con la vinculación original y la generación activa no ha cambiado. K solo registra \code{AUTH_COMMITTED} ante el positivo demostrado. En el dispositivo del intento, una misma contraseña introducida supera el verificador local del intento y luego proporciona la sesión de acceso de la nueva contraseña. El positivo y la activación se vinculan a esa sesión. K registra el positivo y la activación en una sola transacción. A partir del recibo de activación de K, H completa la candidata sin el dispositivo del intento, consulta a K en cada paso y se detiene si K ha revertido la operación. El modelo permite la reversión tras la activación hasta que K registra el cambio de base de datos (P07). En la implementación, otra solicitud de Nivel 2 que K haya admitido y formalizado puede provocar esta reversión antes del cambio en H. K revoca entonces el destino provisional (P08). Antes de la marca, un intento termina al vencer su plazo con ambas contraseñas intactas. En el modelo (\leanmod{PsweClosure}), un evento de cierre distinto de una nueva solicitud (un rechazo firmado por el dispositivo del intento, una operación de claves o una distribución exigible) deja intacta la lista de fragmentos B de Nivel 2 liberados (\lean{closure_no_release}). Una nueva solicitud a partir tanto del plazo como de $T_K$ cierra la antigua candidata y obtiene su propia liberación (\lean{decided_intake_ends_block}). Con un H honesto, que activa en K la presencia de la solicitud de recuperación, toda entrega se produce cuando G la considera exigible contando esa presencia (\lean{deliv_after_due}). La propia G no tiene término de presencia, por lo que frente a H comprometido la cota es solo G, como sin candidata (\lean{deliv_after_g_compromised}). El estado no cambia ante una distribución antes de \code{dueAt}, una solicitud antes de $T_K$ o un rechazo u operación de claves antes del plazo (\lean{early_events_inert}). Un nuevo inicio de sesión con contraseña no es un positivo. Si el cambio de acceso no surtió efecto, la contraseña anterior permite acceder y la candidata se activaría con ella (\lean{amr_reverse_split}). Si prevaleciera un positivo, un intento cuyo dispositivo se pierde tras el positivo bloquearía sin límite (\lean{asWritten_unbounded_positive}). Con el corte en la activación, la primera distribución exigible tras el plazo termina cualquier candidata aún no activada, con o sin positivo, y lo mismo hace un nuevo Nivel 2 a partir de $T_K$ (\lean{decided_due_ends_block}, \lean{decided_intake_ends_block}, \lean{decided_closes_after_positive}). El tramo final se completa entonces sin el dispositivo, con la autenticación y el sobre bajo la nueva contraseña (\lean{pswe_tail_device_free}). Un evento de cierre que llega primero deja al titular en división hacia delante y el tramo final ya no cambia nada (\lean{pswe_tail_rollback_race}, \lean{pswe_tail_stops_after_rollback}). Una candidata en retención de seguridad cuyo dispositivo se pierde también bloquearía sin límite (\lean{asWritten_unbounded_hold}). Se cierra en la primera distribución exigible tras el plazo (\lean{decided_hold_closes}). Se rechaza el negativo demostrado una vez que K tiene el positivo (\lean{decided_negative_before_pos}). Con el positivo vinculado, el titular nunca queda en división inversa en ninguna traza (\lean{bound_no_reverse_split}). El mero transcurso del tiempo no termina nada. Al procesar una distribución exigible una vez alcanzados tanto el plazo como G, la candidata queda completada con la nueva contraseña o cerrada (\lean{decided_bound_both_directions}). En la traza indicada de reinicio tardío, donde el positivo y la activación usan la sesión de su propio inicio de sesión, reiniciar tras el plazo no convierte un positivo real en un cierre (\lean{decided_late_restart}). Es una traza, no un resultado general. El modelo representa la reversión de K mediante el cierre y la finalización sin dispositivo mediante un evento. El límite de la transacción en K procede de leer la implementación. Un cierre tras un cambio de acceso efectivo deja al titular en división hacia delante, con la nueva contraseña para el acceso y la anterior para el sobre. Un nuevo Nivel 2 puede comenzar a partir de $T_K$ (\lean{closed_recoverable}). Que su finalización vuelva a fijar ambas contraseñas es una expectativa del diseño derivada del orden PSWE del nuevo intento, con el $T_K$ entonces vigente, no un resultado. Este lema no lo demuestra. Es un caso residual declarado.
+
+Los dos componentes juntos (\leanmod{Level2Machine}). La vía de Nivel 2 se representa como una sola máquina de estados cuyos eventos (aprobación de identidad, liberación en K, apertura del fragmento A por el cliente, candidata, marca en el diario, llamada de acceso, activación, enlace de detención, vencimiento, retención de seguridad y cierre de K) el adversario programa en cualquier orden y momento. Solo se confía en las condiciones de control de K y del cliente de Heritage, y las del propio cierre son las de \leanmod{PsweClosure}. Esta máquina permite el cierre en cualquier momento tras la marca y antes de la activación, una sobreaproximación. Las condiciones del cierre se comprueban en \leanmod{PsweClosure}, que parte del supuesto de un servicio de autenticación honesto. En toda traza, K libera el fragmento B solo a partir de $T_K$, sin leer M (\lean{release_after_tk}). El fragmento A solo se abre tras el evento de liberación de la traza, en el caso clásico a partir de M (\lean{open_after_m}). Una candidata, que necesita la raíz, tiene ambos (\lean{candidate_needs_both}). Un intento terminado deja ambas contraseñas como estaban y la candidata sin activar (\lean{ended_not_split}). El titular solo está dividido entre la llamada de acceso y la activación o tras un cierre posterior a un cambio de acceso (\lean{split_only_authDone}). Ninguna detención, vencimiento o retención termina el estado entre la llamada de acceso y la activación, y la activación reúne las contraseñas (\lean{authDone_no_end}). K solo cierra tras la marca y antes de la activación, y nunca se activa una candidata cerrada (\lean{close_before_activation}, \lean{closed_never_activated}). El enlace de detención se rechaza una vez liberado el fragmento B (\lean{stop_refused_after_release}). No se cuentan como barreras los controles de identidad ni la ventana de espera de H.
+
+\paragraph{P07, cambio atómico de claves.}\phantomsection\label{res:P07}
+El paso de activación de un cambio de claves del titular aplicado a un almacén utilizable lo deja utilizable (\leanq{RekeyInterruption}{activateFixed_usable}). Desde cualquier almacén utilizable, toda secuencia finita de pasos, en cualquier orden, con cualquier índice e interrumpida en cualquier punto, lo deja utilizable (\lean{runFixed_usable}, \lean{runFixed_prefix_usable}). Con los dos puntos de formalización de \HV{}, la activación de K y el cambio en la base de datos, y la regla de reversión (RLB), el registro del cambio de base de datos por K con su recibo firmado constituye un paso y el cambio en la base de datos, que consume ese recibo, constituye otro. El recibo puede perderse antes de aplicarlo. Mientras hay una rotación pendiente, el Nivel 2 en K acepta la generación activa y, tras la activación de K y antes de su recibo, la generación que la activación sustituyó. Una vez que existe el recibo, K rechaza la generación sustituida y devuelve el recibo. El cliente reserva la generación que la base de datos indica como actual. Toda traza desde el inicio, con cualquier número de rotaciones, repetidas o intercaladas, con números de generación obsoletos o en competencia, interrumpida o cancelada en cualquier punto, deja el Nivel 2 utilizable de inmediato o tras el rechazo de K con su recibo y el cambio en la base de datos (\leanq{RekeyCommit}{rekey_commit_usable}). Entre rotaciones los dos almacenes coinciden en la generación actual (\lean{rekey_commit_agree}). Desde cualquier estado alcanzable, el intento ininterrumpido de Nivel 2 del modelo, a lo sumo con ese único reintento, libera el fragmento B de Nivel 2 exactamente una vez y termina toda rotación pendiente, con ambos almacenes en la misma generación (\lean{rekey_commit_level2}, \lean{level2_ends_rotation}). El rechazo puede producirse en la reserva mientras la base de datos aún indica la generación anterior, o al formalizar una reserva previa para ella. En ambos casos K devuelve el recibo sin liberar el fragmento B. Aplicarlo, reservar la generación activa y formalizar en pasos consecutivos libera una vez y termina la rotación con ambos almacenes en esa generación (\lean{rekey_receipt_retry}). K decide al formalizar solo a partir de sus propios registros, sin declaración de H. Antes de su activación, K cancela la rotación. Con la generación sustituida y sin recibo, revierte (K vuelve a esa generación, se descarta la candidata, la base de datos conserva su generación actual y K no emite recibo para esa rotación). Con la generación sustituida y recibo ya existente, rechaza con el recibo. Con la generación activa y recibo ya existente, completa la rotación. Una vez que existe el recibo, ninguna formalización devuelve a K a otra generación (\lean{no_rollback_after_receipt}). Una reversión tras el recibo, con el cambio en la base de datos entre la reserva de Nivel 2 y la formalización de K, dejaría el Nivel 2 inutilizable (\lean{rollback_needs_receipt_check}). El modelo también toma como supuestos una sola rotación a la vez por titular en K, una activación por rotación para la próxima generación, una base de datos que tras la activación de K no descarta ni sustituye su candidata (su saga solo avanza, cada transición con recibo de K) y un cliente que pide el recibo una vez que la candidata posee su fragmento A (solicitud de recibo). Los depósitos en custodia de paquetes siguen a una raíz nueva (\leanq{PackageEscrows}{rekey_escrow_root}, \lean{rekey_old_root_opens_nothing}).
+La retención de seguridad. En el código anterior a Heritage 1.0, H puede poner una rotación en retención (\code{SAFETY_HOLD}). Mientras dura la retención, H rechaza el Nivel 2, las nuevas operaciones de claves y las confirmaciones a través de H. Solo el dispositivo de la propia rotación sale de ella, de modo que una retención cuyo dispositivo se pierde nunca termina (\leanq{RekeyHold}{code_hold_permanent}). Las reglas de retención de \HV{} la terminan de dos formas. Al desbloquear, el dispositivo de la rotación cancela antes de la llamada de autenticación, reanuda con su diario y completa tras la activación de K. Otro dispositivo registrado solo cancela antes de la llamada de autenticación o en ella con un negativo demostrado. Ninguna cancelación por un dispositivo deja cambiada la contraseña de autenticación (\leanq{HoldGrant}{device_abort_safe}, \lean{other_device_rules}, \lean{device_abort_ends}). Sin el dispositivo, K termina una rotación retenida o estancada tras la pérdida de su dispositivo a partir de sus propios registros bajo el bloqueo del titular, ante un Nivel 2 aceptado por L2W, una nueva operación de claves de un dispositivo activo o una concesión a un beneficiario que G considera exigible. Cancela antes de la activación de K, revierte después y completa una vez que K registró el cambio en la base de datos. H solo aplica el recibo de K (\leanq{HoldGrant}{level2_trigger_ends}, \lean{keyop_ends}, \lean{grant_trigger_delivers}). Un cambio de acceso de Nivel 2 abierto nunca coexiste con una rotación pendiente del titular. La formalización de Nivel 2 decide la rotación bajo L2W antes de liberar el fragmento B de Nivel 2 (\lean{level2_trigger_ends}) y el cambio de acceso solo se inicia tras esa liberación (PSWE), por lo que al cerrarlo no hay rotación que decidir. K tampoco admite entretanto una nueva rotación del titular. Hay una sola preformalización preparada por titular mientras el factor de Nivel 2 está reservado y se comprueba que la cabecera esté activa una vez materializada la candidata, que mantiene pendiente la cabecera. Esto es código de K, no un paso del modelo. K decide antes de comparar la generación indicada por el dispositivo, por lo que este pasa tras una cancelación o reversión (\lean{decide_then_cas}). K también registra las confirmaciones directas del titular, solo la hora, en una cabecera pendiente o retenida. Entre la activación de K y el final de la rotación también acepta la generación sustituida desde una vinculación de dispositivo activa. Así se registra en todo momento un dispositivo que indica la generación servida por H (\lean{presence_accepts_served}), y una confirmación no cambia la rotación ni una concesión (\lean{checkin_time_only}). Por ello la concesión solo termina una rotación retenida para un titular que ha dejado de confirmar. No hay liberación para un titular cuyo último intento K registró dentro de la ventana anterior al instante considerado (\lean{always_no_release_while_checking_in}), y la concesión no libera ningún fragmento B de Nivel 2 (\lean{grant_no_share_b}). Toda traza con retenciones deja el Nivel 2 utilizable (\lean{hold_usable}, \lean{full_presence_usable}). Se declara un límite. Para avanzar hace falta que alguien reintente una acción desencadenante, que H comprometido puede impedir (\leanq{RekeyHold}{hold_needs_h}).
+
+El teorema del reintento se refiere a la elección de generación. Abstrae la identidad de la solicitud, el desafío y los controles temporales. El código vuelve a comprobar la ventana en una nueva reserva o sustitución y en la formalización. Una reversión no borra de L2W la hora de activación (P06). El modelo también abstrae los datos de liberación que K conserva durante la activación de una rotación ordinaria del titular y retira al completarla.
+
+\paragraph{P08, renovación y revocación.}\phantomsection\label{res:P08}
+En el modelo de dispositivos una confirmación firmada a través de H hace avanzar la generación de liberación (\leanq{AuthorityState}{checkin_supersedes}). En el modelo de relevo K retira el fragmento B anterior al publicar (\leanq{ReleaseCoverage}{atPublish_old_retired}, A1). En K, una revocación ordinaria necesita otro dispositivo registrado y activo del titular. H no puede revocar (\leanq{PresenceRules}{server_cannot_revoke}). Tras un cambio de claves con raíz nueva, los datos antiguos carecen de la raíz actual (\leanq{Level2Generations}{fresh_rekey_old_data_misses_current_root}).
+Cambiar la contraseña del sobre crea una nueva generación de autoridad en K (A3). Después, la contraseña anterior no registra ninguna confirmación en otro dispositivo, con H disponible o no. La nueva contraseña necesita a H una vez y luego ya no (\leanq{PresenceRecording}{old_password_after_change}, \lean{new_password_needs_h_once}).
+
+Un único estado en K reúne la generación de liberación, la generación de autoridad, el conjunto de dispositivos y el estado del titular (\leanmod{AuthorityState}). Una confirmación aceptada a través de H incrementa el contador de generación y una rechazada lo deja intacto (\lean{checkin_supersedes}, \lean{refused_no_change}). Tras una revocación ordinaria se rechazan las confirmaciones del dispositivo revocado. La revocación nunca desactiva a su firmante, por lo que el titular conserva un dispositivo activo. La revocación por H y la autorrevocación de un dispositivo no cambian nada (\lean{revoked_refused}, \lean{revoke_keeps_signer}, \lean{server_revoke_noop}, \lean{self_revoke_noop}). Fuera de una rotación en curso, tras una nueva generación de autoridad se rechaza toda confirmación firmada para la anterior (\lean{stale_after_new_authority}). Durante una rotación inacabada del titular, desde la activación de la candidata por K hasta el final de la rotación, la regla de presencia también acepta una confirmación directa para la generación sustituida, que solo registra la hora (P07). Terminada la rotación, solo se acepta la generación entonces activa (\leanq{HoldGrant}{presence_stale_after_end}). Tras completarla se rechaza la generación sustituida y tras una reversión vuelve a estar activa la anterior. Un estado de titular suspendido rechaza todas (\lean{inactive_owner_refused}).
+
+Un registro o revinculación ordinarios requieren un comprobante de un dispositivo registrado y activo. H comprometido, con el token y su propia lectura de verificación, no registra nada. K rechaza un registro con comprobante de un dispositivo revocado (\leanq{DeviceLifecycle}{server_cannot_enroll}, \lean{revoked_cannot_sign}). Bajo A6, una confirmación que compite con una revocación se registra antes de ella o se rechaza, nunca se registra después (\lean{race_checkin_revoke}, \lean{after_revoke_nothing}).
+
+El dispositivo de un intento de Nivel 2, su destino, es provisional en K y está ligado a su operación desde la finalización del intento hasta que K registra la rotación como formalizada, tras lo cual ya no hay reversión. Por regla, todo control en K que exige un dispositivo activo rechaza uno provisional, solo lo aceptan los pasos de su propia operación y K lo activa en la transacción de formalización y lo revoca en la misma transacción de cualquier decisión definitiva anterior (\leanmod{Level2TargetBinding}). El modelo muestra el rechazo para las dos acciones generales, la confirmación directa y la eliminación, y no autentica los pasos de la candidata. Un intento cerrado antes de la activación, sin importar qué haya enviado su destino por sí solo, deja la base de G, $\mathit{base}_K$ y los datos del titular en K como estaban (\lean{closed_attempt_moves_nothing}). Una confirmación directa de otro dispositivo activo sigue contando y puede adelantar ambas bases (\lean{other_device_moves}, \lean{other_status_kept}). Una activación posteriormente revertida sigue contando en $T_K$ (\lean{activation_counts}). En todo estado alcanzable con una candidata abierta, su destino no puede enviar una confirmación directa ni eliminar los datos del titular en K (\lean{provisional_no_general_action}). Por ejemplo, una reversión lo revoca y la formalización lo activa (\lean{provisional_rollback_revokes}). Un dispositivo revocado nunca vuelve a estar activo (\lean{revoked_final}). En el código anterior a Heritage 1.0 el destino está activo desde la finalización de la candidata en K. Un intento cerrado puede adelantar ambas bases y su destino puede eliminar los datos del titular en K (\lean{today_closed_attempt_moves_bases}, \lean{today_target_deletes}). Un corte en la activación no basta. Entre la activación y la formalización el destino actúa como dispositivo y sigue activo tras una reversión (\lean{cut_target_acts_before_commit}, \lean{cut_rollback_keeps_target}). La retención de seguridad de una rotación queda fuera de este modelo.
+
+Los demás dispositivos del titular cambian a lo sumo una vez en un intento de Nivel 2, al formalizarlo (\leanmod{Level2OtherDevices}). Por regla, antes de preparar la candidata, el intento pregunta en el destino cuáles de los demás dispositivos activos del titular se han perdido, siempre que haya alguno. El titular puede no marcar ninguno. La lista nunca se infiere del uso de una nueva instalación, nunca contiene el destino y luego queda fija. K revoca los dispositivos declarados en la transacción de formalización y H retira los mismos dispositivos al aplicar el recibo de K. El modelo reúne ambas acciones en un paso y toma la lista como dada. Una revocación afecta solo al acceso del dispositivo (estado, versiones de claves, familias de sesiones, vinculaciones en K y registro de notificaciones push), nunca a la bóveda o los activos, que el modelo no contiene. Un intento detenido antes de la formalización no retira de K ni de H ningún otro dispositivo previamente activo del titular (\lean{stop_keeps_k}, \lean{stop_keeps_h}). El modelo omite el servicio que autentica los dispositivos. Para la eliminación de los datos del titular en K desde otro dispositivo, toma como supuesto, sin demostrarlo, que el restablecimiento de contraseña realizado por el intento no termina allí las sesiones de los demás dispositivos. D no necesita tal sesión. La D de un dispositivo conservado solo cuenta una vez que usa la generación actual (más abajo). Tras la formalización un dispositivo declarado no tiene confirmación directa, eliminación en K ni confirmación a través de H (\lean{commit_retired_final}). Un dispositivo activo en K y en H y no declarado sigue activo, y su confirmación directa sigue contando y puede adelantar ambas bases (\lean{declared_keeps_kept}). Tras la nueva generación de autoridad del intento, solo cuenta cuando el dispositivo usa esa generación, lo que requiere una vez la nueva contraseña a través de H, como para todo dispositivo (\lean{stale_after_new_authority}, \lean{presence_stale_after_end}, \lean{new_password_needs_h_once}). Revocar todos los demás dispositivos también revocaría los que el titular conservó (\lean{all_retires_kept}). En el código anterior a Heritage 1.0, H retira todos los demás dispositivos cuando el destino abre su sesión, incluso si luego se detiene el intento, y K no retira ninguno. Un dispositivo perdido antes del intento aún puede adelantar ambas bases tras la formalización (\lean{session_retires_before_commit}, \lean{session_k_keeps_after_commit}).
+
+La recuperación de Nivel 2 como una sola máquina de estados figura en P06 (\leanmod{Level2Machine}). Su activación crea una nueva generación de autoridad (A3), por lo que los resultados anteriores se aplican a los dispositivos de la anterior.
+
+\paragraph{P09, resistencia a la repetición y la degradación.}\phantomsection\label{res:P09}
+Ninguna concesión puede sellarse con la suite clásica y toda concesión está vinculada a la clave actual del destinatario (\leanq{GrantSuite}{grant_never_classical}, \lean{grant_bound_to_current_key}). Un sello exclusivamente clásico se podría recopilar para aprovecharlo bajo Q (\leanq{RestAndExit}{classical_suite_harvest}). Se ignora un recibo de período anterior (\leanq{PresenceRules}{adopt_old_ignored}). Fuera de una rotación en curso se rechaza una confirmación firmada para una generación de autoridad anterior (\leanq{PresenceRecording}{stale_generation_refused}, P08).
+Desde un dispositivo activo, dos usos de un mismo desafío nuevo registran exactamente una confirmación bajo A6 (\leanq{DeviceLifecycle}{one_challenge_once}). Una vez que el titular tiene un dispositivo híbrido, ningún comprobante falsificado permite registrar un dispositivo bajo Q y todo registro inscribe claves híbridas (\lean{q_after_hybrid_keys_cannot_enroll}, \lean{enrolled_hybrid}). En el modelo anterior, con un dispositivo clásico activo, aún sin dispositivo híbrido y superados los controles de token y lectura de verificación, se admite un comprobante falsificado bajo Q (\lean{q_before_hybrid_keys_enrolls}). Por eso \HV{} tiene claves híbridas de dispositivo.
+
+Las lecturas de verificación entre K y H, las llamadas de retorno de K y sus recibos del resultado de las concesiones llevan firma híbrida. Se firman con ES256 y ML-DSA-87 un nonce nuevo de un solo uso por solicitud, la vinculación de la solicitud y un vencimiento. En toda traza en que un adversario ve, reproduce o falsifica mensajes, cada nonce se acepta a lo sumo una vez (\leanq{ReplayFresh}{nonce_once}), por lo que un mensaje repetido se rechaza (\lean{replay_refused}). Cada mensaje aceptado responde a una solicitud emitida por el verificador con la vinculación de esa solicitud (\lean{accepted_bound}), y todo mensaje aceptado es auténtico en el caso clásico (\lean{classical_only_genuine}) y, con la firma híbrida, también bajo Q (\lean{hybrid_only_genuine}). El modelo abstrae firmas y vinculaciones. La rotación de claves y las fijaciones de claves quedan fuera.
+
+\paragraph{P10, progreso y disponibilidad.}\phantomsection\label{res:P10}
+\emph{Enunciado con sus dos límites.} (E) Titulares anteriores a la regla del período, el caso transitorio del diseño de liberación. Un dispositivo suyo sin valor de comprobación $v$ no envía confirmaciones mientras H no responde, y sin período en K, G usa el valor predeterminado de 30 días. (S) Un titular con un único dispositivo registrado que pierde en manos de una persona que conoce la contraseña. Esa persona puede mantener presente al titular y, sin otro dispositivo activo, el titular no puede usar la revocación ordinaria en K. Terminar las sesiones de acceso del titular no lo impide, pues D no necesita ninguna. S se apoya en el supuesto sobre claves de dispositivo de la sección 3.3. Sin la contraseña, fuera de la app abierta en la sesión del titular y, en Windows, fuera de lo que se ejecute como el usuario del titular, el dispositivo no registra nada (\leanq{CheckInGate}{app_bound_needs_password}). Fuera de E y S, partimos del supuesto de que K recibe el gesto y que todo valor de comprobación de la generación actual coincide con su contraseña. Un gesto correcto tiene éxito salvo si H guarda silencio y $v$ está ausente u obsoleto. El éxito devuelve un $v$ vigente. Los gestos correctos posteriores no necesitan a H mientras el dispositivo conserve un $v$ vigente y K acepte el dispositivo. Una contraseña incorrecta falla. Además, un titular con otro dispositivo registrado y activo revoca en K un dispositivo perdido, tras lo cual se rechazan sus confirmaciones, y H no puede revocar. G abre una vez transcurrida la ventana desde el más reciente de los dos registros de K, haga lo que haga H, y no retrasa una entrega honesta programada cuando la última D no es posterior al acto de formalización de generación y la secuencia cubre $L_K$. El paso del fragmento B del Nivel 2 del titular completa la rotación desde cualquier punto de toda traza de rotación cuando se ejecutan los pasos idealizados del modelo de rotación, es decir, cuando los ejecuta una acción desencadenante reintentada que H comprometido puede impedir (P07) (\leanq{Liveness}{p10_baseline}, para todos los casos de confirmación, \lean{checkin_cases}, \lean{current_v_records}). Ambos límites se dan en el modelo (\lean{limit_earlier_owners}, \lean{limit_single_device}).
+
+G nunca retrasa una entrega honesta cuando $L_K$ no supera la secuencia y la última confirmación directa no es posterior al último acto de formalización de generación (\leanq{Baseline}{baseline_no_refusal}, \leanq{PresenceRules}{g_no_delay}). Tras una interrupción de H, espera a lo sumo la ventana desde el más reciente entre la última confirmación directa y el último acto de formalización de generación (\lean{g_outage_bounded}). Toda confirmación que llega a K dentro de la ventana impide la liberación (\leanq{ReleaseGate}{gateG_live_owner}). Por eso la confirmación necesita el gesto del titular y los únicos envíos sin él siguen a un cambio de la bóveda en la app abierta en la sesión del titular (sección 2.2), bajo su custodia (sección 3.2). En los demás casos, sin gesto no se envía nada al abrir una pantalla, iniciar la app o sincronizar (\leanq{PresenceRecording}{no_gesture_no_d}). Una contraseña incorrecta nunca registra una confirmación dado un $v$ coherente con la contraseña de la generación actual (\lean{wrong_password_no_d}). La correcta, con $v$ vigente, la registra aun con H caído (\lean{local_check_no_h}). El valor predeterminado de 30 días, aplicable mientras K no tenga ningún período, retrasa una liberación a lo sumo $30 - P$ días respecto de un período menor $P$ (\lean{default_delay_bounded}, \lean{default_delays_15}).
+Continuidad de la liberación. A partir de una generación publicada, el relevo conserva un conjunto completo a lo largo de una confirmación aunque el titular se detenga a mitad de camino (\leanq{ReleaseCoverage}{atPublish_covered}). Conservar el conjunto anterior hasta la publicación no cambia la hora de presencia respecto de retirarlo al formalizar (\lean{presence_same}). Una concesión sigue esperando la ventana tras esa presencia (\lean{no_early_release}). Estos resultados se refieren a la cobertura y los tiempos, no a la entrega.
+
+Indisponibilidad de K o de drand (\leanmod{Availability}). Tras el cese de drand, una ronda posterior nunca se abre si no hay ni Q ni una coalición que alcance el umbral, por lo que la liberación que la necesita permanece retenida en todo momento (\lean{drand_halt_holds}). Con K caída no se libera nada (\lean{k_down_holds}). Una D enviada mientras K está caída no se registra. Al recuperarse, G cuenta como siempre desde el más reciente entre la última D registrada por K y el último acto de formalización de generación de liberación (\lean{p10_baseline}). Cuando esa D es al menos tan reciente como el compromiso definitivo, una caída de K más larga que el resto de la ventana deja G abierta para H comprometido (\lean{k_outage_opens_g}), hasta que la primera D del titular al volver K la cierra durante una ventana completa (\lean{k_back_first_d_closes}). Es la condición de registro oportuno de D en K (sección 9). Si drand se detiene para siempre, \HV{} conserva un almacén de baliza (límite 7.6). Un sello cuya ronda coincide con la primera ronda no publicada o es posterior nunca se completa (\leanq{DrandFallback}{b_halt_never}). Las liberaciones cuya ronda se publicó antes de la parada siguen siendo reclamables mientras H preste servicio, K esté disponible y G las permita, y el Nivel 2 sigue disponible una vez transcurrida la ronda M si M precede a la parada, H presta servicio, K está disponible y K admite la solicitud (\lean{b_passed_round_store}, \lean{b_level2_store}). Los dos límites en detalle. E, un dispositivo sin $v$ mientras H guarda silencio no envía confirmaciones (\lean{no_v_h_silent}). El inicio limpio de \HV{} excluye a los titulares anteriores. S, sección 7.5. La vinculación a la generación se apoya en A2 y A3, ambos confirmados en el código. Durante una rotación las generaciones que K acepta son las de la regla de presencia (P08). No se modela la composición del verificador, $v$ y esa regla en esa fase. Sin ellos, quien tuviera el dispositivo y la contraseña de una generación anterior podría volver a registrar confirmaciones (\lean{binding_needs_active_verifier}).
+
+\paragraph{P11, seguridad poscuántica de \HV{}.}\phantomsection\label{res:P11}
+Nada de lo registrado hoy se abre más adelante. Del material de \HV{} representado en el modelo no se deriva ningún objetivo protegido con Q (\lean{baseline_rest_and_exit}). El fragmento A se abre por diseño y el resultado se apoya en el supuesto de primitivas ideales y el del combinador. Con K sin comprometer, los resultados bajo Q se aplican a titulares de la app nativa que no desbloquean una PWA modificada por H, para los activos de beneficiarios cuando K registra las confirmaciones a tiempo como en P04 (\lean{baseline_release_native}) y para la clave raíz del titular bajo A8, incluida una confirmación directa registrada dentro del período vigente (\lean{baseline_owner_root}). Las barreras que caen bajo Q sin los elementos de \HV{} y la razón de cada elemento se indican en \leanmod{QuantumCastle} y la sección 6.
+\HVc{} comienza con cero cuentas y sin filas ni copias heredadas. El modelo inicia a cada nuevo titular al darse de alta con un dispositivo híbrido activo y el indicador híbrido activado. Toda traza de registro desde ese estado mantiene híbridos todos los dispositivos registrados (\leanq{CleanSlate}{clean_slate_all_hybrid}), por lo que a un falsificador, con o sin Q, no se le acepta ninguna prueba de dispositivo (\lean{clean_slate_no_forged_proof}). Desde el inicio de \HV{} esto se mantiene tras cualquier traza de registro (\lean{clean_start_no_upgrade_window}). Por tanto, la ventana de actualización clásica de \leanq{DeviceLifecycle}{upgrade_window} no existe en \HV{}. Conservar un dispositivo clásico o admitirlo más adelante quedaría fuera de P11.
+
+\paragraph{P12, dependencia de los algoritmos.}\phantomsection\label{res:P12}
+Los resultados en reposo y en la única salida (\lean{baseline_rest_and_exit}) y los del castillo con K sin comprometer (\lean{baseline_castle}) se mantienen para todo escenario que conserve una mitad de cada KEM y firma híbridos, el AEAD y la KDF, con independencia de que se rompan o no el bloqueo temporal y el hash de la contraseña (\lean{thesis_of_residual}). Cada uno de los cuatro contratos es necesario. La sección 8 presenta los contratos, los combinadores, el caso del bloqueo temporal, los perfiles y el caso de Q con una ruptura de la seguridad de los retículos, donde el perfil actual pierde el secreto de la concesión, la autenticidad y el cierre de la bóveda (\lean{current_three}).
+
+\section{El castillo frente a un adversario cuántico}\label{sec:6}
+
+Q es una computadora cuántica de relevancia criptográfica disponible en el momento del ataque (sección 3.2). La columna «Bajo Q» de 6.1 se desprende de los supuestos de 3.3. Los enunciados de 6.2 y 6.3 son teoremas.
+
+\subsection{Barreras}\label{sec:6.1}
+
+La tabla~\ref{tab:barriers} enumera las barreras.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Barreras de \HV{} y efecto de un adversario cuántico sobre cada una.}\label{tab:barriers}
+\begin{tabularx}{\linewidth}{@{}Y Y L{0.3\linewidth}@{}}
+\toprule
+\textbf{Barrera} & \textbf{Primitiva} & \textbf{Bajo Q} \\
+\midrule
+Sobre del titular en H & Argon2id, HKDF-SHA256, XChaCha20-Poly1305 & Resiste \\
+$F_g$ y fragmento B en reposo en K & $S_K$ fuera de la base de datos de K & Resiste \\
+Factor, fragmento B y concesiones en tránsito & P-256 + ML-KEM-1024 & Resiste (mitad ML-KEM) \\
+Cuerpos y envolturas de paquetes & XChaCha20-Poly1305, AES-256-GCM & Resiste \\
+Recibos de K, lecturas de verificación, pruebas de dispositivo & Clásica + ML-DSA-87, ambas obligatorias & Resiste \\
+Bloqueo temporal de cada fragmento A & drand quicknet & \textbf{Cae}. Todo fragmento A se abre de inmediato \\
+Tokens de acceso & ES256 & \textbf{Cae} \\
+Certificados WebPKI & ECDSA & \textbf{Cae} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Qué resiste en \HV{}}\label{sec:6.2}
+
+\begin{itemize}
+  \item Nada de lo registrado abre después un objetivo protegido del modelo (el fragmento A se abre por diseño). Todo lo que está en reposo es simétrico y todo lo que se envía al poseedor de una clave es híbrido (\lean{baseline_rest_and_exit}, \leanq{QuantumCastle}{harvest_gives_nothing}).
+  \item Un tercero con control del trayecto no obtiene la clave raíz del titular ni una clave de beneficiario. Tampoco el dominio de K por sí solo, que conserva su factor $F_g$ y todos los fragmentos B por diseño (\lean{q_outsider}, \lean{q_k_platform_alone}).
+  \item Con K sin comprometer, para titulares cuyas confirmaciones desde la app nativa K registra a tiempo y que nunca desbloquean una PWA modificada por H, los resultados se mantienen para los activos de los beneficiarios antes de la liberación (\lean{baseline_release_native}) y para la clave raíz del titular mientras no haya vencido el período vigente en K desde una confirmación directa registrada por K y H no posea ni la raíz ni un fragmento B de Nivel 2 liberado anteriormente para esa generación (\lean{baseline_castle}, \lean{baseline_owner_root}, P06, A8). El bloqueo temporal cae, pero G en K es la condición temporal que no depende de él.
+\end{itemize}
+
+\subsection{Por qué se incluye cada elemento}\label{sec:6.3}
+
+Sin los elementos de \HV{} el mismo adversario obtiene mejores resultados (\leanmod{QuantumCastle}, \leanmod{AdversaryCases}):
+
+\begin{itemize}
+  \item Sin lecturas de verificación híbridas, una copia de las filas de H junto con el control del trayecto permite falsificar las lecturas (\lean{q_copy_net}).
+  \item Sin claves híbridas de dispositivo, el equipo anfitrión de H por sí solo obtiene claves raíz de los titulares bajo Q (\lean{q_h_host_owner}).
+  \item Sin G y D, el equipo anfitrión de H decide por sí solo una concesión a un beneficiario en cuanto cae el bloqueo temporal (\lean{q_h_host_beneficiary}), y en el caso clásico tras haber rechazado confirmaciones durante un período (\lean{h_forces_absence}).
+  \item Sin L, un H silencioso vence a un titular que solo confirma al recibir un recordatorio (\leanq{SilentServer}{prompted_no_reminder}).
+\end{itemize}
+
+\section{Límites declarados}\label{sec:7}
+
+No dependen de lo que se construya. Cada uno se enuncia indicando lo que obtiene el adversario y desde cuándo.
+
+\subsection{Una Key Authority comprometida}\label{sec:7.1}
+K posee $F_g$ y cada fragmento B. Con CopyH, K comprometida obtiene una clave raíz del titular una vez transcurrida la ronda del fragmento A de Nivel 2 del titular o adivinada la contraseña, y una clave de beneficiario una vez transcurrida la ronda de su fragmento A. Bajo Q, de inmediato (\leanq{Baseline}{baseline_k_limit}, el teorema se refiere al alcance agregado de una u otra clave, con un único indicador de ronda para ambas). Sin CopyH no posee ningún fragmento A, sobre ni envoltura de paquete, y no obtiene una clave raíz del titular ni una clave de beneficiario, tampoco bajo Q (\leanq{QuantumCastle}{q_k_platform_alone}).
+
+\subsection{Confirmaciones por PWA y desbloqueos de la bóveda}\label{sec:7.2}
+H sirve el código de la PWA, por lo que H comprometido puede bloquear o simular las confirmaciones de un titular que solo usa la PWA, sin que D o L puedan impedirlo. La PWA no almacena un valor de comprobación. Su confirmación lee primero el material de claves del titular en H, por lo que H decide si se produce, independientemente de lo que K exija para D (\leanq{CheckInGate}{pwa_gate_irrelevant}). G sigue impidiendo toda liberación mientras una confirmación registrada por K esté dentro de $P + L_K$ (\leanq{ReleaseGate}{gateG_live_owner}), también bajo Q. Para el período predeterminado de 30 días el modelo da el día exacto, 46 después de la última confirmación registrada por K (\leanq{Baseline}{baseline_pwa_limit}, un ejemplo, no un teorema general). Después, H comprometido obtiene los activos para beneficiarios de ese titular. La clave raíz del titular tiene un límite aparte. H comprometido puede servir una PWA modificada y obtener la raíz cuando el titular la desbloquea, incluso si el titular también confirma desde una app nativa (\leanq{CredentialPlacement}{h_root_reaches_pwa_owners}).
+
+\subsection{Desvío de una liberación exigible}\label{sec:7.3}
+Tras una ausencia real, cuando corresponde una liberación, H comprometido puede dirigirla al reclamante que elija. K toma de H el estado de la reclamación, la sesión de reclamación y el permiso. H obtiene exactamente los paquetes liberados de la generación actual (\leanq{BeneficiaryIsolation}{diversion_scope}). Cerrar esta vía requiere una credencial de beneficiario que el titular autorice en K. \HV{} no la incluye.
+
+\subsection{Nivel 2 un intervalo después del último evento de base registrado por K}\label{sec:7.4}
+Esto se deriva de que el diseño elige la espera más corta para un titular que ha perdido todos sus dispositivos (L2W). H comprometido obtiene la raíz de un titular para el que K no ha registrado una confirmación directa ni un término posterior de $\mathit{base}_K$ durante un intervalo completo, en el caso clásico una vez que el fragmento A de Nivel 2 está abierto y bajo Q de inmediato (\leanq{Level2Wait}{wait_reachable_after}, \lean{wait_reachable_after_q}). Esto incluye a un titular que solo se retrasa, sin término posterior de $\mathit{base}_K$ y, en el caso clásico, con un fragmento A abierto a más tardar al vencimiento. El tramo va desde el vencimiento hasta la confirmación tardía, a lo sumo los 16 días de la secuencia, mientras G aún impide toda liberación a beneficiarios (\leanq{Baseline}{baseline_level2_late_limit}). Estos días acotan la ventana en la que H puede obtener la raíz, no la exposición. Un Nivel 2 completado a través de H comprometido en esta ventana también da a quien lo controla, una vez que K formaliza la rotación, un dispositivo activo del titular en K. Con él puede enviar confirmaciones directas, que pueden posponer G y por tanto las liberaciones a beneficiarios, y eliminar los datos del titular en K. Antes de la formalización ese dispositivo es provisional y no tiene ninguna de las dos facultades (P08). Quien lo controla también decide qué otros dispositivos del titular declara perdidos el intento. Declararlos todos hace que K los revoque al formalizar, como ocurriría con una revocación de todos los demás dispositivos, y H los retira al aplicar el recibo de K (\lean{declared_everything_is_all}, \lean{all_commit_only_target}). El titular se queda entonces sin dispositivo activo en K, incluso si H nunca aplica el recibo, tanto para revocar el dispositivo de quien lo controla como para enviar una confirmación directa. Una confirmación posterior cierra las nuevas solicitudes de Nivel 2, pero no recupera un fragmento B que K ya liberó ni una raíz que H ya posee. Con el fragmento A de la misma generación de claves, una vez abierto, ese fragmento B sigue proporcionando la raíz. Ninguna confirmación cambia la generación de claves, de modo que esa raíz abre lo protegido con ella. Una rotación de la raíz protege lo que se envuelve después, no el material capturado antes. El modelo describe el acceso en cada instante, no lo que conserva el adversario. Ejemplo para un intervalo de 30 días, un fragmento A que se abre a más tardar el día 30 (o bajo Q), ningún término posterior de $\mathit{base}_K$ y una confirmación el día 10. La raíz se puede obtener desde el día 40. Una confirmación directa registrada el día 50 cierra nuevas solicitudes y desplaza la primera apertura posible de G del día 56 al día 96 ($50 + 30 + 16$), si no hay más cambios. De los seis recordatorios L, dos llegan antes del día 40 (\lean{wait_reminders_before}). Es un límite declarado, no un defecto que corregir.
+
+\subsection{Casos residuales menores}\label{sec:7.5}
+\begin{itemize}
+  \item Un dispositivo perdido sigue activo en K hasta que se revoque allí desde otro dispositivo activo del titular o al formalizarse un intento de Nivel 2 que lo declare perdido. Terminar las sesiones de acceso del titular no detiene sus confirmaciones, pues D no necesita ninguna. Quien lo tenga y conozca la contraseña puede mantener presente al titular y retrasar una liberación. Un dispositivo desbloqueado con el material de la bóveda y una sesión vigente autenticada por contraseña también permite a quien controle el correo del titular y cumpla el requisito de segundo factor, cuando corresponda, fijar una contraseña nueva mediante el Nivel 1. El dispositivo que realiza el cambio cierra la sesión tras hacerlo. Tras volver a iniciar sesión con la nueva contraseña y usar la generación actual, quien lo tenga puede confirmar y retrasar una liberación. Esta vía cambia la generación del sobre. Cambiar solo la contraseña de acceso deja intacto el sobre (P06). Antes de cerrar sesión voluntariamente, la app avisa al titular en período de prueba con identidad sin verificar de que perderá esta vía de recuperación. Los demás dispositivos activos al formalizar un cambio de contraseña o un cambio de claves de Nivel 1 pueden leer un aviso en su siguiente visita admitida. Sin un segundo dispositivo activo, el titular no puede usar la revocación ordinaria en K (\leanq{PresenceRules}{single_device_cannot_revoke}). Un intento de Nivel 2 que declare perdido el dispositivo lo revoca si llega a formalizarse (P08).
+  \item Un dispositivo perdido antes de un intento de Nivel 2 y no declarado perdido en él sigue activo en K y en H tras esa formalización (\lean{declared_keeps_kept}). Quien lo tenga puede usarlo para toda acción cuyos requisitos cumpla, por ejemplo una confirmación directa una vez que use la nueva generación de autoridad (\lean{undeclared_keeps_d}, P08), mientras su vinculación siga activa, hasta una revocación ordinaria desde otro dispositivo activo o la formalización de un intento posterior de Nivel 2 que lo declare perdido.
+  \item Tras un cambio de contraseña o un Nivel 2 completados en otro dispositivo, la clave local de un dispositivo queda obsoleta. Su confirmación no se registra y no registra ninguna hasta que haya verificado una vez la nueva contraseña a través de H, algo que H comprometido puede rechazar. Cuando el titular hizo el cambio, el dispositivo que lo hizo está al día. Un Nivel 2 a través de H comprometido es el límite 7.4. Solo disponibilidad.
+  \item Quien extraiga el almacén de la bóveda de un dispositivo puede adivinar la contraseña sin conexión frente a $v$ al coste de Argon2id. El mismo almacén ya contiene $K_{\mathrm{owner}}$, por lo que solo queda expuesta la propia contraseña. En Android y Apple el almacén está envuelto con una clave no exportable y la extracción exige acceso en vivo como usuario. En Windows está envuelto con una clave no exportable en poder del TPM si lo hay o, en caso contrario, con una clave de software que Windows protege para el usuario. Cualquier proceso ejecutado como el usuario lee el almacén y, sin un TPM utilizable, basta el disco con las credenciales de Windows del usuario, sin conexión. Ambos casos corresponden a la custodia de esa computadora por el titular (sección 3.2).
+  \item Quien extraiga la clave de firma de un dispositivo o la use fuera de la app con acceso en vivo al dispositivo como usuario registra confirmaciones sin la contraseña hasta que se revoque el dispositivo en K, en contra del supuesto de la sección 3.3 (\leanq{CheckInGate}{extracted_key_records}). En Windows puede hacerlo un proceso ejecutado como el usuario del titular, lo que corresponde a la custodia del titular (sección 3.3). Cada confirmación pospone las liberaciones y mantiene cerrada la espera de Nivel 2 durante un intervalo, incluida la recuperación del propio titular (\lean{recorded_d_closes_level2}). Afecta a la disponibilidad, no al secreto. D solo desplaza el registro temporal de K.
+  \item Un inicio limpio y el registro exclusivamente híbrido excluyen en \HV{} la ventana de actualización de clásico a híbrido (P11, \lean{clean_start_no_upgrade_window}). Conservar un dispositivo clásico dejaría su actualización supeditada a esa clave (\leanq{DeviceLifecycle}{upgrade_window}).
+  \item Para los titulares anteriores a la regla del período que nunca ejecutan una app actualizada, K usa el valor predeterminado de 30 días. Con el inicio limpio de \HV{}, ningún titular se encuentra en este caso al comenzar.
+  \item Un número de operadores de drand que alcance el umbral y actúe de común acuerdo abre los bloqueos temporales antes de tiempo, igual que Q. En \HV{}, G resiste para titulares de la app nativa. Los resultados de liberación se mantienen con todos los bloqueos temporales abiertos (\lean{baseline_release_native} con Q).
+\end{itemize}
+
+\subsection{Una parada permanente de drand}\label{sec:7.6}
+Si drand se detiene definitivamente y h es su primera ronda no publicada, un fragmento A sellado para la ronda h o posterior nunca se abre si no hay ni Q ni una coalición que alcance el umbral (\leanq{Availability}{drand_halt_holds}, \leanq{DrandFallback}{b_halt_never}). Quedan entonces retenidas las liberaciones a beneficiarios para todo titular cuyo sello de liberación actual apunte a la ronda h o posterior. Un sello que apunta a una ronda anterior es utilizable una vez publicada y conservada esa ronda, siempre que H preste servicio, K esté disponible y G permita la liberación. H mantiene un almacén de balizas con las balizas verificadas, con clave y hash de cadena de Quicknet fijados, de las rondas pasadas a las que apuntan los textos cifrados, es decir, la ronda M de cada generación de claves y la ronda de cada sello de liberación vencido. Cada fila permanece mientras un texto cifrado apunte a su ronda. Para el Nivel 2 basta la baliza almacenada una vez transcurrida M si M precede a h, H presta servicio, K está disponible y su control de Nivel 2 admite la solicitud (\lean{b_passed_round_store}, \lean{b_level2_store}). El Nivel 2 sigue retenido si M es h o posterior. El modelo parte del supuesto de que las balizas almacenadas son auténticas y se conservan. No comprueba un almacén real. El Nivel 1 en un dispositivo registrado no usa ninguna baliza. Ninguna afirmación sobre propiedades de seguridad (\emph{safety}) depende del funcionamiento de drand. Se modelaron y descartaron las alternativas, un segundo bloqueo del fragmento A con el fragmento B como clave para algunos o todos los sellos. Cada una cambiaba P02 para ciertos sellos o dejaba el momento de liberación exclusivamente en manos del reloj de K tras una parada (\leanmod{DrandFallback}).
+
+\subsection{Una computadora cuántica junto con una ruptura de la seguridad de los retículos}\label{sec:7.7}
+La protección poscuántica de \HV{} se apoya en retículos de módulos, ML-KEM-1024 y ML-DSA-87, cada uno junto a un esquema de curva elíptica. Supongamos que ambos se rompen, Q con LB (sección 8.6). Entonces un adversario con la copia de H y el tráfico registrado no necesita ningún acto falsificado. Obtiene las claves de beneficiario de sus sellos de concesión y la clave raíz del titular del sello de $F_g$ para el dispositivo del titular y del fragmento A abierto (\lean{current_three}, \lean{both_passive_owner_root}). Bastan los sellos de concesión y de dispositivo registrados para la clave objetivo, con el material correspondiente en H. Para la clave raíz del titular también debe abrirse el fragmento A correspondiente. El modelo no representa el momento de captura ni el tiempo de cálculo transcurrido. H comprometido o un tercero con control del trayecto también puede falsificar todo acto firmado. La vía pasiva solo necesita que se rompan ambas mitades del KEM. Incluso con todos los actos auténticos la bóveda se abre (\lean{both_third_halves}). Bajo Q por sí sola se pierde una garantía, pero la bóveda sigue cerrada. El bloqueo temporal se abre antes de tiempo (sección 8.4). Aquí se abre la bóveda. No se rompen el AEAD ni la KDF. Las claves proceden de los sellos registrados y del fragmento A, no de romper los textos cifrados almacenados.
+
+\HVc{} conserva su diseño, sin cambios en los sobres, los KEM, drand ni XChaCha20-Poly1305. No hay un tercer KEM ni una firma SLH-DSA, ni siquiera como piloto. Un tercer componente solo conserva lo que cubre (sección 8.6) y el coste de firma medido en K para los conjuntos compactos de parámetros de SLH-DSA, de 1.5 a 3.1 segundos, no es pequeño. Primero vendrá un KEM no basado en retículos, HQC, como nueva suite sin intervención del usuario, una vez que exista su estándar. Se volverá a examinar el límite cuando se produzca alguno de estos hechos:
+\begin{itemize}
+  \item se publique FIPS 207 (HQC) como borrador,
+  \item se publique una estimación concreta del coste por debajo de magnitudes galácticas para Module-LWE o Module-SIS con los parámetros de ML-KEM-1024 o ML-DSA-87, o cualquier mejora clásica para ellos,
+  \item NIST publique orientaciones que añadan firmas basadas en hash para protocolos en línea.
+\end{itemize}
+
+\section{Dependencia de los algoritmos}\label{sec:8}
+
+Los modelos de las secciones 5 y 6 usan un indicador, Q, que elimina a la vez tres supuestos clásicos, el bloqueo temporal, la mitad clásica de cada firma y la mitad clásica del KEM. Esta sección lo descompone en el contrato de cada primitiva e indica qué contratos necesita cada resultado (\leanmod{AlgorithmAgility}). Es un mapa de dependencias en el modelo, no una demostración de que un algoritmo cumpla su contrato.
+
+\subsection{Posiciones y contratos}\label{sec:8.1}
+
+Cada primitiva ocupa una posición. Un escenario es el conjunto de posiciones cuyo contrato falla. Una posición que falla entrega lo que protege sin necesidad de clave alguna. La tabla~\ref{tab:slots} enumera las posiciones. \textbf{Demostrado} significa que hay un teorema del modelo simbólico. \textbf{Externo} indica un resultado citado bajo el modelo propio de ese resultado. \textbf{Supuesto} indica que no se da ninguno de los dos casos.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Posiciones, contrato de cada una en el modelo y estado.}\label{tab:slots}
+\begin{tabularx}{\linewidth}{@{}L{0.17\linewidth}L{0.21\linewidth}Y L{0.25\linewidth}@{}}
+\toprule
+\textbf{Posición} & \textbf{\HVc{}} & \textbf{Contrato en el modelo} & \textbf{Estado} \\
+\midrule
+KEM, mitad clásica & P-256 ECDH & El secreto compartido de un sello solo con la clave privada del destinatario & Supuesto. Cae ante Q \\
+KEM, mitad poscuántica & ML-KEM-1024 & El mismo & Externo, IND-CCA2, categoría 5~\cite{FIPS203} \\
+Combinador de KEM & HKDF-SHA256 sobre ambos secretos compartidos y el contexto & La clave de sellado requiere ambos secretos compartidos & Demostrado (simbólico). IND-CCA externo, hash como oráculo aleatorio~\cite{SP800227,GHP18} \\
+Firma, mitad clásica & Ed25519, ES256 & Ninguna firma sobre un mensaje que el poseedor de la clave no firmó & Supuesto. Cae ante Q \\
+Firma, mitad poscuántica & ML-DSA-87 & El mismo & Externo, SUF-CMA, categoría 5~\cite{FIPS204} \\
+Combinador de firmas & Se exigen ambas, vinculadas al mismo mensaje & Una falsificación requiere ambas mitades & Demostrado (simbólico). Externo~\cite{BHMS17} \\
+AEAD & XChaCha20-Poly1305, AES-256-GCM & El texto en claro solo con la clave & Supuesto. Sin segunda mitad \\
+KDF & HKDF-SHA256 & La salida solo a partir de todas sus entradas secretas & Supuesto. Sin segunda mitad \\
+Hash de contraseña & Argon2id & Una contraseña fuera del diccionario sigue siendo desconocida & Supuesto \\
+Bloqueo temporal & drand quicknet & Un fragmento A solo se abre tras su ronda & Supuesto. Cae ante Q o ante un número de operadores de drand que alcance el umbral \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La división por XOR es estructural. Un solo fragmento no da nada. Para la clave de beneficiario ambos fragmentos son uniformes, por lo que esto se cumple en el sentido de la teoría de la información. Para el fragmento B de Nivel 2, derivado por HKDF de $F_g$, depende de la KDF. Los hashes usados para compromisos y resúmenes quedan fuera del modelo, al igual que el transporte. Se concede el control del trayecto en todos los casos. Los conjuntos de parámetros no aparecen en ningún punto del modelo. Solo fijan la resistencia computacional, categoría 3 o 5.
+
+\subsection{Qué contratos necesita cada resultado}\label{sec:8.2}
+
+Cuatro contratos sostienen la tesis, una mitad del KEM híbrido, una mitad de cada firma híbrida, el AEAD y la KDF. En todo escenario que los conserve, los resultados en reposo y en la única salida (\lean{rest_residual}) y los del castillo con K sin comprometer (\lean{castle_residual}) se mantienen conjuntamente (\lean{thesis_of_residual}), con contraseña adivinada, hash de contraseña roto, todas las rondas transcurridas y bloqueo temporal roto. Cada uno de los cuatro es necesario. Al romperse ambas mitades del KEM, la clave de beneficiario se obtiene directamente de su sello de concesión (\lean{needs_one_kem_half}). Un AEAD roto abre el sobre del titular (\lean{needs_aead}). Una KDF rota proporciona la clave del sobre (\lean{needs_kdf}). Con ambas mitades de firma rotas, H comprometido alcanza un objetivo (\lean{needs_one_sig_half}). No se necesitan el bloqueo temporal ni el hash de contraseña (\lean{tlock_pwh_not_needed}). Para estos resultados el hash de contraseña solo importa en el caso residual declarado de K comprometida (7.1). La sección 7.5 trata el coste aparte de adivinar la contraseña frente al valor de comprobación del dispositivo. La autenticidad de los mensajes aceptados en P09 requiere una mitad de firma (\lean{replay_residual}). La unicidad del nonce, la vinculación a la solicitud y el rechazo de una entrega repetida no necesitan ninguna primitiva. El modelo no da un análisis completo por posiciones para P05 a P08. En P06 el bloqueo temporal determina cuándo se abre el fragmento A en el caso clásico (sección 8.4).
+
+En el escenario de Q, el modelo desglosado da los veredictos de los modelos anteriores para los casos enumerados, sin conocimientos iniciales adicionales (\lean{rest_bridge_baseline}, \lean{rest_bridge_missing}, \lean{castle_bridge}, \lean{replay_bridge}). No cambia ningún resultado anterior.
+
+\subsection{Combinadores híbridos}\label{sec:8.3}
+
+\paragraph{KEM.} Con el AEAD y la KDF intactos, sin ronda transcurrida, contraseña adivinada ni copia de la base de datos de K, en ausencia de las claves privadas del dispositivo se puede derivar la clave de sellado exactamente cuando se rompen ambas mitades del KEM (\lean{kem_combiner_and}). Con la clave privada clásica, el sello se abre exactamente cuando se rompe la mitad poscuántica y viceversa (\lean{kem_each_half}). Los modelos anteriores nunca ejercitaron el caso de la mitad poscuántica rota mientras resiste la mitad clásica. El modelo simbólico no distingue los combinadores según los datos sobre los que calculan el hash y ahí difiere su seguridad computacional. Una clave derivada solo de los dos secretos compartidos no conserva la seguridad IND-CCA, cualquiera que sea la KDF. Calcular el hash de ambos textos cifrados y ambas claves públicas junto con los secretos sí la conserva, con el hash como oráculo aleatorio~\cite{SP800227,GHP18}. Puede omitirse el texto cifrado de ML-KEM, pero no el de X25519~\cite{XWing}. En la suite de concesiones de \HV{}, HKDF-SHA256 toma como entrada los secretos compartidos de ML-KEM-1024 y P-256. Su cadena de información vincula los resúmenes del texto cifrado de ML-KEM, la clave pública efímera P-256 y ambas claves públicas del destinatario. También vincula la finalidad, el titular, el destinatario, la generación, la referencia de clave, el desafío y el vencimiento. AES-256-GCM autentica ese contexto y los resúmenes de las claves del destinatario. La afirmación computacional trata el combinador como oráculo aleatorio y parte del supuesto de que las vinculaciones de los resúmenes se mantienen.
+
+\paragraph{Firmas.} En el modelo, si se exigen ambas firmas y se vinculan al mismo mensaje, un mensaje se acepta exactamente cuando es auténtico o ambas mitades están rotas (\lean{sig_both_and}). Mientras resista una mitad, nada de lo que adjunte el adversario logra que se acepte un mensaje falsificado (\lean{sig_no_downgrade}). Ambas condiciones son necesarias cuando se rompe la mitad clásica. Una firma poscuántica opcional se elimina (\lean{sig_strip}) y una que puede cubrir otros bytes se copia de un mensaje auténtico (\lean{sig_split}). El modelo comprueba la autenticidad y abstrae la vinculación del resumen, la codificación y la presencia de ambas firmas. Partimos del supuesto de que el verificador fija ambas claves y vincula ambas firmas al mismo acto. Por ejemplo, los recibos de candidata usan dos firmas sobre el mismo mensaje. Al formalizar una concesión, la firma ML-DSA-87 vincula el resumen del recibo verificado y un resumen de su firma ES256. La admisión exige ambas comprobaciones en cualquiera de los formatos. Las reglas híbridas de \HV{} exigen lo mismo para las llamadas de retorno, las claves de dispositivo, los depósitos en custodia y las reclamaciones. Las firmas concatenadas son infalsificables si cualquiera de los componentes lo es~\cite{BHMS17}. NIST exige que se verifique cada componente de una firma dual~\cite{NISTIR8547}.
+
+\subsection{Un bloqueo temporal que se abre antes de tiempo}\label{sec:8.4}
+
+Una computadora cuántica o un número de operadores de drand que alcance el umbral abre de inmediato todos los fragmentos A. Con el bloqueo temporal roto y en cualquier otro escenario que conserve una mitad de cada firma híbrida, nadie fuera de K alcanza un objetivo por una vía activa del modelo, el castillo o la liberación de Nivel 2, mientras una confirmación directa registrada por K esté dentro del período vigente en K (\lean{tlock_open_vault_closed}). Este resultado solo cubre las vías activas. Las derivaciones a partir de sellos registrados, los resultados en reposo, también necesitan una mitad de cada KEM, el AEAD y la KDF. Con Q y LB, una tercera firma que resista conserva la autenticidad y satisface la hipótesis anterior, pero se puede derivar la raíz de los sellos (\lean{both_passive_owner_root}). Se mantiene la protección frente a la liberación a un beneficiario para el titular de la app nativa que responde a un recordatorio o confirma con frecuencia superior a una vez por período, como en P04, frente a un servidor silencioso o que bloquea (\lean{tlock_open_release_holds}). Las reglas temporales G y L2W de K hacen respetar los tiempos. Sin ellas, un bloqueo temporal roto permite la liberación de inmediato (\lean{tlock_open_needs_time_rule}). P03 se apoya en G bajo Q. El bloqueo temporal solo añade la demora clásica. Con el fragmento A abierto desde el inicio, tanto si el bloqueo temporal está roto como si está ausente, H comprometido obtiene la raíz por la vía de Nivel 2 exactamente a partir de $T_K$, cualquiera que sea el vencimiento M, y un tercero con la copia de H y el control del trayecto no obtiene nada por estas vías activas (\lean{shareA_at_once}). Respecto de un bloqueo temporal que funciona, la vía solo se abre antes en el tramo entre $T_K$ y un vencimiento M posterior (\lean{shareA_at_once_cost}).
+
+\subsection{Perfiles}\label{sec:8.5}
+
+Un perfil ocupa las posiciones. Una posición vacía cuenta como rota. Hay tres escenarios, Q, LB (una ruptura clásica del supuesto de retículos de módulos, es decir, de ML-KEM y ML-DSA) y Q con LB. Se distinguen tres propiedades. C, confidencialidad de la concesión. La clave de beneficiario no se deriva de la copia de H y el tráfico registrado en ningún caso del modelo. A, autenticidad de cada acto firmado. Se rechaza un acto híbrido que el firmante honesto no firmó. V, la bóveda permanece cerrada. Se mantienen los resultados en reposo y del castillo, así que ningún compromiso de seguridad enumerado fuera de K alcanza un objetivo por esas vías. V no cubre la vía de Nivel 2. Por ella H comprometido obtiene la raíz desde $T_K = \mathit{base}_K + W_2$, donde $\mathit{base}_K$ es el más reciente de los tres registros de P06, y en el caso clásico solo una vez abierto el fragmento A en M (A8, límite 7.4, \lean{baseline_owner_root}, \lean{root_iff}). La tabla~\ref{tab:profiles} da las propiedades que se mantienen para cada perfil (\lean{current_three}, \lean{nist_pq_three}, \lean{national_pq_three}, \lean{national_only_three}). Sus cuatro primeras filas coinciden con los veredictos residuales (\lean{profile_table}, \lean{current_lattice_holds}, \lean{nist_pq_lattice_falls}, \lean{national_pq_q_holds}, \lean{national_only_q_falls}). Las tres últimas añaden terceros componentes al perfil actual (sección 8.6, \lean{third_halves_single}, \lean{both_third_halves}).
+
+\begin{table}[tbp]
+\centering\small
+\caption{Perfiles en tres escenarios y propiedades que se mantienen. C confidencialidad de la concesión, A autenticidad de cada acto firmado, V la bóveda permanece cerrada, \emph{ninguna} indica que se pierden las tres. Las tres últimas filas no forman parte de \HV{} (límite 7.7).}\label{tab:profiles}
+\begin{tabularx}{\linewidth}{@{}Y L{0.11\linewidth}L{0.11\linewidth}L{0.11\linewidth}@{}}
+\toprule
+\textbf{Perfil} & \textbf{Q} & \textbf{LB} & \textbf{Q y LB} \\
+\midrule
+Actual (\HV{}) & C, A, V & C, A, V & ninguna \\
+Solo poscuántico de NIST (ML-KEM-1024, ML-DSA-87, AES-256-GCM, HKDF-SHA256) & C, A, V & ninguna & ninguna \\
+Nacional con una mitad poscuántica (SM2 junto a ML-KEM-1024 y ML-DSA-87, SM4-GCM, HMAC-SM3) & C, A, V & C, A, V & ninguna \\
+Solo nacional (SM2, SM3, SM4) & ninguna & C, A, V & ninguna \\
+\midrule
+Actual, con SLH-DSA como tercera firma en cada acto & C, A, V & C, A, V & A \\
+Actual, con HQC como tercera entrada del combinador de KEM & C, A, V & C, A, V & C \\
+Actual, con ambos terceros componentes & C, A, V & C, A, V & C, A, V \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+El perfil nacional con una mitad poscuántica conserva los resultados de la tesis con las mismas demostraciones. Fuera del modelo, tres de sus posiciones deben justificarse de nuevo. SM4 tiene una clave de 128 bits~\cite{RFC8998}, categoría 1 frente a 5 para AES-256. NIST clasifica como categoría 1 las primitivas simétricas con al menos 128 bits de seguridad clásica~\cite{NISTIR8547}. HMAC-SM3 ocupa la posición de KDF y combinador, donde el resultado citado trata el hash como oráculo aleatorio. SM2 especifica un intercambio de claves, una firma y un esquema de cifrado, no un KEM~\cite{RFC8998}. Como mitad de un KEM, su texto cifrado y su clave pública deben entrar en el combinador. A fecha de 2026-12-04 no se había publicado ningún estándar poscuántico chino. Una convocatoria nacional de algoritmos de clave pública cerró su plazo de presentación el 2026-06-30~\cite{ICCS25}. Los algoritmos nacionales por sí solos no ofrecen la garantía cuántica, pues SM2 cae ante Q. El perfil exclusivamente poscuántico de NIST conserva la garantía frente a Q y pierde la protección frente a una ruptura de la seguridad de los retículos.
+
+\subsection{Q junto con una ruptura de la seguridad de los retículos}\label{sec:8.6}
+
+\paragraph{El resultado publicado.} El 2026-11-30 se publicó un algoritmo cuántico para problemas de retículos de módulos con una formalización de sus demostraciones en Lean~\cite{GQPL26}. Resuelve la versión de búsqueda de Module-LWE en tiempo cuasipolinómico para todo rango fijo. Sus cotas son asintóticas y sus autores indican que no es práctico para los conjuntos de parámetros de ML-KEM y ML-DSA. Un grupo de revisión de incidentes lo evaluó ese mismo día~\cite{CIRG1}. Con los parámetros de ML-KEM y ML-DSA exige muchísimo más cálculo que los mejores ataques conocidos anteriormente, ya muy lejos del alcance práctico, y sus autores no comunicaron mejora alguna de los ataques clásicos. El grupo recomienda el nivel de seguridad más alto que admita una aplicación, híbridos que combinen fundamentos matemáticos distintos y diseños en que pueda sustituirse rápidamente un esquema. \HVc{} cumple las dos primeras recomendaciones, categoría 5 para ambas mitades poscuánticas (la suite usada anteriormente es de categoría 3), acompañadas de mitades de curva elíptica.
+
+El algoritmo es cuántico. Si este o una mejora suya llegaran a ser prácticos, la computadora que lo ejecutara también rompería las mitades clásicas. Es el escenario Q con LB de la tabla~\ref{tab:profiles}, no LB. En él, el perfil actual pierde las tres propiedades (\lean{current_three}). Caen ambas mitades del KEM, por lo que la clave de beneficiario procede de su sello de concesión (\lean{needs_one_kem_half}). Caen ambas mitades de firma, de modo que se puede falsificar todo acto (\lean{sig_both_and}). La bóveda se abre por dos vías. La vía pasiva no exige ningún acto falsificado. Con la copia de H y el tráfico registrado, $F_g$ se obtiene del sello para el dispositivo del titular, el fragmento B de Nivel 2 de $F_g$ y el fragmento A del bloqueo temporal roto, lo que da la clave raíz del titular sin contraseña ni ronda (\lean{both_passive_owner_root}). En la vía activa, H comprometido o un tercero con la copia de H y el control del trayecto falsifica los actos que lee el castillo (\lean{slh_one_act_castle_open}). La estructura no puede mantener cerrada la bóveda en este caso. Todo secreto que pasa entre las partes lo hace bajo un sello de clave pública y toda autoridad que comprueba el castillo es una firma.
+
+\paragraph{Perder una garantía no equivale a abrir la bóveda.} Con Q sola se pierden el bloqueo temporal (sección 8.4) y las mitades clásicas. Con LB sola se pierden las mitades poscuánticas. En ninguno de los dos casos se abre la bóveda. Con Q y LB, un tercer componente de otro fundamento conserva solo lo que cubre (\lean{both_third_halves}). Una tercera firma en cada acto conserva la autenticidad, pero la bóveda sigue abriéndose a partir de los sellos registrados. Una tercera entrada del KEM conserva el secreto de la concesión, pero los actos falsificados abren la bóveda. Ambos terceros componentes juntos conservan las tres propiedades. Tres firmas sobre los mismos bytes se comportan como dos cuya segunda mitad solo se rompe cuando se rompen sus dos algoritmos (\lean{sig_triple_merge}). Para el KEM ocurre lo mismo con un combinador de tres secretos compartidos por el contrato de la KDF, que el modelo toma como supuesto y no deriva. Son candidatos de otros fundamentos SLH-DSA, basado en hash~\cite{FIPS205}, y HQC, basado en códigos y seleccionado para su normalización~\cite{NISTIR8545}.
+
+\paragraph{Una tercera firma en un acto.} Cuando se exigen a la vez las firmas clásica, de retículos y de hash sobre los mismos bytes, solo se acepta un acto falsificado si se rompen los tres componentes (\lean{sig_triple_and}). Por tanto, un acto cuyo verificador exige la firma SLH-DSA conserva la autenticidad en los tres escenarios (\lean{slh_act_authentic}). Esa es toda la ventaja. Con Q sola o LB sola, las dos mitades ya rechazan todo acto falsificado (\lean{slh_no_gain_single}). La tercera firma no añade secreto alguno. Con Q y LB la bóveda sigue abriéndose a través de los sellos y de los actos que la tercera firma no cubre. El contraejemplo es un firmante que posee las tres claves, pero se falsifica con Q y LB un acto cuyo verificador solo exige la firma clásica y la de retículos (\lean{slh_counterexample}). Una tercera clave solo protege los actos cuyo verificador exige su firma, por lo que el verificador debe fijar ese requisito para cada tipo de acto, como fijan el par las reglas híbridas (sección 8.3). Con la tercera firma en cada acto que lee el castillo (la lectura de verificación, la prueba del dispositivo y el registro de confirmación), el castillo permanece cerrado en los tres escenarios (\lean{slh_castle_acts_closed}) y queda la vía pasiva. SLH-DSA se apoya en propiedades de las funciones hash, familia en la que ya se basa la posición de KDF. No añade ningún supuesto de teoría de números ni de retículos. Beneficia a un acto cuyo origen debe poder comprobarse mucho después de la firma, no a la bóveda. \HVc{} no adopta una tercera firma ni un tercer KEM. El límite 7.7 indica la consecuencia y las condiciones para volver a examinarlo.
+
+\subsection{Qué dicen los resultados}\label{sec:8.7}
+
+Bajo los contratos residuales del perfil (una mitad de cada KEM y firma híbridos, el AEAD y la KDF), el modelo excluye derivar la clave de la bóveda de copias almacenadas, incluida una copia de la base de datos de K. El resultado del castillo exige que la propia K no se vea comprometida (límite 7.1). La vía de Nivel 2 conserva A8 (límite 7.4). Es una afirmación simbólica que indica qué contratos necesita cada garantía, no que un algoritmo los cumpla, y cambiar el nombre de un supuesto no es una reducción. Una afirmación de ventaja despreciable solo se sostiene donde la da un resultado citado, bajo el modelo de ese resultado. Con Q y LB el perfil actual no ofrece protección a la bóveda, límite 7.7. La tabla~\ref{tab:profiles} indica qué tercer componente conservaría cada propiedad. Ningún resultado publicado sitúa un ataque práctico en ese escenario. El algoritmo cuántico publicado tiene un coste galáctico con los parámetros de ML-KEM y ML-DSA~\cite{GQPL26,CIRG1}.
+
+\section{Qué no cubre este análisis}\label{sec:9}
+
+\begin{itemize}
+  \item \textbf{Correspondencia con la implementación.} Los modelos describen el diseño. Comparamos las vías pertinentes del código fuente con sus supuestos (sección~\ref{sec:9.1}). Las demostraciones no establecen equivalencia con la implementación ni identifican el software que se ejecuta en producción.
+  \item \textbf{Seguridad computacional.} Las primitivas son ideales. No se ofrece una reducción a ML-KEM, ML-DSA, Argon2id ni los AEAD. Los combinadores híbridos están demostrados simbólicamente (sección 8.3). Su seguridad computacional se cita, pero no queda demostrada aquí. La combinación P-256 + ML-KEM-1024 no es una de las combinaciones fijas analizadas en la bibliografía (sección 10). El combinador IND-CCA genérico de SP 800-227 la cubre con el hash como oráculo aleatorio si la derivación calcula el hash de ambos textos cifrados y ambas claves públicas, como hace la suite actual de concesiones (sección 8.3).
+  \item \textbf{Etiquetas de derivación.} Partimos del supuesto de que se usan etiquetas distintas para HKDF y HMAC. La comprobación de las dos etiquetas de contraseña no cubre todos los usos.
+  \item \textbf{Decisiones del modelo que acotan las afirmaciones.} El registro oportuno de D en K solo con la prueba del dispositivo. La clave de dispositivo vinculada a la app en Android y Apple y al usuario en Windows, bajo custodia del titular (sección 3.3). La app abierta en la sesión autenticada del titular bajo custodia del titular (sección 3.2). Las condiciones operativas OP1 y OP2 de P02. El alcance compuesto de \HV{} como unión de las vías del castillo y la vía de Nivel 2. Una liberación por ausencia del titular. El orden secuencial en K para las operaciones pertinentes de un titular (A6). Los tres términos de $\mathit{base}_K$ y el vencimiento independiente M del fragmento A de P06. La acción del titular tras el aviso de demora. Un relevo de liberación en \leanmod{ReleaseCoverage}, sin rotación, revocación de dispositivos ni borrado definitivo, y relevos sucesivos en \leanmod{ReleasePublication} con una respuesta actual de H para el resultado de retirada. PSWE modelado para el cliente de Heritage y un intento.
+  \item \textbf{Canales laterales, reutilización de nonces, fallos de aleatoriedad y denegación de servicio} a nivel de bytes y tiempos.
+  \item \textbf{La seguridad operativa de las partes externas}, los proveedores de alojamiento, la estación de trabajo del titular, el anfitrión del repositorio y los operadores de drand. La sección 3.1 indica qué obtendría cada uno. El modelo no demuestra nada sobre si actúan.
+  \item \textbf{La identidad del beneficiario.} Una reclamación es una entrega a la dirección designada. Quién lee esa dirección queda fuera del modelo (y motiva el límite 7.3).
+  \item \textbf{Migración desde versiones anteriores.} P11 cubre un inicio limpio y un registro exclusivamente híbrido. No cubre la conservación de cuentas ni dispositivos anteriores.
+\end{itemize}
+
+\subsection{Alcance de la implementación y supuestos}\label{sec:9.1}
+\HVc{} comienza con cero cuentas (P11). Para cada cuenta nueva el cliente deriva contribuciones separadas de acceso y de sobre con etiquetas HKDF distintas. Antes del inicio de sesión solicita la sal y el perfil de la cuenta. Una dirección desconocida recibe una sal sintética y el mismo perfil. Esta comparación solo cubre los campos de respuesta. Un cambio de correo conserva la sal almacenada, de modo que quien conozca ambas direcciones puede vincularlas cuando la dirección anterior devuelve la sal sintética coincidente.
+
+En la reserva K sella $F_g$ para un destinatario híbrido por cada finalidad. K verifica ambas firmas en las respuestas de decisión de H. Los lectores de recibos exigen ambas firmas en la admisión. Los pasos posteriores pueden usar un resultado ya verificado. Las nuevas operaciones de dispositivo, depósito en custodia, cambio de claves y reclamación exigen pruebas híbridas.
+
+En el Nivel 2 el positivo vincula la prueba del dispositivo del intento a una sesión nueva de acceso con contraseña. Inferir que la contraseña es la nueva depende de que el cliente la compruebe localmente y de respuestas honestas de H y del servicio de autenticación. Una vez que K registra la activación, un proceso puede continuar sin ese dispositivo (P06 a P08).
+
+La clave de almacenamiento de K debe permanecer fuera de su base de datos (tabla~\ref{tab:keys}, P01, P11). Un operador observó una fuente de claves externa y un esquema con texto cifrado, identificadores de claves y nonces. Esta observación no establece que se mantenga la separación ni que se pueda recuperar a partir de una copia de seguridad. El acceso a la base de datos en funcionamiento con las facultades de K corresponde al límite 7.1.
+
+\section{Trabajos relacionados}\label{sec:10}
+
+\begin{itemize}
+  \item \textbf{Liberación temporizada.} Los acertijos de bloqueo temporal y el cifrado con liberación temporizada se remontan a Rivest, Shamir y Wagner~\cite{RSW96}. \Hn{} usa tlock~\cite{GMR23} con la baliza de umbral BLS de drand quicknet~\cite{drandTlock}. Los autores de tlock indican que una computadora cuántica abre todos sus textos cifrados. El componente IBE de umbral de un KEM de umbral basado en retículos~\cite{LP25} constituye una posible vía poscuántica hacia una baliza. La convocatoria de NIST sobre esquemas de umbral~\cite{NISTIR8214C} no es una selección.
+  \item \textbf{Liberación salvo renovación.} Dead Man's Switch Cryptography~\cite{BBHR26} ofrece el primer tratamiento UC de la liberación o eliminación cuando cesa una señal de vida, con comités que evolucionan, mayoría honesta y sin recuperación personal ni afirmación poscuántica. CryptoWills~\cite{SST20} usa un TEE o bloqueos temporales en cadena con demostraciones informales. \Hnc{} no reivindica la primitiva. Su contribución es la composición con la recuperación personal bajo dos dominios fijos de operadores y una baliza, y un mapa verificado por computadora de qué propiedades subsisten ante cada compromiso de seguridad.
+  \item \textbf{Sistemas de herencia desplegados.} El acceso de emergencia en gestores de contraseñas~\cite{BitwardenEA}, Apple Legacy Contact~\cite{AppleLegacy} y Google Inactive Account Manager~\cite{GoogleIAM} imponen los plazos mediante un temporizador de servidor o la comprobación de un certificado, sin medios criptográficos. Inheritor~\cite{Inheritor} guarda el plazo de confirmación en una cadena pública y controla el descifrado con una app con atestación que confina la clave de beneficiario. El contenido se cifra con KEM híbridos poscuánticos y no se da un análisis formal. Su vía portátil requiere claves de beneficiario exportadas de antemano y un servicio de liberación. Es una vía para el beneficiario, no una recuperación para el titular.
+  \item \textbf{Recuperación cifrada.} Signal SVR3~\cite{SVR3}, las copias de seguridad cifradas de WhatsApp~\cite{WAbackup}, las bóvedas de claves de Apple y Google \cite{AppleKeychainEscrow,GoogleCKV}, PPSS y TOPPSS~\cite{PPSS,TOPPSS}, SafetyPin~\cite{SafetyPin} y Juicebox~\cite{Juicebox} acotan los intentos de adivinación mediante HSM, TEE o umbrales. Sus análisis se hacen sobre el papel o parten del supuesto de un HSM incorruptible. \Hnc{} acota en cambio la adivinación sin conexión mediante Argon2id y guarda el factor en un segundo proveedor.
+  \item \textbf{Análisis formal de híbridos.} PQXDH~\cite{PQXDH} se analizó en ProVerif y CryptoVerif. Los combinadores de KEM~\cite{GHP18} y X-Wing~\cite{XWing} establecen las condiciones para los KEM híbridos. Las firmas híbridas conservan la infalsificabilidad mediante concatenación~\cite{BHMS17}. Este trabajo es complementario. Ofrece propiedades de estado y flujo de claves verificadas por computadora, no demostraciones computacionales.
+\end{itemize}
+
+\section{Reproducción de los resultados}\label{sec:11}
+
+Se necesita Lean 4 v4.36.0 mediante \code{elan}, sin otras dependencias. Para compilar y comprobar:
+
+\begin{verbatim}
+cd formal
+lake build --wfail
+lake env lean SmokeCheck.lean
+lake env lean AxiomCheck.lean
+lake env leanchecker HeritageFormalSecurity
+\end{verbatim}
+
+La compilación trata las advertencias como errores. El control de axiomas solo permite \code{propext}, \code{Classical.choice} y \code{Quot.sound} e imprime el número de constantes comprobadas. El apéndice~\ref{app:index} enumera cada teorema aquí citado con su módulo. El autor conserva los documentos de diseño y las revisiones del código utilizadas con referencias por línea.
+
+\paragraph{Material de las demostraciones.} Utiliza \code{formal/} de Zenodo (DOI~\href{https://doi.org/10.5281/zenodo.25481404}{\mbox{10.5281/zenodo.25481404}}). Los comandos anteriores comprueban los teoremas del apéndice~\ref{app:index}. La integración continua del repositorio de desarrollo ejecuta cada tarea cuando cambian los archivos que cubre. Ante un cambio en las fuentes de Lean repite la compilación y el control de axiomas y vuelve a comprobar la biblioteca con todos los núcleos incluidos (\code{lake check --paranoid}). Ante un cambio en el artículo comprueba que cada teorema citado en él exista en su módulo y figure en el índice, y compila el artículo.
+
+\bibliographystyle{alphaurl}
+\bibliography{references}
+
+\appendix
+\section{Glosario}\label{app:glossary}
+
+Principales términos y símbolos en el orden alfabético del original. La tabla~\ref{tab:notation} recoge la notación principal.
+
+{\small
+\begin{xltabular}{\linewidth}{@{}L{0.22\linewidth}Y@{}}
+\toprule
+\textbf{Término} & \textbf{Significado} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Término} & \textbf{Significado} \\
+\midrule
+\endhead
+A1 a A8 & Los hechos del diseño tomados como supuestos (tabla~\ref{tab:assumptions}). \\
+A & En la sección 8, autenticidad de cada acto firmado. Se rechaza un acto híbrido que el firmante honesto no firmó. \\
+Activación & Formalización de una nueva generación de claves por K, primer punto de formalización de una rotación. \\
+Dispositivo activo & Dispositivo cuya vinculación en K está activa, registrado y no revocado. La revocación termina la vinculación, no la instalación. El destino de un intento abierto de Nivel 2 no es activo. Sigue provisional hasta que K formaliza la rotación (P08). Un dispositivo declarado perdido en un intento de Nivel 2 deja de estar activo al formalizarlo. \\
+AEAD & Cifrado autenticado con datos asociados, XChaCha20-Poly1305 o AES-256-GCM. \\
+Argon2id & El hash de contraseña del sobre con alto coste de memoria~\cite{RFC9106}. \\
+Paso de autenticación & Paso del ciclo de vida de generaciones de K para cambiar la contraseña de acceso en cualquiera de los niveles (PSWE). \\
+\code{AUTH_COMMITTED} & Registro de K de que el cambio de contraseña de acceso surtió efecto, escrito solo ante un positivo demostrado. \\
+Generación de autoridad $g$ & Generación de K de la contraseña del titular y el factor activo $F_g$. Cada cambio de contraseña del sobre crea una nueva. \\
+Almacén de balizas & Almacén de H de balizas verificadas de drand para las rondas pasadas a las que apuntan textos cifrados (límite 7.6). \\
+$\mathit{base}_K$ & El más reciente entre la última D, el último acto de formalización de generación y la última activación de una generación de claves del titular, incluso si luego se revirtió, según los registros de K. \\
+C & En la sección 8, confidencialidad de la concesión. La clave de beneficiario no se deriva de la copia de H y el tráfico registrado. \\
+Candidata & Nueva generación de claves que una rotación o un intento de Nivel 2 prepara antes de la activación. \\
+Castillo & Principio de diseño. Ninguna barrera es invencible por sí sola y cada vía para obtener la clave raíz del titular o una clave de beneficiario antes de que corresponda liberarla exige combinar varios compromisos de seguridad. \\
+Confirmación & Acto de presencia del titular. El gesto, luego D a K y después la parte de H. Un cambio en la bóveda desde la app abierta en la sesión del titular también envía D y puede enviar una confirmación a través de H, sin gesto (sección 2.2). K cuenta la presencia al formalizar la generación de liberación. Una D sola desplaza únicamente el registro temporal de K. \\
+Inicio limpio & \HVc{} comienza sin cuentas, filas ni copias de versiones anteriores. \\
+CopyH & Todos los bytes que H almacena o ha almacenado (base de datos, copias de seguridad, almacenamiento, registros), en modo de solo lectura. \\
+D & Una confirmación directa, firmada por el dispositivo nativo del titular y enviada a K sin pasar por H. K la acepta solo con esa firma. \\
+Cambio en la base de datos & Adopción de la nueva generación de claves por la base de datos de H, segundo punto de formalización de una rotación. Consume el recibo de K. \\
+Aviso de demora & Mensaje de la app cuando H aceptó una confirmación y K no registró D. \\
+drand quicknet & Baliza pública de umbral BLS cuyas rondas abren los bloqueos temporales~\cite{drandTlock}. \\
+E & Límite de P10, titulares anteriores a la regla del período. \\
+Sobre & Sello de $K_{\mathrm{owner}}$ en H. Argon2id de la contraseña y $F_g$, mediante HKDF-SHA256, bajo XChaCha20-Poly1305. \\
+$F_g$ & Factor activo de la generación de autoridad $g$, en poder de K y cedido temporalmente a los dispositivos del titular. \\
+G & El control de liberación de K. Ninguna concesión a un beneficiario antes de $t_0 + P + L_K$ según el reloj de K. \\
+Concesión & Liberación por K del fragmento B de un beneficiario, sellado para la clave del destinatario vinculada a la sesión de reclamación. En el modelo el sello del destinatario da la clave de beneficiario directamente, por lo que romper ambas mitades del KEM de ese sello permite obtener la clave (sección 8.3). \\
+H & El servicio de Heritage, con el servidor de aplicaciones, la base de datos, el almacenamiento y el origen de la PWA. \\
+HKDF & Función de derivación de claves basada en HMAC~\cite{RFC5869}. \\
+Reglas de retención & Formas de terminar una rotación en retención de seguridad en \HV{}, al desbloquear un dispositivo registrado o por intervención de K ante un Nivel 2, una operación de claves o una concesión exigible (P07). \\
+HQC & KEM basado en códigos seleccionado para su normalización~\cite{NISTIR8545}. \\
+Híbrido & KEM o firma con una mitad clásica y otra poscuántica, ambas obligatorias. \\
+IND-CCA & Indistinguibilidad frente a ataques de texto cifrado elegido. \\
+Marca del diario & Registro en el dispositivo, antes de la llamada de acceso, de que un intento PSWE llegó al paso de autenticación. \\
+K & La Key Authority, proveedor independiente que posee $F_g$ y todos los fragmentos B. No es un generador de claves en el sentido del cifrado basado en identidad (sección~\ref{sec:1}). \\
+$K_{\mathrm{owner}}$ & La clave raíz del titular, clave de su bóveda. \\
+$K_{\mathrm{pack}}$ & Una clave de paquete. \\
+KDF, KEM & Función de derivación de claves y mecanismo de encapsulación de claves. \\
+L & Recordatorios locales que programan los dispositivos nativos del titular antes del vencimiento y en los días de la secuencia. \\
+$L_K$ & La secuencia de recordatorios, 16 días de margen de G tras el vencimiento $t_0 + P$. \\
+L2W & La espera de Nivel 2 en K. No hay fragmento B de Nivel 2 antes de $T_K$. \\
+LB & En la sección 8, ruptura clásica del supuesto de retículos de módulos, es decir, de ML-KEM y ML-DSA. \\
+Nivel 1 & Recuperación del titular en un dispositivo activo registrado mediante la contraseña o la sesión y las confirmaciones de la sección 2. \\
+Nivel 2 & Recuperación del titular en un dispositivo de reemplazo, con el fragmento A de Nivel 2 y el fragmento B de Nivel 2 que libera K. \\
+M & El vencimiento del fragmento A de Nivel 2, cuando se abre su ronda de drand. \\
+ML-KEM, ML-DSA & KEM y firma poscuánticos de NIST~\cite{FIPS203,FIPS204}, de categoría 5 (ML-KEM-1024, ML-DSA-87). \\
+App nativa & App del titular en Android, iOS, macOS o Windows, firmada por su editor y distribuida por las tiendas. \\
+OP1, OP2 & Condiciones operativas de P02. OP1, salvo intervención específica, ninguna parte externa a la plataforma posee credenciales tanto de H como de K. OP2, las claves de servicio guardadas en el servidor de H no dan acceso al entorno de ejecución, al despliegue ni a los secretos de K. \\
+$P$ & Período de confirmación del titular de 15, 30, 60 o 90 días, firmado por su dispositivo y conservado por K. Se aplican 30 días mientras K no tenga ninguno. \\
+P01 a P12 & Las doce propiedades (tabla~\ref{tab:status}). \\
+Perfil & Asignación de algoritmos a las posiciones (sección 8.5). \\
+PSWE & Intercambio de contraseñas en el paso de autenticación de K en cualquiera de las vías de recuperación, tras preparar la candidata y antes de la activación. El Nivel 2 exige además una liberación previa. \\
+PWA & Aplicación web progresiva, cliente web cuyo código sirve H. \\
+Q & Una computadora cuántica de relevancia criptográfica en manos del adversario. \\
+Recibo & Registro de un paso firmado por K (ES256 y ML-DSA-87, ambas obligatorias), aquí el del cambio en la base de datos. \\
+Solicitud de recibo & El cliente pide el recibo a K cuando la candidata ya posee su fragmento A. \\
+Generación de liberación & Fragmentos de beneficiarios de una confirmación a través de H. K publica una generación completa tras seleccionarla H. \\
+RLB & La regla de reversión. K solo revierte una rotación de claves antes de emitir su recibo del cambio en la base de datos. \\
+Rotación & Rotación de claves del titular (cambio de claves), con la candidata, la activación de K y el cambio en la base de datos. \\
+S & Límite de P10, un único dispositivo registrado que se pierde en manos de una persona que conoce la contraseña. \\
+$S_K$ & La clave de almacenamiento de K, conservada fuera de la base de datos de K. Protege $F_g$ y cada fragmento B en reposo. \\
+Retención de seguridad & Estado de rotación que fija H (\code{SAFETY_HOLD}). En el código anterior a Heritage 1.0, H rechaza el Nivel 2, las operaciones de claves y las confirmaciones hasta que termina. En \HV{} las reglas de retención la terminan sin el dispositivo de la rotación (P07). \\
+Fragmento A, fragmento B & Las dos partes de una clave de beneficiario o de la clave de Nivel 2. El fragmento A tiene un bloqueo temporal ligado a una ronda de drand. El fragmento B está en K. \\
+Posición & Función que desempeña una primitiva. Su contrato expresa los supuestos del modelo sobre ella (sección 8.1). \\
+SLH-DSA & Estándar de firma basado en hash~\cite{FIPS205}. \\
+SUF-CMA & Infalsificabilidad fuerte frente a ataques de mensaje elegido. \\
+$T_K$ & $\mathit{base}_K + W_2$, el primer instante en que K libera el fragmento B de Nivel 2. \\
+$t_0$ & El más reciente entre el último acto de formalización de generación y la última D, según los registros de K. \\
+Bloqueo temporal & Cifrado para una ronda futura de drand (tlock~\cite{GMR23}). \\
+$v$ & El valor de comprobación de contraseña del dispositivo. Nunca sale de este. \\
+V & En la sección 8, la bóveda permanece cerrada. Por las vías en reposo y del castillo, ningún compromiso de seguridad enumerado fuera de K alcanza un objetivo. La vía de Nivel 2 conserva la condición de A8 (límite 7.4). \\
+$W_2$ & La espera de Nivel 2, el intervalo del titular, de 15 a 90 días. \\
+\bottomrule
+\end{xltabular}}
+
+\section{Índice de teoremas}\label{app:index}
+
+Todos los teoremas citados en este artículo con su módulo. El módulo \code{Name} corresponde al archivo \code{formal/HeritageFormalSecurity/Name.lean} del material de las demostraciones. Cada nombre del texto enlaza a este índice.
+
+\begin{multicols}{2}\TrIndexFont
+\leanrow{accepted_bound}{ReplayFresh}
+\leanrow{activateFixed_usable}{RekeyInterruption}
+\leanrow{activation_counts}{Level2TargetBinding}
+\leanrow{adopt_never_back}{PresenceRules}
+\leanrow{adopt_old_ignored}{PresenceRules}
+\leanrow{after_revoke_nothing}{DeviceLifecycle}
+\leanrow{all_commit_only_target}{Level2OtherDevices}
+\leanrow{all_retires_kept}{Level2OtherDevices}
+\leanrow{always_no_release_while_checking_in}{HoldGrant}
+\leanrow{amr_reverse_split}{PsweClosure}
+\leanrow{app_bound_needs_password}{CheckInGate}
+\leanrow{architecture_claim1}{ApprovedArchitecture}
+\leanrow{asWritten_unbounded_hold}{PsweClosure}
+\leanrow{asWritten_unbounded_positive}{PsweClosure}
+\leanrow{atPublish_covered}{ReleaseCoverage}
+\leanrow{atPublish_old_retired}{ReleaseCoverage}
+\leanrow{authDone_no_end}{Level2Machine}
+\leanrow{b_halt_never}{DrandFallback}
+\leanrow{b_level2_store}{DrandFallback}
+\leanrow{b_passed_round_store}{DrandFallback}
+\leanrow{baseline_castle}{Baseline}
+\leanrow{baseline_h_only_level2}{Baseline}
+\leanrow{baseline_k_limit}{Baseline}
+\leanrow{baseline_level2_late_limit}{Baseline}
+\leanrow{baseline_no_refusal}{Baseline}
+\leanrow{baseline_owner_root}{Baseline}
+\leanrow{baseline_pwa_limit}{Baseline}
+\leanrow{baseline_reach_iff}{MinimalSets}
+\leanrow{baseline_release_native}{Baseline}
+\leanrow{baseline_rest_and_exit}{Baseline}
+\leanrow{baseline_spontaneous_iff}{Baseline}
+\leanrow{before_round_nothing}{Level2Generations}
+\leanrow{ben_key_scope}{RestAndExit}
+\leanrow{binding_needs_active_verifier}{PresenceRecording}
+\leanrow{both_passive_owner_root}{AlgorithmAgility}
+\leanrow{both_third_halves}{AlgorithmAgility}
+\leanrow{bound_no_reverse_split}{PsweClosure}
+\leanrow{candidate_needs_both}{Level2Machine}
+\leanrow{castle_bridge}{AlgorithmAgility}
+\leanrow{castle_residual}{AlgorithmAgility}
+\leanrow{checkin_between_refuses_commit}{PresenceRecording}
+\leanrow{checkin_cases}{Liveness}
+\leanrow{checkin_supersedes}{AuthorityState}
+\leanrow{checkin_time_only}{HoldGrant}
+\leanrow{claim_retry_completes}{AuthorityState}
+\leanrow{claim_retry_keeps_claim}{AuthorityState}
+\leanrow{claim_retry_window}{AuthorityState}
+\leanrow{classical_only_genuine}{ReplayFresh}
+\leanrow{classical_suite_harvest}{RestAndExit}
+\leanrow{clean_slate_all_hybrid}{CleanSlate}
+\leanrow{clean_slate_no_forged_proof}{CleanSlate}
+\leanrow{clean_start_no_upgrade_window}{CleanSlate}
+\leanrow{clock_below_mark}{PresenceRecording}
+\leanrow{close_before_activation}{Level2Machine}
+\leanrow{closed_attempt_moves_nothing}{Level2TargetBinding}
+\leanrow{closed_never_activated}{Level2Machine}
+\leanrow{closed_recoverable}{PsweClosure}
+\leanrow{closure_no_release}{PsweClosure}
+\leanrow{code_hold_permanent}{RekeyHold}
+\leanrow{commit_retired_final}{Level2OtherDevices}
+\leanrow{constant_window_breaks_d}{ReleaseRules}
+\leanrow{credential_deny_releases}{CheckInGate}
+\leanrow{current_lattice_holds}{AlgorithmAgility}
+\leanrow{current_three}{AlgorithmAgility}
+\leanrow{current_v_records}{Liveness}
+\leanrow{cut_rollback_keeps_target}{Level2TargetBinding}
+\leanrow{cut_target_acts_before_commit}{Level2TargetBinding}
+\leanrow{decide_then_cas}{HoldGrant}
+\leanrow{decided_bound_both_directions}{PsweClosure}
+\leanrow{decided_closes_after_positive}{PsweClosure}
+\leanrow{decided_due_ends_block}{PsweClosure}
+\leanrow{decided_hold_closes}{PsweClosure}
+\leanrow{decided_intake_ends_block}{PsweClosure}
+\leanrow{decided_late_restart}{PsweClosure}
+\leanrow{decided_negative_before_pos}{PsweClosure}
+\leanrow{declared_everything_is_all}{Level2OtherDevices}
+\leanrow{declared_keeps_kept}{Level2OtherDevices}
+\leanrow{default_delay_bounded}{PresenceRecording}
+\leanrow{default_delays_15}{PresenceRecording}
+\leanrow{default_not_earlier}{PresenceRecording}
+\leanrow{deliv_after_due}{PsweClosure}
+\leanrow{deliv_after_g_compromised}{PsweClosure}
+\leanrow{delivered}{BeneficiaryIsolation}
+\leanrow{device_abort_ends}{HoldGrant}
+\leanrow{device_abort_safe}{HoldGrant}
+\leanrow{device_only_deny_is_block}{CheckInGate}
+\leanrow{device_only_release_native}{CheckInGate}
+\leanrow{device_only_root_closed}{CheckInGate}
+\leanrow{diversion_scope}{BeneficiaryIsolation}
+\leanrow{drand_collusion_plus_single}{Availability}
+\leanrow{drand_halt_holds}{Availability}
+\leanrow{early_events_inert}{PsweClosure}
+\leanrow{ended_not_split}{Level2Machine}
+\leanrow{enrolled_hybrid}{DeviceLifecycle}
+\leanrow{every_reminder_in_time}{PresenceRules}
+\leanrow{extracted_key_records}{CheckInGate}
+\leanrow{fg_alone}{RestAndExit}
+\leanrow{first_period_default_until_change}{FirstPeriod}
+\leanrow{first_period_first_wins}{FirstPeriod}
+\leanrow{first_period_inactive_cannot_set}{FirstPeriod}
+\leanrow{first_period_needs_admission}{FirstPeriod}
+\leanrow{first_period_owner_change}{FirstPeriod}
+\leanrow{first_period_presence_recorded}{FirstPeriod}
+\leanrow{first_period_server_cannot_set}{FirstPeriod}
+\leanrow{fresh_rekey_current_recovery}{Level2Generations}
+\leanrow{fresh_rekey_old_data_misses_current_root}{Level2Generations}
+\leanrow{full_presence_usable}{HoldGrant}
+\leanrow{g_holds_with_open_timelock}{Availability}
+\leanrow{g_no_delay}{PresenceRules}
+\leanrow{g_outage_bounded}{PresenceRules}
+\leanrow{gateG_live_owner}{ReleaseGate}
+\leanrow{grant_bound_to_current_key}{GrantSuite}
+\leanrow{grant_never_classical}{GrantSuite}
+\leanrow{grant_no_share_b}{HoldGrant}
+\leanrow{grant_scope_every_grant}{AuthorityState}
+\leanrow{grant_scope_owner_not_gated}{AuthorityState}
+\leanrow{grant_trigger_delivers}{HoldGrant}
+\leanrow{h_alone}{MinimalSets}
+\leanrow{h_forces_absence}{ReleaseGate}
+\leanrow{h_reaches_root}{Level2Route}
+\leanrow{h_reaches_root_q}{Level2Route}
+\leanrow{h_root_reaches_pwa_owners}{CredentialPlacement}
+\leanrow{harvest_gives_nothing}{QuantumCastle}
+\leanrow{hold_needs_h}{RekeyHold}
+\leanrow{hold_usable}{HoldGrant}
+\leanrow{hybrid_only_genuine}{ReplayFresh}
+\leanrow{inactive_owner_refused}{AuthorityState}
+\leanrow{isolation}{BeneficiaryIsolation}
+\leanrow{k_alone}{MinimalSets}
+\leanrow{k_back_first_d_closes}{Availability}
+\leanrow{k_down_holds}{Availability}
+\leanrow{k_gate_blocks_live}{Level2Route}
+\leanrow{k_gate_honest_after_window}{Level2Route}
+\leanrow{k_outage_opens_g}{Availability}
+\leanrow{kem_combiner_and}{AlgorithmAgility}
+\leanrow{kem_each_half}{AlgorithmAgility}
+\leanrow{keyop_ends}{HoldGrant}
+\leanrow{later_d_never_opens}{Level2Wait}
+\leanrow{level2_ends_rotation}{RekeyCommit}
+\leanrow{level2_trigger_ends}{HoldGrant}
+\leanrow{limit_earlier_owners}{Liveness}
+\leanrow{limit_single_device}{Liveness}
+\leanrow{local_check_no_h}{PresenceRecording}
+\leanrow{lost_d_gap_wait}{Level2Wait}
+\leanrow{m_no_extra_wait}{Level2Wait}
+\leanrow{national_only_q_falls}{AlgorithmAgility}
+\leanrow{national_only_three}{AlgorithmAgility}
+\leanrow{national_pq_q_holds}{AlgorithmAgility}
+\leanrow{national_pq_three}{AlgorithmAgility}
+\leanrow{needs_aead}{AlgorithmAgility}
+\leanrow{needs_kdf}{AlgorithmAgility}
+\leanrow{needs_one_kem_half}{AlgorithmAgility}
+\leanrow{needs_one_sig_half}{AlgorithmAgility}
+\leanrow{new_password_needs_h_once}{PresenceRecording}
+\leanrow{nist_pq_lattice_falls}{AlgorithmAgility}
+\leanrow{nist_pq_three}{AlgorithmAgility}
+\leanrow{no_early_release}{ReleaseCoverage}
+\leanrow{no_gesture_no_d}{PresenceRecording}
+\leanrow{no_period_wait}{Level2Wait}
+\leanrow{no_realign_vault_closed}{PsweOrder}
+\leanrow{no_rollback_after_receipt}{RekeyCommit}
+\leanrow{no_single_compromise}{MinimalSets}
+\leanrow{no_single_provider}{DecryptionCapabilities}
+\leanrow{no_v_h_silent}{PresenceRecording}
+\leanrow{nonce_once}{ReplayFresh}
+\leanrow{old_generation_never_read}{BeneficiaryIsolation}
+\leanrow{old_password_after_change}{PresenceRecording}
+\leanrow{one_challenge_once}{DeviceLifecycle}
+\leanrow{open_after_m}{Level2Machine}
+\leanrow{ordered_checkin_recorded}{PresenceRecording}
+\leanrow{other_device_moves}{Level2TargetBinding}
+\leanrow{other_device_rules}{HoldGrant}
+\leanrow{other_status_kept}{Level2TargetBinding}
+\leanrow{outside_split}{PsweOrder}
+\leanrow{owner_root_fg_shareA}{RestAndExit}
+\leanrow{owner_root_fg_v}{RestAndExit}
+\leanrow{p10_baseline}{Liveness}
+\leanrow{pair_copy_k}{MinimalSets}
+\leanrow{pair_host_k}{MinimalSets}
+\leanrow{pair_needs_more}{MinimalSets}
+\leanrow{pairs_minimal}{MinimalSets}
+\leanrow{password_alone}{RestAndExit}
+\leanrow{presence_accepts_served}{HoldGrant}
+\leanrow{presence_same}{ReleaseCoverage}
+\leanrow{presence_stale_after_end}{HoldGrant}
+\leanrow{profile_table}{AlgorithmAgility}
+\leanrow{prompted_no_reminder}{SilentServer}
+\leanrow{provisional_no_general_action}{Level2TargetBinding}
+\leanrow{provisional_rollback_revokes}{Level2TargetBinding}
+\leanrow{pswe_after_auth}{PsweOrder}
+\leanrow{pswe_end_before_auth}{PsweOrder}
+\leanrow{pswe_level1}{PsweOrder}
+\leanrow{pswe_no_split}{PsweOrder}
+\leanrow{pswe_owner_opens}{PsweOrder}
+\leanrow{pswe_tail_device_free}{PsweClosure}
+\leanrow{pswe_tail_rollback_race}{PsweClosure}
+\leanrow{pswe_tail_stops_after_rollback}{PsweClosure}
+\leanrow{pwa_gate_irrelevant}{CheckInGate}
+\leanrow{q_after_hybrid_keys_cannot_enroll}{DeviceLifecycle}
+\leanrow{q_before_hybrid_keys_enrolls}{DeviceLifecycle}
+\leanrow{q_copy_net}{QuantumCastle}
+\leanrow{q_h_host_beneficiary}{QuantumCastle}
+\leanrow{q_h_host_owner}{QuantumCastle}
+\leanrow{q_k_platform_alone}{QuantumCastle}
+\leanrow{q_outsider}{QuantumCastle}
+\leanrow{q_today_open}{ReleaseGate}
+\leanrow{race_checkin_revoke}{DeviceLifecycle}
+\leanrow{reaches_iff}{CredentialPlacement}
+\leanrow{read_before_prompt_loses}{PresenceRecording}
+\leanrow{recorded_d_closes_level2}{CheckInGate}
+\leanrow{recover_shareA}{Level2Generations}
+\leanrow{refused_no_change}{AuthorityState}
+\leanrow{rekey_commit_agree}{RekeyCommit}
+\leanrow{rekey_commit_level2}{RekeyCommit}
+\leanrow{rekey_commit_usable}{RekeyCommit}
+\leanrow{rekey_escrow_root}{PackageEscrows}
+\leanrow{rekey_old_root_opens_nothing}{PackageEscrows}
+\leanrow{rekey_receipt_retry}{RekeyCommit}
+\leanrow{release_after_tk}{Level2Machine}
+\leanrow{release_native}{PresenceRules}
+\leanrow{reminders_in_hours}{PresenceRules}
+\leanrow{reminders_need_ten}{PresenceRules}
+\leanrow{replay_bridge}{AlgorithmAgility}
+\leanrow{replay_refused}{ReplayFresh}
+\leanrow{replay_residual}{AlgorithmAgility}
+\leanrow{rest_and_exit}{RestAndExit}
+\leanrow{rest_bridge_baseline}{AlgorithmAgility}
+\leanrow{rest_bridge_missing}{AlgorithmAgility}
+\leanrow{rest_residual}{AlgorithmAgility}
+\leanrow{retired_below_pub}{ReleasePublication}
+\leanrow{revoke_keeps_signer}{AuthorityState}
+\leanrow{revoked_cannot_sign}{DeviceLifecycle}
+\leanrow{revoked_final}{Level2TargetBinding}
+\leanrow{revoked_refused}{AuthorityState}
+\leanrow{rollback_needs_receipt_check}{RekeyCommit}
+\leanrow{root_iff}{Level2Wait}
+\leanrow{root_q_iff}{Level2Wait}
+\leanrow{runFixed_prefix_usable}{RekeyInterruption}
+\leanrow{runFixed_usable}{RekeyInterruption}
+\leanrow{self_revoke_noop}{AuthorityState}
+\leanrow{seq_monotone}{PresenceRules}
+\leanrow{server_cannot_change}{PresenceRules}
+\leanrow{server_cannot_enroll}{DeviceLifecycle}
+\leanrow{server_cannot_revoke}{PresenceRules}
+\leanrow{server_never_records}{CheckInGate}
+\leanrow{server_revoke_noop}{AuthorityState}
+\leanrow{session_k_keeps_after_commit}{Level2OtherDevices}
+\leanrow{session_retires_before_commit}{Level2OtherDevices}
+\leanrow{share_b_ben}{RestAndExit}
+\leanrow{shareA_at_once}{AlgorithmAgility}
+\leanrow{shareA_at_once_cost}{AlgorithmAgility}
+\leanrow{shareA_closed_before_maturity}{Level2Wait}
+\leanrow{sig_both_and}{AlgorithmAgility}
+\leanrow{sig_no_downgrade}{AlgorithmAgility}
+\leanrow{sig_split}{AlgorithmAgility}
+\leanrow{sig_strip}{AlgorithmAgility}
+\leanrow{sig_triple_and}{AlgorithmAgility}
+\leanrow{sig_triple_merge}{AlgorithmAgility}
+\leanrow{silent_defeats_o1}{SilentServer}
+\leanrow{single_device_cannot_revoke}{PresenceRules}
+\leanrow{slh_act_authentic}{AlgorithmAgility}
+\leanrow{slh_castle_acts_closed}{AlgorithmAgility}
+\leanrow{slh_counterexample}{AlgorithmAgility}
+\leanrow{slh_no_gain_single}{AlgorithmAgility}
+\leanrow{slh_one_act_castle_open}{AlgorithmAgility}
+\leanrow{split_only_authDone}{Level2Machine}
+\leanrow{stale_after_new_authority}{AuthorityState}
+\leanrow{stale_change_refused}{PresenceRules}
+\leanrow{stale_generation_refused}{PresenceRecording}
+\leanrow{stop_keeps_h}{Level2OtherDevices}
+\leanrow{stop_keeps_k}{Level2OtherDevices}
+\leanrow{stop_refused_after_release}{Level2Machine}
+\leanrow{storage_key_needed}{RestAndExit}
+\leanrow{stored_key_realign_opens}{PsweOrder}
+\leanrow{thesis_of_residual}{AlgorithmAgility}
+\leanrow{third_halves_single}{AlgorithmAgility}
+\leanrow{tlock_open_needs_time_rule}{AlgorithmAgility}
+\leanrow{tlock_open_release_holds}{AlgorithmAgility}
+\leanrow{tlock_open_vault_closed}{AlgorithmAgility}
+\leanrow{tlock_pwh_not_needed}{AlgorithmAgility}
+\leanrow{today_after_lock}{Level2Wait}
+\leanrow{today_closed_attempt_moves_bases}{Level2TargetBinding}
+\leanrow{today_q}{Level2Wait}
+\leanrow{today_split}{PsweOrder}
+\leanrow{today_target_deletes}{Level2TargetBinding}
+\leanrow{undeclared_keeps_d}{Level2OtherDevices}
+\leanrow{unreleased_never_read}{BeneficiaryIsolation}
+\leanrow{upgrade_window}{DeviceLifecycle}
+\leanrow{var_late_owner_safe}{Level2Wait}
+\leanrow{var_same_as_g}{Level2Wait}
+\leanrow{wait_after_activation_closes}{Level2Wait}
+\leanrow{wait_late_owner_exposed}{Level2Wait}
+\leanrow{wait_punctual}{Level2Wait}
+\leanrow{wait_reachable_after}{Level2Wait}
+\leanrow{wait_reachable_after_q}{Level2Wait}
+\leanrow{wait_recent_d_closes}{Level2Wait}
+\leanrow{wait_reminders_before}{Level2Wait}
+\leanrow{withdrawn_never_released}{ReleasePublication}
+\leanrow{wrong_password_no_d}{PresenceRecording}
+\end{multicols}
+
+\end{document}

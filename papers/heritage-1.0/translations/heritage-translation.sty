@@ -1,0 +1,205 @@
+% Heritage 1.0 paper: translated editions for readers.
+% The English paper (../content.tex, IACR class iacrj) is the original and
+% prevails. A translation uses this package with LuaLaTeX:
+%   \documentclass[11pt,a4paper]{article}
+%   \usepackage[<code>]{heritage-translation}
+%   \input{content}      % the translated text, translations/<code>/content.tex
+% <code>: ar de es fr it ja ko pt ru zh. Formulas, Lean names, labels,
+% citation keys and identifiers stay as in the English text
+% of the paper. These are reading editions.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{heritage-translation}[2026/12/21 Heritage 1.0 paper, translated editions]
+\RequirePackage{iftex}
+\RequireLuaTeX
+
+% \def, not \newcommand: the \ifx tests below compare with non-long macros.
+\def\Tr@lang{}
+\def\Tr@babel{}
+\newif\ifTr@rtl
+\newif\ifTr@cjk
+\newcommand\Tr@main{Noto Serif}
+\newcommand\Tr@sans{Noto Sans}
+\DeclareOption{ar}{\def\Tr@lang{ar}\def\Tr@babel{arabic}\Tr@rtltrue
+  \def\Tr@main{Noto Naskh Arabic}\def\Tr@sans{Noto Sans Arabic}}
+\DeclareOption{de}{\def\Tr@lang{de}\def\Tr@babel{ngerman}}
+\DeclareOption{es}{\def\Tr@lang{es}\def\Tr@babel{spanish}}
+\DeclareOption{fr}{\def\Tr@lang{fr}\def\Tr@babel{french}}
+\DeclareOption{it}{\def\Tr@lang{it}\def\Tr@babel{italian}}
+\DeclareOption{ja}{\def\Tr@lang{ja}\def\Tr@babel{japanese}\Tr@cjktrue
+  \def\Tr@main{Noto Serif CJK JP}\def\Tr@sans{Noto Sans CJK JP}}
+\DeclareOption{ko}{\def\Tr@lang{ko}\def\Tr@babel{korean}\Tr@cjktrue
+  \def\Tr@main{Noto Serif CJK KR}\def\Tr@sans{Noto Sans CJK KR}}
+\DeclareOption{pt}{\def\Tr@lang{pt}\def\Tr@babel{brazilian}}
+\DeclareOption{ru}{\def\Tr@lang{ru}\def\Tr@babel{russian}}
+\DeclareOption{zh}{\def\Tr@lang{zh}\def\Tr@babel{chinese-simplified}\Tr@cjktrue
+  \def\Tr@main{Noto Serif CJK SC}\def\Tr@sans{Noto Sans CJK SC}}
+\ProcessOptions\relax
+\ifx\Tr@lang\@empty
+  \PackageError{heritage-translation}{No language option}{Give one of: ar de es fr it ja ko pt ru zh.}
+\fi
+
+% Page and fonts. Math keeps the Computer Modern fonts of the original.
+\RequirePackage[a4paper,margin=25mm]{geometry}
+\PassOptionsToPackage{no-math}{fontspec}
+\ifTr@rtl
+  % No layout=counters: with it, section 5.1 would print as 1.5, while the
+  % same number in the running text prints as 5.1.
+  \RequirePackage[bidi=basic,layout=tabular.lists]{babel}
+\else
+  \RequirePackage{babel}
+\fi
+\babelprovide[import,main]{\Tr@babel}
+% English, for the notice; inside an Arabic or CJK text it also gives Latin
+% script its rules and a Latin font.
+\ifTr@rtl\babelprovide[import,onchar=ids fonts]{english}\else
+  \ifTr@cjk\babelprovide[import,onchar=ids fonts]{english}\else
+    \babelprovide[import]{english}\fi\fi
+% Arabic has no italic: \emph and \textit keep the upright face.
+\ifTr@rtl\babelfont{rm}[ItalicFont=*,BoldItalicFont=*/B]{\Tr@main}
+\else\babelfont{rm}{\Tr@main}\fi
+\babelfont{sf}{\Tr@sans}
+\babelfont{tt}[Scale=0.9]{Noto Sans Mono}
+\ifTr@rtl\babelfont[english]{rm}{Noto Serif}\babelfont[english]{sf}{Noto Sans}\fi
+\ifTr@cjk\babelfont[english]{rm}{Noto Serif}\babelfont[english]{sf}{Noto Sans}\fi
+
+\RequirePackage{amsmath,amssymb}
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
+\RequirePackage{placeins}
+\RequirePackage{flafter}
+\RequirePackage{booktabs,tabularx,xltabular,multicol}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,decorations.pathreplacing}
+\RequirePackage{xurl}
+\RequirePackage[hidelinks]{hyperref}
+\hypersetup{pdflang=\Tr@lang}
+\setlength{\parskip}{0.4\baselineskip}
+\setlength{\parindent}{0pt}
+% List bullets from the math font: every text font here has a glyph for it.
+\renewcommand{\labelitemi}{$\bullet$}
+\renewcommand{\labelitemii}{$\circ$}
+% \TrLTR{...}: an identifier, date or number range kept left to right and on
+% one line (needed in Arabic for tokens such as 2026-12-03; harmless elsewhere).
+% An explicit left-to-right box: in a plain \mbox, babel bidi=basic mirrors a
+% closing parenthesis at the end of the box, 1.0 (draft( (tested, TeX Live 2023).
+\newcommand{\TrLTR}[1]{\leavevmode\hbox dir TLT{\foreignlanguage{english}{#1}}}
+
+% Lean names, status words, column types: shared with the English paper.
+\input{macros}
+% Right to left: a Lean name or identifier is one left-to-right unit that
+% never breaks across lines. A name broken at a line end shows its last
+% character on the wrong side (tested: babel bidi=basic, TeX Live 2023). The
+% larger emergency stretch lets a line end before such a unit.
+\ifTr@rtl
+  \let\Tr@lean\lean\renewcommand{\lean}[1]{\TrLTR{\Tr@lean{#1}}}
+  \let\Tr@leanq\leanq\renewcommand{\leanq}[2]{\TrLTR{\Tr@leanq{#1}{#2}}}
+  \let\Tr@leanmod\leanmod\renewcommand{\leanmod}[1]{\TrLTR{\Tr@leanmod{#1}}}
+  \let\Tr@leandef\leandef\renewcommand{\leandef}[1]{\TrLTR{\Tr@leandef{#1}}}
+  \let\Tr@code\code\renewcommand{\code}[1]{\TrLTR{\Tr@code{#1}}}
+  \setlength{\emergencystretch}{6em}
+\fi
+
+% Give long identifiers room at line ends. CJK lists can have no spaces.
+\setlength{\emergencystretch}{\linewidth}
+\ifTr@cjk
+  \let\Tr@module\leanmod
+  \renewcommand{\leanmod}[1]{\allowbreak\mbox{\Tr@module{#1}}}
+\fi
+\ifTr@rtl
+  % The current headings are wider than the default identifier column.
+  \newcommand{\TrId}{\resizebox{1.7em}{!}{\textbf{المعرّف}}}
+  \renewcommand{\leanq}[2]{\allowbreak\TrLTR{\small\Tr@leanq{#1}{#2}}}
+  \renewcommand{\lean}[1]{\allowbreak\TrLTR{\small\Tr@lean{#1}}}
+  \renewcommand{\code}[1]{\allowbreak\TrLTR{\small\Tr@code{#1}}}
+\fi
+% Preserve the direction of the drawing canvas, including PGF paths.
+\ifTr@rtl
+  \newcommand{\TrCanvas}{\begin{otherlanguage}{english}\centering}
+  \newcommand{\TrEndCanvas}{\par\end{otherlanguage}}
+  \newcommand{\TrArabic}[1]{\foreignlanguage{arabic}{#1}}
+  % Pages inside the English bibliography or theorem list can ship out
+  % while the surrounding document still uses a right-to-left footer.
+  \def\@oddfoot{\reset@font\hfil\hbox dir TLT{\thepage}\hfil}
+  \let\@evenfoot\@oddfoot
+\else
+  \newcommand{\TrCanvas}{\par\begingroup}
+  \newcommand{\TrEndCanvas}{\par\endgroup}
+\fi
+\tikzset{TrArchitecture/.style={x=1.20cm,y=1.52cm},
+         TrTimeline/.style={x=1.12cm,y=1.13cm}}
+% Separate the theorem and its module even for the longest pairs.
+\newcommand{\TrIndexFont}{\fontsize{8.5}{10.5}\selectfont}
+\renewcommand{\leanrow}[2]{%
+  \noindent\hypertarget{thm.\detokenize{#1}}{\mbox{\nolinkurl{#1}}}%
+  \nobreak\hfil\penalty0\hbox{}\nobreak\hfill\kern .65em\texttt{#2}\par}
+
+% The edition: \TrOriginalURL in edition.tex, one value for every language.
+\input{edition}
+\newcommand{\HV}{Heritage 1.0}
+\let\HVc\HV
+\let\HtheV\HV
+\let\HtheVc\HV
+\newcommand{\Hn}{Heritage}
+\let\Hnc\Hn
+\newcommand{\TrSubtitle}[1]{\def\Tr@subtitle{#1}}
+\newcommand{\Tr@subtitle}{}
+
+% Metadata of a translation, at the top of translations/<code>/content.tex:
+%   \TrSource{<English version>}{<commit of the English text>}{<date>}
+%   \TrScope{full} or \TrScope{test}
+%   \TrTitle{<translated title>}
+%   \TrNotice{<the notice of \TrNoticeEnglish in the target language>}
+%   \TrTestNote{<note in the target language>}{<the same note in English>}
+% A test page resolves references to parts it does not translate from the
+% English build (heritage-1.0-eprint.aux, package xr): numbers as in the
+% full paper.
+\def\Tr@testword{test}
+\newcommand\Tr@version{}\newcommand\Tr@commit{}\newcommand\Tr@date{}
+\def\Tr@scope{full}
+\newcommand\Tr@title{}\newcommand\Tr@notice{}\newcommand\Tr@testnote{}
+\newcommand\TrSource[3]{\def\Tr@version{#1}\def\Tr@commit{#2}\def\Tr@date{#3}}
+\newcommand\TrScope[1]{\def\Tr@scope{#1}\def\Tr@arg{#1}%
+  \ifx\Tr@arg\Tr@testword\RequirePackage{xr}\externaldocument{heritage-1.0-eprint}\fi}
+\newcommand\TrTitle[1]{\def\Tr@title{#1}}
+\newcommand\TrNotice[1]{\def\Tr@notice{#1}}
+\newcommand\Tr@testnoteen{}
+\newcommand\TrTestNote[2]{\def\Tr@testnote{#1}\def\Tr@testnoteen{#2}}
+\newcommand\TrVersion{\TrLTR{\Tr@version}}
+\newcommand\TrCommit{\TrLTR{\footnotesize\texttt{\TrEnglishRevision}}}
+\newcommand\TrDate{\TrLTR{\Tr@date}}
+\newcommand\Tr@original{\href{\TrOriginalURL}{\texttt{heritage-1.0-en.pdf}}}
+% In a right-to-left text the link is one left-to-right unit, as a Lean name.
+\ifTr@rtl\newcommand\TrOriginal{\TrLTR{\Tr@original}}\else\let\TrOriginal\Tr@original\fi
+% The English lines, printed under the translated notice in every edition.
+\newcommand\TrNoticeEnglish{%
+  Translation of the paper \emph{Heritage 1.0: Machine-Checked Post-Quantum Security
+  of a Split-Custody Inheritance Protocol}, version \TrVersion,
+  made from the English original at commit \TrCommit{} of \TrDate.
+  Original: \TrOriginal. The English original is the authoritative text:
+  where this translation differs from it, the English original prevails.}
+\newcommand\TrTestNoteEnglish{Test page. \Tr@testnoteen}
+\newcommand\Tr@english[1]{\begin{otherlanguage}{english}#1\end{otherlanguage}}
+
+\newcommand\TrMakeTitle{%
+  \begin{center}
+    {\LARGE\bfseries \Tr@title\par}\vspace{0.8em}
+    \ifx\Tr@subtitle\@empty\else{\large\bfseries \Tr@subtitle\par}\vspace{0.6em}\fi
+    {\large \TrLTR{\TrAuthors}\par}
+    \TrLTR{\href{https://heritage.rip/}{heritage.rip}}\par
+  \end{center}%
+  \begingroup
+    \renewcommand{\thefootnote}{}%
+    \footnotetext{\TrLTR{Version of \TrVersionStamp. Email:
+      \href{mailto:security@heritage.rip}{security@heritage.rip} (\TrAuthors)}}%
+  \endgroup
+  \vspace{0.5em}
+  \noindent\fcolorbox{black!40}{black!3}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
+    % CJK: ragged right, so that the long Latin title does not spread the
+    % characters of its line.
+    \small {\ifTr@cjk\raggedright\fi\Tr@notice\par
+    \ifx\Tr@scope\Tr@testword\par\smallskip\Tr@testnote\par\fi}
+    \medskip
+    \Tr@english{\TrNoticeEnglish
+      \ifx\Tr@scope\Tr@testword\par\smallskip\TrTestNoteEnglish\fi}\par}}%
+  \par\bigskip}
+\endinput

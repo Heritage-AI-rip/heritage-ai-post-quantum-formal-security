@@ -1,0 +1,1023 @@
+\TrSource{Heritage 1.0}{fa7cf89e9e5c84ea128eed8ceaf5c2f93f20e9c8}{2026-12-21}
+\TrScope{full}
+\TrTitle{Heritage 1.0: Maschinell geprüfte Post-Quanten-Sicherheit eines Vererbungsprotokolls mit geteilter Verwahrung}
+\TrSubtitle{Keine einzelne Kompromittierung öffnet den Tresor}
+\TrNotice{Deutsche Übersetzung von \TrVersion{} nach dem englischen Original vom \TrDate{} (Commit \TrCommit{}). Originalfassung: \TrOriginal{}. Bei Abweichungen ist das englische Original maßgeblich.}
+\renewcommand{\StProvedName}{Bewiesen}
+\renewcommand{\StPartialName}{Teilweise}
+\begin{document}
+\TrMakeTitle
+
+\begin{abstract}
+\textbf{Einfach ausgedrückt.} Mathematisch verifiziert: Keine einzelne Kompromittierung, auch nicht mit einem Quantencomputer, öffnet Ihren Tresor, solange Ihre Check-ins aus der nativen App von Heritage vor Ablauf der bei der Key Authority (K) geltenden Frist dort eintreffen und Sie niemals eine veränderte Web-App entsperren. Bis K die von Ihnen gewählte Frist erfasst, gelten 30 Tage. „Verifiziert“ bedeutet hier maschinell geprüft in Lean 4 an Modellen des Entwurfs von \HtheV{} unter der Annahme idealer Primitive. Abschnitt 7 nennt die Ausnahmen.
+
+\textbf{Dieselbe These, präzise formuliert.} Es gelte die Annahme, K erfasse die nativen Check-ins des Inhabers rechtzeitig und der Inhaber entsperre niemals eine von H veränderte PWA. Für den Wurzelschlüssel des Inhabers gelte zusätzlich, dass ein bei K erfasster direkter Check-in innerhalb der dort geltenden Frist liegt und H weder den Wurzelschlüssel der aktuellen Generation noch einen dafür früher freigegebenen Anteil B der Stufe 2 besitzt (A8). Unter diesen Bedingungen und den Betriebsannahmen aus Abschnitt 3 kommen folgende Akteure weder an den Wurzelschlüssel des Inhabers noch an den Tresorinhalt:
+
+\begin{itemize}
+  \item \textbf{Der Heritage-Server H}, Host und Datenbank, zusammen mit dem Netz, klassisch und unter Q: kein Wurzelschlüssel des Inhabers (\leanq{Baseline}{baseline_owner_root}), kein Schlüssel eines Begünstigten vor Fälligkeit der Freigabe (\leanq{Baseline}{baseline_castle}) und keine Freigabe, solange der Inhaber seine Check-ins durchführt (\leanq{Baseline}{baseline_release_native}).
+  \item \textbf{Die Key Authority K allein}, ihre gesamte Seite ohne die Daten von H: kein Wurzelschlüssel des Inhabers und kein Schlüssel eines Begünstigten, auch unter Q (\leanq{QuantumCastle}{q_k_platform_alone}). Laut Entwurf besitzt K $F_g$ und jeden Anteil B.
+  \item \textbf{Das Netz} mit Q: kein Wurzelschlüssel des Inhabers und kein Schlüssel eines Begünstigten (\leanq{QuantumCastle}{q_outsider}).
+  \item \textbf{Gespeicherte Kopien}: Selbst aus Kopien beider Datenbanken ohne $S_K$, dem Netz, einem erratenen Passwort, sämtlichen abgelaufenen Time-Lock-Runden und Q zusammen lässt sich kein Ziel ableiten (\leanq{Baseline}{baseline_rest_and_exit}).
+  \item \textbf{Ein Quantenangreifer} öffnet jeden Time-Lock sofort (\leanq{ReleaseGate}{q_today_open}). Die Zeitregel G bei K hält dennoch jede Freigabe für einen Inhaber der nativen App zurück, dessen Check-ins K rechtzeitig erfasst (\lean{baseline_release_native} mit Q).
+\end{itemize}
+
+Das System gleicht einer Burg. Keine einzelne Barriere ist unüberwindbar. Jeder Weg zum Wurzelschlüssel des Inhabers oder zum Schlüssel eines Begünstigten vor Fälligkeit der Freigabe erfordert mehrere Kompromittierungen zusammen. Ein kompromittiertes K mit einer Kopie der Datenbank von H erreicht Ziele, sobald eine Time-Lock-Runde abläuft oder das Passwort erraten wird, unter Q sofort (\leanq{Baseline}{baseline_k_limit}).
+
+\textbf{Algorithmen} (Abschnitt 8): Die Ergebnisse für ruhende Daten und das Ergebnis für die Burg bei nicht kompromittiertem K gelten unter vier Verträgen, je einer Hälfte von hybridem KEM und hybrider Signatur sowie der AEAD und der KDF. Sie benötigen weder den Time-Lock noch den Passwort-Hash. Nationale Algorithmen neben einer Post-Quanten-Hälfte erhalten die Ergebnisse. Allein tragen sie die Quantengarantie nicht. Gegen einen Quantencomputer, der auch die Gitterannahme bricht, verliert das heutige Profil die Vertraulichkeit der Zugangsgewährung, die Authentizität signierter Vorgänge und den Verschluss des Tresors. Eine dritte Komponente auf anderer Grundlage schützt nur, was sie abdeckt.
+
+\textbf{Ausgewiesene Grenzen} (Abschnitt 7): ein kompromittiertes K mit den Daten von H (7.1), Check-ins allein per PWA und das Entsperren einer von H veränderten PWA (7.2), die Umleitung einer fälligen Freigabe nach tatsächlicher Abwesenheit (7.3), der Wurzelschlüssel des Inhabers ein Intervall nach dem letzten bei K erfassten Basisereignis, bedingt durch die kürzeste Wartezeit der Stufe 2 im Entwurf (7.4), kleinere Restfälle (7.5), der dauerhafte Stillstand von drand (7.6) und ein Quantencomputer bei gleichzeitigem Bruch der Gitterannahme, womit sich der Tresor aus aufgezeichnetem Datenverkehr öffnen lässt (7.7).
+
+\textbf{Stand.} Alle zwölf Eigenschaften sind im jeweils angegebenen Umfang bewiesen (Abschnitt 5.1, bei P10 mit zwei Grenzen in der Aussage). Jedes Ergebnis ist im Modell maschinell geprüft. Abschnitt 9 nennt die Aspekte, die die Analyse nicht abdeckt.
+\end{abstract}
+
+\paragraph{Grundlage dieser Fassung.} Der Entwurf von \HVc{} umfasst die genehmigte Architektur, das kryptografische Inventar, hybride Signaturen und Versiegelungen für Rückrufe, Geräteschlüssel, Hinterlegungen und Ansprüche, die Freigabekomponenten G, D und L, die Wartezeit der Stufe 2 bei K (L2W), den Passwortaustausch auf beiden Wiederherstellungswegen (PSWE) und Stufe 2 während einer Schlüsselrotation mit Rücksetzregel (RLB). Die Verwahrung der Geräteschlüssel auf Apple-Geräten und unter Windows gehört zum Entwurf und liegt außerhalb der Modelle. Beweise: Lean 4 v4.36.0, \code{formal/} im zugehörigen Quellstand (Abschnitt~\ref{sec:11}). Zur Notation siehe Tabelle~\ref{tab:notation}, zur Terminologie Anhang~\ref{app:glossary}.
+
+\setcounter{tocdepth}{2}
+\tableofcontents
+
+\section{Einleitung}\label{sec:1}
+
+\Hnc{} verwahrt verschlüsseltes Material des Inhabers für zwei Zwecke: die eigene Wiederherstellung und die Freigabe an benannte Begünstigte, wenn der Inhaber seine Check-ins einstellt. Die Zwecke stehen in Spannung zueinander. Die Wiederherstellung muss auch beim Verlust von Geräten funktionieren. Zu Lebzeiten des Inhabers darf es selbst dann keine Freigabe geben, wenn ein Anbieter sie herbeiführen will.
+
+Der Entwurf teilt die Verwahrung zwischen zwei Anbietern, dem Heritage-Dienst H und einer Key Authority K, und ergänzt sie um einen öffentlichen Time-Lock-Beacon. K hält den aktiven Faktor $F_g$ des Inhabers und jeden Anteil B. Nur im Rahmen einer Zugangsgewährung gibt K nach seiner Zeitregel einen Anteil B an einen Begünstigten frei. Diese Verwahrung unterscheidet sich von der Rolle des Generators privater Schlüssel in der identitätsbasierten Verschlüsselung von Boneh und Franklin~\cite{BF03} und der Instanz in der attributbasierten Verschlüsselung mit Richtlinie im Chiffretext von Bethencourt, Sahai und Waters~\cite{BSW07}. Beide besitzen ein Hauptgeheimnis, aus dem sie für jede Identität bzw. Attributmenge einen Entschlüsselungsschlüssel berechnen. Sie können daher die für beliebige Nutzer verschlüsselten Daten entschlüsseln. Boneh und Franklin weisen darauf hin, dass die Schlüsselhinterlegung der identitätsbasierten Verschlüsselung inhärent ist~\cite{BF03}. K allein, seine gesamte Seite ohne die Daten von H, erreicht auch unter Q weder den Wurzelschlüssel des Inhabers noch einen Schlüssel eines Begünstigten (\leanq{QuantumCastle}{q_k_platform_alone}). K zusammen mit den Daten von H ist Gegenstand der Grenze 7.1. \HVc{} ergänzt Post-Quanten-Schlüsseltransport und -Signaturen, drei Freigabekomponenten, nämlich eine Zeitregel bei K (G), einen direkt an K gesendeten Check-in (D) und lokale Erinnerungen auf den Geräten des Inhabers (L), sowie eine Zeitregel bei K für die Wiederherstellung der Stufe 2 durch den Inhaber, die Wartezeit der Stufe 2 (L2W).
+
+\textbf{Ziel.} Entsperrt der Inhaber nie eine von H veränderte PWA, gelangt kein einzelner Anbieter an den Wurzelschlüssel des Inhabers oder den Tresorinhalt. Für den Wurzelschlüssel des Inhabers gilt dies, solange seine direkten Check-ins innerhalb der bei K geltenden Frist dort eintreffen (A8, Abschnitt 3.4). Ein kompromittiertes H kann weder klassisch noch mit einem Quantencomputer zu Lebzeiten des Inhabers eine Freigabe bewirken, wenn dieser seine Check-ins aus einer nativen App entweder unaufgefordert in kürzeren Abständen als seiner Frist oder bei einer Erinnerung durchführt und K sie rechtzeitig erfasst.
+
+\textbf{Umfang.} Der Entwurf von \HtheVc{}, nicht dessen Implementierung. Abschnitt~\ref{sec:9} nennt die nicht erfassten Aspekte.
+
+\textbf{Beitrag.}
+
+\begin{itemize}
+  \item Eine in Lean 4 maschinell geprüfte Analyse, welche Eigenschaften des Gesamtsystems (persönliche Wiederherstellung und Freigabe bei ausbleibender Erneuerung mit zwei Betreiberbereichen und einem Beacon) welchen Kompromittierungen standhalten, klassisch und unter einem Quantenangreifer.
+  \item Negative Ergebnisse, die die Komponenten von \HV{} begründen: Im früheren Entwurf bewirkt ein kompromittiertes H die Abwesenheit des Inhabers (\lean{h_forces_absence}). Ein direkter Check-in allein hält ein schweigendes H nicht auf (\lean{silent_defeats_o1}). Ein festes Freigabefenster von 15 Tagen macht den direkten Check-in eines Inhabers mit einer Frist von 30 Tagen und Check-ins alle 20 Tage wirkungslos (\lean{constant_window_breaks_d}, ein Beispiel).
+  \item Ein Beweis, dass die Zeitregel bei K (G) zusammen mit D und L die Zeitbedingung ist, die Bestand hat, wenn ein Quantenangreifer jeden Time-Lock sofort öffnet (\lean{baseline_release_native}).
+\end{itemize}
+
+\textbf{Grenzen.} Das Primitiv der Freigabe bei ausbleibender Erneuerung stammt nicht von uns (Abschnitt 10). Die Ergebnisse betreffen Modelle mit idealen Primitiven. Abschnitt~\ref{sec:7} nennt die ausgewiesenen Grenzen und jeweils, was der Angreifer ab wann erhält.
+
+\section{System}\label{sec:2}
+
+Dieser Abschnitt beschreibt den Entwurf von \HtheV{} gemäß kryptografischem Inventar und Freigabeentwurf. Er dient als Eingabe für die Modelle. Er ist kein Ergebnis. Abschnitt 3.4 nennt die Tatsachen, auf denen die Modelle beruhen. Tabelle~\ref{tab:notation} erläutert die Notation, Abbildung~\ref{fig:architecture} zeigt die Beteiligten und ihren jeweiligen Bestand. Anhang~\ref{app:glossary} erklärt die wichtigsten Begriffe und Symbole.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Notation. Anhang~\ref{app:glossary} enthält das vollständige Glossar.}\label{tab:notation}
+\begin{tabularx}{\linewidth}{@{}L{0.2\linewidth}Y@{}}
+\toprule
+\textbf{Symbol} & \textbf{Bedeutung} \\
+\midrule
+H & Der Heritage-Dienst: Anwendungsserver, Datenbank, Speicher und Ursprung der PWA. \\
+K & Die Key Authority, ein eigener Anbieter, der $F_g$ und jeden Anteil B hält, kein Schlüsselgenerator im Sinne der identitätsbasierten Verschlüsselung (Abschnitt~\ref{sec:1}). \\
+Q & Ein kryptografisch relevanter Quantencomputer in der Hand des Angreifers. \\
+CopyH & Jedes Byte, das H speichert oder gespeichert hat, nur lesbar. \\
+G & Freigabeschranke von K: keine Zugangsgewährung an Begünstigte vor $t_0 + P + L_K$ nach der Uhr von K. \\
+D & Direkter Check-in, vom nativen Gerät des Inhabers signiert und ohne Umweg über H an K gesendet. K akzeptiert ihn allein aufgrund dieser Signatur. \\
+L & Lokale Erinnerungen, die native Geräte des Inhabers einplanen. \\
+$P$ & Check-in-Frist des Inhabers: 15, 30, 60 oder 90 Tage. \\
+$L_K$ & Erinnerungsfolge, 16 Tage: Puffer von G nach Fälligkeit $t_0 + P$. \\
+$t_0$ & Der spätere Zeitpunkt aus letztem Generations-Commit und letztem D gemäß Erfassung bei K. \\
+$K_{\mathrm{owner}}$ & Wurzelschlüssel des Inhabers, der Schlüssel zu seinem Tresor. \\
+$F_g$ & Aktiver Faktor der Autoritätsgeneration $g$ bei K. Er öffnet zusammen mit dem Passwort die Hülle von $K_{\mathrm{owner}}$. \\
+$S_K$ & Speicherschlüssel von K außerhalb der Datenbank von K. Er schützt $F_g$ und jeden Anteil B im Ruhezustand. \\
+$K_{\mathrm{pack}}$ & Paketschlüssel. \\
+$v$ & Passwortprüfwert des Geräts. Er verlässt das Gerät nie. \\
+Anteil A, Anteil B & Die beiden Anteile am Schlüssel eines Begünstigten oder der Stufe 2. Anteil A unterliegt einem Time-Lock bis zu einer drand-Runde, Anteil B liegt bei K. \\
+M & Fälligkeit des Anteils A der Stufe 2: Öffnungszeitpunkt seiner drand-Runde. \\
+$\mathit{base}_K$ & Der späteste der bei K erfassten Zeitpunkte: letztes D, letzter Generations-Commit und letzte Aktivierung einer Schlüsselgeneration des Inhabers, auch bei späterer Rücknahme. \\
+$W_2$ & Wartezeit der Stufe 2: Intervall des Inhabers, 15 bis 90 Tage. \\
+$T_K$ & $\mathit{base}_K + W_2$: frühester Zeitpunkt, zu dem K Anteil B der Stufe 2 freigibt. \\
+L2W & Wartezeit der Stufe 2 bei K: kein Anteil B der Stufe 2 vor $T_K$. \\
+PSWE & Passwortaustausch der Stufen 1 und 2 im Authentifizierungsschritt bei K vor der Aktivierung. \\
+RLB & Rücksetzregel: K nimmt eine Schlüsselrotation nur vor Eingang des Belegs für die Datenbankumstellung zurück. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\TrCanvas
+\begin{tikzpicture}[TrArchitecture,
+  font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=left, inner sep=3pt, text width=#1},
+  dom/.style={draw, dashed, rounded corners=4pt, inner sep=3pt},
+  arr/.style={-{Stealth[length=1.6mm]}, semithick},
+  lbl/.style={font=\scriptsize, align=center, inner sep=1pt}
+]
+\node[box=2.5cm] (pwa) at (0,0) {\textbf{PWA}\\ führt Code von H aus};
+\node[box=2.5cm] (dev) at (0,-3.6) {\textbf{Native Geräte des Inhabers}\\ Tresorspeicher: $K_{\mathrm{owner}}$, $v$; Schlüssel Ed25519 + ML-DSA-87};
+\node[box=3.3cm] (H) at (5.5,0) {\textbf{H}, Heritage-Dienst\\ Hülle von $K_{\mathrm{owner}}$; Anteil A je Freigabegeneration; Anteil A der Stufe 2; Pakethüllen; Anspruchsstatus};
+\node[box=3.3cm] (K) at (5.5,-3.6) {\textbf{K}, Key Authority\\ $F_g$ und jeder Anteil B unter $S_K$ außerhalb der Datenbank; Zeitregeln G und L2W nach eigener Uhr};
+\node[box=2.1cm] (drand) at (10.4,0) {\textbf{drand quicknet}\\ öffentlicher Beacon};
+\node[box=2.1cm] (ben) at (10.4,-3.6) {\textbf{Begünstigter}\\ Anspruchsansicht};
+\node[dom, fit=(H), label={[font=\scriptsize]above:Anbieter 1}] {};
+\node[dom, fit=(K), label={[font=\scriptsize]below:Anbieter 2}] {};
+\draw[arr, dashed] (H.west) -- node[lbl, above] {liefert Code} (pwa.east);
+\draw[arr, <->] (dev.north east) -- node[lbl, sloped, above] {Check-in bei H} (H.south west);
+\draw[arr, very thick] ($(dev.east)+(0,0.2)$) -- node[lbl, above] {D: signierter\\ Check-in} ($(K.west)+(0,0.2)$);
+\draw[arr] ($(K.west)+(0,-0.2)$) -- node[lbl, below] {$F_g$ mit\\ Lease} ($(dev.east)+(0,-0.2)$);
+\draw[arr, <->] (H.south) -- node[lbl, left, align=right] {Rücklesen,\\ Rückrufe,\\ hybrid signiert} (K.north);
+\draw[arr, dashed] (drand.west) -- node[lbl, above] {Runden öffnen\\ Anteil A} (H.east);
+\draw[arr, <->] (ben.north west) -- node[lbl, sloped, above] {Anspruch, Anteil A} (H.south east);
+\draw[arr] (K.east) -- node[lbl, above] {Zugang nur\\ gemäß G} node[lbl, below] {Hybridsiegel} (ben.west);
+\end{tikzpicture}
+\TrEndCanvas
+\caption{Architektur von \HtheVc{} (Abschnitt~\ref{sec:2}). H und K sind getrennte Anbieter. Der Wurzelschlüssel des Inhabers $K_{\mathrm{owner}}$ erfordert auf dem Passwortweg das Passwort, die Hülle bei H und den aktiven Faktor $F_g$ bei K, auf dem Wiederherstellungsweg die beiden Anteile der Stufe 2. Der Schlüssel eines Begünstigten erfordert einen Anteil A, den eine drand-Runde öffnet, und einen Anteil B, den K nur freigibt, wenn seine Zeitregel G es erlaubt. Der direkte Check-in D gelangt vom nativen Gerät des Inhabers ohne Umweg über H zu K. Der Schlüsseltransport von und zu K ist hybrid (P-256 + ML-KEM-1024).}
+\label{fig:architecture}
+\end{figure}
+\FloatBarrier
+
+
+\subsection{Schlüssel und Primitive}\label{sec:2.1}
+
+Tabelle~\ref{tab:keys} nennt die Schlüssel, ihre Inhaber und die Schutzmechanismen.
+
+{\small
+\begin{xltabular}{\linewidth}{@{}L{0.25\linewidth}L{0.17\linewidth}Y@{}}
+\caption{Schlüssel und Primitive von \HV{}.}\label{tab:keys}\\
+\toprule
+\textbf{Element} & \textbf{Verwahrung} & \textbf{Schutz} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Element} & \textbf{Verwahrung} & \textbf{Schutz} \\
+\midrule
+\endhead
+$K_{\mathrm{owner}}$, Wurzelschlüssel des Inhabers & Geräte des Inhabers (Tresorspeicher) & Bei H in einer Hülle versiegelt: Argon2id des Passworts (46 MiB, t = 1, p = 1 für neue Konten), HKDF-SHA256, XChaCha20-Poly1305 mit aktivem Faktor $F_g$ von K. HKDF leitet die Beiträge für Anmeldung und Hülle getrennt ab (Abschnitt~\ref{sec:9.1}). \\
+$F_g$, aktiver Faktor der Autoritätsgeneration $g$ & K & Im Ruhezustand unter $S_K$, der außerhalb der Datenbank von K liegt. Beim Transport hybrid: P-256 + ML-KEM-1024. \\
+Paketschlüssel $K_{\mathrm{pack}}$ & H, umhüllt & XChaCha20-Poly1305 oder AES-256-GCM unter $K_{\mathrm{owner}}$ oder dem Schlüssel eines Begünstigten. \\
+Anteil A jeder Freigabegeneration & H und Antragsteller & Time-Lock von drand quicknet (BLS12-381, klassisch). \\
+Anteil A der Stufe 2, einer je Autoritätsgeneration & H & Einmal je Autoritätsgeneration geschrieben, mit Time-Lock für etwa ein Intervall im Voraus (drand quicknet). Der zugehörige Anteil B der Stufe 2 liegt bei K. \\
+Anteil B jeder Zuordnung eines Pakets zu einem Begünstigten je Freigabegeneration & K & Wie $F_g$. \\
+Geräteschlüssel & Jedes Gerät & Ed25519 + ML-DSA-87. \\
+Belege von K & K & ES256 + ML-DSA-87, beide erforderlich. \\
+Rücklesedaten zur aktiven Autorität von H an K & H & ES256 + ML-DSA-87. \\
+Zugangsgewährungen an Begünstigte & Durch K versiegelt & Nur hybride Suite, an den aktuellen Empfängerschlüssel gebunden. \\
+$v$, Passwortprüfwert des Geräts & Jedes native Gerät & $\mathrm{HMAC\text{-}SHA256}(K_{\mathrm{owner}},\ \mathit{label} \parallel g \parallel \mathrm{Argon2id}(\mathit{password}, s))$. Verlässt nie das Gerät. \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{Abläufe}\label{sec:2.2}
+
+Abbildung~\ref{fig:timelines} zeigt die beiden Zeitregeln bei K.
+
+\begin{figure}[!htbp]
+\centering
+\TrCanvas
+\begin{tikzpicture}[TrTimeline,font=\scriptsize,
+  tick/.style={draw, semithick},
+  lbl/.style={font=\tiny, align=center}]
+\node[anchor=west, font=\footnotesize\bfseries] at (0,1.35) {Freigabe (G und L)};
+\draw[-{Stealth[length=1.6mm]}, thick] (0,0) -- (13.2,0);
+\draw[tick] (0,-0.12) -- (0,0.12) node[above, lbl] {$t_0$};
+\draw[tick] (5.0,-0.12) -- (5.0,0.12) node[above, lbl] {fällig $= t_0 + P$};
+\foreach \x in {4.2,4.6} \fill (\x,0) circle (1.2pt);
+\foreach \x in {5.5,6.0,6.5,7.0} \fill (\x,0) circle (1.2pt);
+\node[below, lbl] at (4.4,-0.12) {L bei Fälligkeit$-3$\\ und Fälligkeit$-1$};
+\node[below, lbl] at (6.25,-0.12) {L an den\\ Folgetagen};
+\draw[tick] (8.2,-0.12) -- (8.2,0.12) node[above, lbl] {G öffnet:\\ $t_0 + P + L_K$};
+\draw[decorate, decoration={brace, amplitude=3pt, mirror}] (0,-0.75) -- (8.2,-0.75) node[midway, below=3pt, lbl] {Ein hier von K erfasstes D verschiebt $t_0$ und sperrt jede Freigabe.};
+\node[lbl, anchor=north west, text width=4.4cm, align=left] at (8.6,-0.15) {Außerdem nötig: offener Anteil A, gültiger Anspruch und Zulassungsprüfungen};
+\begin{scope}[yshift=-3.2cm]
+\node[anchor=west, font=\footnotesize\bfseries] at (0,1.35) {Stufe 2 (L2W und PSWE)};
+\draw[-{Stealth[length=1.6mm]}, thick] (0,0) -- (13.2,0);
+\draw[tick] (0,-0.12) -- (0,0.12) node[above, lbl] {$\mathit{base}_K$};
+\draw[tick] (5.0,-0.12) -- (5.0,0.12) node[above, lbl] {$T_K = \mathit{base}_K + W_2$};
+\draw[tick] (7.0,-0.12) -- (7.0,0.12) node[above, lbl] {K gibt\\ Anteil B frei};
+\draw[tick, dashed] (8.6,-0.12) -- (8.6,0.12) node[above, lbl] {Client öffnet\\ Anteil A ($\geq$ M)};
+\draw[tick] (10.4,-0.12) -- (10.4,0.12) node[above, lbl] {Auth-Schritt:\\ Anmeldepasswort};
+\draw[tick] (12.3,-0.12) -- (12.3,0.12) node[above, lbl] {Aktivierung:\\ neue Generation};
+\draw[decorate, decoration={brace, amplitude=3pt, mirror}] (0,-0.3) -- (5.0,-0.3) node[midway, below=3pt, lbl] {Ein hier von K erfasstes D verschiebt $\mathit{base}_K$.};
+\node[lbl, anchor=north west, text width=7.0cm, align=left] at (5.6,-0.25) {K gibt Anteil B frühestens zum Zeitpunkt $T_K$ frei, ohne M zu lesen. Klassisch öffnet der Client Anteil A frühestens bei M. Das Anmeldepasswort wechselt nach Freigabe und vor Aktivierung.};
+\end{scope}
+\end{tikzpicture}
+\TrEndCanvas
+\caption{Die beiden Zeitregeln bei K, schematisch und nicht maßstabsgetreu (Abschnitte~\ref{sec:2.2} und~\ref{sec:5.2}). Oben die Freigaberegel G mit den Erinnerungen L. Unten die Wiederherstellung der Stufe 2 mit der Wartezeit der Stufe 2 (L2W) und dem Passwortaustausch PSWE. Die Achse zeigt die Uhr von K. $t_0$ ist der spätere Zeitpunkt aus letztem Generations-Commit und letztem von K erfassten D. $\mathit{base}_K$ ist der späteste Zeitpunkt aus letztem D, letztem Generations-Commit und Aktivierung der Schlüsselgeneration des Inhabers, jeweils nach Erfassung bei K.}
+\label{fig:timelines}
+\end{figure}
+\FloatBarrier
+
+
+\begin{itemize}
+  \item \textbf{Zugriff des Inhabers.} Das Gerät öffnet die Hülle mit dem Passwort und dem über eine Lease von K bezogenen Faktor $F_g$.
+  \item \textbf{Check-in.} Der Inhaber bestätigt seine Anwesenheit durch Antippen und Eingabe des Passworts, das das Gerät anhand von $v$ prüft. Das Gerät sendet einen signierten Check-in direkt an K (D) und erledigt dann den Teil bei H. K akzeptiert D und die zugehörige Challenge allein aufgrund des Nachweises eines registrierten, aktiven Geräts, ohne Anmeldetoken und ohne Sitzung bei H. Für andere Aktionen des Inhabers bei K braucht das Gerät weiterhin das Anmeldetoken. K erfasst D nach eigener Uhr. Ein Check-in über H eröffnet eine neue Freigabegeneration. K zählt die Anwesenheit beim Commit dieser Generation. Ist bereits eine Generation veröffentlicht, behält K deren Anteil B, bis H eine vollständige Nachfolgegeneration auswählt und K sie veröffentlicht. Erst dann verliert der frühere Anteil A sein Gegenstück. Ein allein erfasstes D verschiebt den Zeiteintrag bei K und erhält die Generation. Bestätigt H den Check-in, ohne dass K ein D erfasst, zeigt die App eine eigene Meldung an und die Erinnerungen richten sich weiter nach der Fälligkeit bei K (Verzögerungshinweis). Eine Bestätigung allein durch H verschiebt keinen Eintrag bei K. Zwei Sendevorgänge benötigen keine Geste. Ändert der Inhaber den Tresor in der während seiner angemeldeten Sitzung geöffneten App, sendet das Gerät sofort dasselbe D. Ist der Freigabesatz dann nicht aktuell, versucht die App einen Check-in über H ohne Passwort (stille Versiegelung), der dieselbe Übergabe einleitet. Weder App-Start noch Hintergrundsynchronisation lösen diese Sendevorgänge aus. Beide gehen von der in der Sitzung des Inhabers geöffneten App aus und benötigen dort ein Anmeldetoken, sodass H sie verhindern kann. Keine Aussage stützt sich auf sie. K prüft jedes D weiterhin allein anhand des Gerätenachweises. Wer diese offene App nutzt, handelt als Inhaber (Abschnitt 3.2).
+  \item \textbf{Freigabe.} Ein Begünstigter meldet über H einen Anspruch an. K beginnt und bestätigt eine Zugangsgewährung nur bei offenem Anteil A des Begünstigten und wenn die eigene Zeitregel G es erlaubt: Die Uhr von K muss mindestens den späteren Zeitpunkt aus letztem Generations-Commit und letztem direkten Check-in zuzüglich der Frist des Inhabers und $L_K$ erreicht haben.
+  \item \textbf{Erinnerungen.} Das Gerät erinnert den Inhaber lokal drei Tage und einen Tag vor Fälligkeit sowie an den Tagen der Erinnerungsfolge (L). Nach jedem von K erfassten Check-in plant es neu.
+  \item \textbf{Wiederherstellung durch den Inhaber.} Auf Stufe 1 nutzt der Inhaber ein aktives registriertes Gerät. Mit dem aktuellen Passwort kann er den Tresor öffnen. Ohne dieses Passwort kann er ein neues setzen, wenn das Gerät entsperrt ist, das Tresormaterial enthält und noch eine aktive, per Passwort authentifizierte Sitzung hat. Dieser Schlüsselwechsel erfordert einen E-Mail-Code. Ist ein zweiter Faktor registriert und verifiziert, muss die Sitzung auch die zweite Vertrauensstufe der Authentifizierung erreichen. Eine E-Mail allein kann eine beendete Sitzung nicht wieder öffnen. Stufe 2 nutzt nach einer von H durchgesetzten Wartezeit ein Ersatzgerät, den dann geöffneten Anteil A der Stufe 2 des Inhabers und den von K freigegebenen Anteil B der Stufe 2. K gibt ihn erst frei, wenn das Intervall des Inhabers seit $\mathit{base}_K$ verstrichen ist, dem spätesten Zeitpunkt aus letztem direkten Check-in, letztem Generations-Commit und Aktivierung der Schlüsselgeneration des Inhabers, jeweils nach Erfassung bei K (L2W). Auf beiden Wegen wechselt das Anmeldepasswort im Authentifizierungsschritt des Generationszyklus bei K, nach Vorbereitung des Kandidaten und vor Aktivierung (PSWE). Nur Stufe 2 erfordert die vorherige Freigabe von Anteil B.
+  \item \textbf{Passwortänderung.} Eine Änderung des Hüllenpassworts erzeugt bei K eine neue Autoritätsgeneration. Mit einem für eine ältere Generation gespeicherten Prüfwert $v$ des Geräts gelingt kein Check-in mehr, bis das Gerät einmal das neue Passwort verifiziert hat.
+\end{itemize}
+
+\section{Bedrohungsmodell und Annahmen}\label{sec:3}
+
+\subsection{Beteiligte und Bereiche}\label{sec:3.1}
+
+\begin{itemize}
+  \item \textbf{H}, der Heritage-Dienst: Anwendungsserver, Datenbank und Speicher sowie Ursprung der PWA. Ein Anbieter.
+  \item \textbf{K}, die Key Authority: ein getrennter Anbieter. K hält den aktiven Faktor $F_g$ des Inhabers und Anteil B der Begünstigten, umhüllt mit einem Schlüssel außerhalb seiner Datenbank ($S_K$, Speicherschlüssel von K).
+  \item \textbf{Geräte des Inhabers}: native Apps auf Android, iOS, macOS und Windows oder die von H bereitgestellte PWA.
+  \item \textbf{Anspruchsansicht des Begünstigten}: Hier geht ein freigegebener Schlüssel ein.
+  \item \textbf{Externe Beteiligte} gehen nur als ausgewiesene Annahmen ein: der Hosting-Anbieter von H, der Anbieter von K, der Arbeitsplatzrechner des Inhabers, der Repository-Host und die Betreiber des drand-Netzes. Das Modell beweist nichts über sie. Es gibt an, was sie jeweils erreichen würden, wenn sie gegen \Hn{} handelten (Abschnitt 7, \leanmod{CredentialPlacement} und für die drand-Betreiber \leanmod{Availability}).
+\end{itemize}
+
+\subsection{Fähigkeiten des Angreifers}\label{sec:3.2}
+
+Der Angreifer kombiniert je nach Fall:
+
+\begin{itemize}
+  \item \textbf{CopyH}: jedes Byte, das H speichert oder gespeichert hat (Datenbank, Sicherungskopien, Speicher, Protokolle), nur lesbar.
+  \item \textbf{Ein kompromittierter Bereich}: H oder K führt Code nach Wahl des Angreifers aus und hält Schlüssel seiner Wahl. Höchstens einer der beiden.
+  \item \textbf{Das Netz}: Es beobachtet, verzögert, verwirft und wiederholt Nachrichten und kann auf jedem Übertragungsweg liegen.
+  \item \textbf{Q}: ein kryptografisch relevanter Quantencomputer. Er rekonstruiert jeden klassischen privaten Schlüssel, dessen öffentlichen Schlüssel er sieht, fälscht jede klassische Signatur und jedes WebPKI-Zertifikat und öffnet jeden drand-Time-Lock sofort.
+  \item \textbf{Passwortraten.} Jeder Rateversuch an einer Hülle kostet eine Ableitung mit dem dort vermerkten Argon2id-Profil. Neue Konten verwenden 46 MiB, t = 1, p = 1. Kann das Gerät diesen Speicher nicht reservieren, scheitert die Ableitung. Der Leser akzeptiert auch ältere Hüllen mit 19 MiB, t = 2, p = 1. Jede Zeile mit der Annahme eines erratenen Passworts weist diese aus.
+\end{itemize}
+
+Außerhalb des Modells liegt ein Angreifer, der zugleich das entsperrte Gerät, das Passwort und die Sitzung des Inhabers kontrolliert. Dieser Angreifer ist der Inhaber. Auch die in seiner angemeldeten Sitzung offene App liegt in der Obhut des Inhabers, ebenso wie die Wahl einer Gerätesperre. Heritage kann nicht feststellen, wer vor dem Bildschirm sitzt. Wer die App bedient, handelt als Inhaber. Seine Änderungen gehen in den Freigabesatz ein und die Sendevorgänge aus Abschnitt 2.2 erfassen die Anwesenheit des Inhabers. Das verschiebt die Freigaben und hält die Wartesperre der Stufe 2 aufrecht. Unter Windows gilt dasselbe für alles, was unter dem Windows-Benutzerkonto des Inhabers läuft: Es liest den Tresorspeicher, verfügt über die Sitzung des Inhabers und handelt bei K als dessen Gerät, bis hin zum Widerruf der anderen Geräte des Inhabers (Abschnitt 3.3).
+
+\subsection{Beibehaltene Annahmen}\label{sec:3.3}
+
+\begin{itemize}
+  \item \textbf{Primitive.} XChaCha20-Poly1305~\cite{XChaCha,RFC8439}, AES-256-GCM~\cite{SP80038D}, HKDF-SHA256~\cite{RFC5869}, Argon2id~\cite{RFC9106} und HMAC-SHA256 sind sicher. ML-KEM-1024~\cite{FIPS203} und ML-DSA-87~\cite{FIPS204} sind gegen Q sicher. Die hybriden Konstruktionen (P-256~\cite{FIPS1865} mit ML-KEM-1024, ES256~\cite{RFC7518} oder Ed25519~\cite{RFC8032} mit ML-DSA-87, beide erforderlich) sind so stark wie ihre stärkere Hälfte. Die Modelle setzen ideale Primitive voraus. Eine Reduktion auf deren Standardannahmen erfolgt hier nicht. Abschnitt 8 nennt die Verträge, die jedes Ergebnis benötigt.
+  \item \textbf{Clientcode.} Die nativen Apps führen den vom Herausgeber über die Stores signierten Code aus. Die PWA führt den von H gelieferten Code aus. Ein kompromittiertes H kontrolliert sie daher (Abschnitt 7).
+  \item \textbf{Geräteschlüssel.} Unter Android und bei Apple ist der Signaturschlüssel jedes nativen Geräts nicht exportierbar und an die App gebunden. Unter Windows hält die App ihn in ihrem Tresorspeicher, umhüllt mit einem nicht exportierbaren Schlüssel, den das TPM hält, falls vorhanden, sonst Windows für den Benutzer. Der Schlüssel ist an den Windows-Benutzer gebunden, nicht an die App. Alles, was unter diesem Benutzerkonto auf dem Rechner des Inhabers läuft, liegt in dessen Obhut (Abschnitt 3.2). Außerhalb der in der angemeldeten Sitzung des Inhabers geöffneten App verwendet die App den Schlüssel nur nach der Anwesenheitsgeste und der Passwortprüfung anhand von $v$. Innerhalb dieser Sitzung signiert sie auch das D nach einer Tresoränderung (Abschnitt 2.2), in der Obhut des Inhabers (Abschnitt 3.2). K wertet den Nachweis eines aktiven Geräts als Anwesenheit des Inhabers (Abschnitt 2.2). Deshalb braucht der Besitzer eines verlorenen Geräts auch das Passwort (\leanq{CheckInGate}{app_bound_needs_password}). Mit einem extrahierten Schlüssel ließen sich Check-ins ohne Passwort erfassen (\lean{extracted_key_records}, Abschnitt 7.5).
+  \item \textbf{Zeit.} K nutzt die eigene Datenbankuhr. drand quicknet veröffentlicht seine Runden~\cite{drandTlock}. Eine den Schwellenwert erreichende Gruppe gemeinsam handelnder Betreiber oder Q öffnet jede Runde vorzeitig.
+  \item \textbf{Parameter.} Check-in-Frist $P$ von 15, 30, 60 oder 90 Tagen, vom Gerät des Inhabers signiert, von H zugelassen und bei K mit einer Sequenznummer hinterlegt. Solange K keine Frist vorliegt, gelten 30 Tage. Bei H geltende Erinnerungsfolge: $L_K$ = 16 Tage. Erinnerungen von L bei Fälligkeit $-$ 3 und Fälligkeit $-$ 1 Tage sowie an den Tagen der Erinnerungsfolge, um 10:00 Uhr Ortszeit.
+\end{itemize}
+
+\subsection{Als Annahmen übernommene Entwurfsmerkmale}\label{sec:3.4}
+
+Jede Zeile enthält eine Aussage zum Entwurf oder zum Code, die die Modelle als gegeben voraussetzen (Tabelle~\ref{tab:assumptions}).
+
+{\small
+\begin{xltabular}{\linewidth}{@{}L{0.04\linewidth}Y L{0.17\linewidth}Y@{}}
+\caption{Als Annahmen übernommene Entwurfsmerkmale.}\label{tab:assumptions}\\
+\toprule
+\textbf{ID} & \textbf{Annahme} & \textbf{Quelle} & \textbf{Stand} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Annahme} & \textbf{Quelle} & \textbf{Stand} \\
+\midrule
+\endhead
+A1 & Sobald H eine vollständige Nachfolgegeneration ausgewählt und K sie veröffentlicht hat, löscht K den vorigen Anteil B des Begünstigten. Anteil A der Stufe 2 folgt dagegen der Autoritätsgeneration. & Kryptografisches Inventar & Im Code bestätigt \\
+A2 & Die bestehende Passwortprüfung über H akzeptiert nur das Passwort der aktiven Autoritätsgeneration von K. & Freigabeentwurf, Prüfung 8 & Im Code bestätigt: K gibt den aktiven Faktor nur für seine aktive Generation frei. Der Hüllenschlüssel benötigt diesen Faktor und das Passwort. Die Kandidatenreservierung bei einem Schlüsselwechsel liefert zudem den Faktor der neuen Kandidatengeneration, nie den einer abgelösten Generation \\
+A3 & Jede Änderung des Hüllenpassworts (Passwortänderung, Schlüsselwechsel der Stufe 1, Wiederherstellung der Stufe 2) schaltet die aktive Autoritätsgeneration bei K weiter. & Freigabeentwurf, Prüfung 9 & Durch Codelektüre bestätigt, kein Releasetest. Nur das Anmeldepasswort ändert sich bei einem Versuch der Stufe 2, der nach dem Passwortschritt und vor dem Schlüsselschritt endet. Generation, Hülle und Hüllenpasswort bleiben unverändert, daher bleibt $v$ exakt. Umfang: A3 gilt unter dem aktuellen Schlüsselentwurf. Ein früherer Weg, der den per Passwort umhüllten Tresorschlüssel ohne neue Generation neu umhüllte, wird abgewiesen \\
+A4 & Jeder Weg zur Zugangsgewährung an einen Begünstigten führt über G. & Freigabeentwurf: Geltungsbereich der Gewährung (alle Begünstigten, benanntes oder Standardpostfach), Prüfung 1 & Im Code bestätigt: G läuft in der Transaktion, die die jeweilige Gewährung bestätigt, unter der Sperre des Inhabers \\
+A5 & Eine Ablehnung bei G erhält den Anspruch und seine Frist. Für einen erneuten Versuch gelten die Annahmen einer unveränderten Öffnungszeit und eines gültigen Anspruchs. Bei endlicher Frist muss die letzte Fristprüfung vor Ablauf erfolgen (\lean{claim_retry_window}). & Freigabeentwurf: erneuter Anspruchsversuch, Prüfung 2 & K prüft Zeitfenster und Frist getrennt. Der Client zeigt die Öffnungszeit an. Der Antragsteller entscheidet, wann er es erneut versucht. \\
+A6 & Bei K laufen die relevanten Operationen je Inhaber seriell. Ein Check-in verbraucht seine Challenge in der Transaktion, die ihn erfasst. & Freigabeentwurf: Check-in-Challenge & Für den Check-in unter der Sperre des Inhabers bestätigt \\
+A7 & H bindet die Anspruchssitzung einer fälligen Freigabe an den Begünstigten unter der benannten Adresse. & Dienstverhalten & Nur bei ehrlichem H, sonst Grenze 7.3 \\
+A8 & K gibt Anteil B der Stufe 2 nur auf eine Eingabe hin frei, die H nicht allein erzeugen kann: in \HV{} die Zeit von K im Vergleich mit den eigenen Einträgen von K, die H nicht verschieben kann (L2W). Dies gilt, solange die bei K geltende Frist seit einem von K erfassten direkten Check-in nicht abgelaufen ist ($\mathit{base}_K$: spätester Zeitpunkt aus letztem direkten Check-in, letztem Commit einer Freigabegeneration und letzter von K erfasster Aktivierung einer Schlüsselgeneration, auch bei späterer Rücknahme). Die Ergebnisse beruhen auf der Annahme, dass H weder den Wurzelschlüssel dieser Schlüsselgeneration noch einen früher von K dafür freigegebenen Anteil B der Stufe 2 besitzt. Ein späterer Check-in verhindert neue Freigaben, macht aber keine erfolgte rückgängig (Grenze 7.4). & Wartezeit der Stufe 2 (L2W), vor Heritage 1.0 nicht erfüllt (Abschnitt 5, P06) & Wartezeit bei K im Code bestätigt, außerhalb dieser Zeit Grenze 7.4 \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{Ziele}\label{sec:3.5}
+
+$K_{\mathrm{owner}}$ (Wurzelschlüssel des Inhabers), ein Schlüssel eines Begünstigten vor Fälligkeit der Freigabe, ein Paketschlüssel $K_{\mathrm{pack}}$ und die Zwischengeheimnisse, die sie öffnen: $F_g$ und jeder Anteil B.
+
+\section{Methode}\label{sec:4}
+
+Alle Ergebnisse sind Theoreme in Lean 4~\cite{Lean4} unter \code{formal/}. Vier Modellfamilien kommen zum Einsatz.
+
+\begin{itemize}
+  \item \textbf{Fähigkeitsmodelle.} Jede Partei ist eine Menge von Fähigkeiten. Ein Ziel ist erreicht, wenn eine solche Menge eine feste Bedingung erfüllt. Einsatz für die Trennung der Anbieter und die Verteilung von Zugangsdaten (\leanmod{ApprovedArchitecture}, \leanmod{CredentialPlacement}, \leanmod{QuantumCastle}, \leanmod{AdversaryCases}).
+  \item \textbf{Symbolischer Abschluss.} Gespeicherte und übertragene Formen sind Atome. Horn-Regeln bestimmen, was eine Partei ableitet. Die Berechnung des Abschlusses verwendet ein begrenztes Schrittbudget. Die anschließende Fixpunktprüfung stellt sicher, dass dadurch nichts verloren geht (\leanmod{RestAndExit}).
+  \item \textbf{Zeit- und Zustandsmodelle.} Die Zeit ist eine natürliche Zahl von Tagen (wo angegeben Stunden). Kleine Zustandsautomaten oder boolesche Bedingungen beschreiben die Freigabeschranke, den Fristeintrag, den Widerruf, die Schrittfolge beim Eintritt, die Bindung an die Autoritätsgeneration, den Inhaberzustand bei K, die Geräteregistrierung, die Freigabe der Stufe 2 bei K und die Passwortreihenfolge der Stufe 2 (\leanmod{ReleaseGate}, \leanmod{PresenceRules}, \leanmod{PresenceRecording}, \leanmod{RekeyInterruption}, \leanmod{Level2Generations}, \leanmod{AuthorityState}, \leanmod{DeviceLifecycle}, \leanmod{BeneficiaryIsolation}, \leanmod{Level2Route}, \leanmod{Level2Wait}, \leanmod{PsweOrder}, \leanmod{Level2Machine}).
+  \item \textbf{Zyklusmodelle.} Check-in-Zyklen bilden das Verhalten eines Inhabers (unaufgefordert, auf Erinnerung, nur PWA) gegenüber einem schweigenden oder blockierenden Server ab (\leanmod{SilentServer}, \leanmod{ReleaseRules}).
+\end{itemize}
+
+Bedeutung eines Theorems. Es beschreibt eine Eigenschaft des Modells unter den Annahmen aus Abschnitt 3. Es sagt nichts über den im Betrieb eingesetzten Code aus und trifft keine berechnungstheoretische Aussage. Die Primitive sind ideal.
+
+Nichtvakuosität. Konkrete Zeilen werden mit \code{decide} bewiesen. Einige Module enthalten einen Abschnitt zur Nichtvakuosität mit konkreten Ablaufspuren. Für die Hauptergebnisse formulieren und belegen wir im selben Modell durch einen Beweis die Negation oder ein konkretes Gegenbeispiel zu einer falschen Variante der Aussage, in der eine Voraussetzung oder ein Entwurfselement entfällt (\leanmod{NonVacuity}). Damit ist die Bedeutung des ausgelassenen Elements im Einzelfall bewiesen, nicht die allgemeine Notwendigkeit der Voraussetzung. Wo die genaue Grenze zählt, wird sie als Äquivalenz bewiesen: Ein unaufgefordert handelnder Inhaber verhindert eine Freigabe an Begünstigte genau dann, wenn sein Intervall kürzer als $P + L_K$ ist (\leanq{Baseline}{baseline_spontaneous_iff}). Für den Wurzelschlüssel des Inhabers gilt die strengere Bedingung A8. Im Modell mit Tagen kommen die sechs Erinnerungen genau dann rechtzeitig, wenn der Puffer mindestens 10 Tage beträgt (\leanq{PresenceRules}{reminders_need_ten}).
+
+Axiomprüfung. \code{AxiomCheck.lean} durchläuft jede in einem Modul unter \code{HeritageFormalSecurity} definierte Konstante, überspringt interne Hilfsnamen von Lean und weist jede Konstante zurück, deren transitiver Axiomabschluss andere Axiome als \code{propext}, \code{Classical.choice} und \code{Quot.sound} enthält. Auch eine Quelldatei der Bibliothek, die das Wurzelmodul nicht importiert, wird zurückgewiesen. Kein \code{sorry} wird akzeptiert.
+
+\paragraph{Einsatz von KI-Werkzeugen.} Das hier analysierte Protokoll mit seiner Architektur und Logik ist der Entwurf des Autors. Generative KI-Agenten führten unter seiner Leitung die Analyse durch. Dies umfasst die Modelle, Aussagen und Beweise in Lean 4, die Tests und internen Prüfungen, den Text, die Tabellen und Abbildungen sowie die Literaturrecherche. Die Agenten prüften die Logik des Entwurfs und bewiesen seine Eigenschaften in Lean 4, was der Autor allein nicht hätte leisten können. Der Autor legte Forschungsfrage und Umfang fest, traf die Entscheidungen über Entwurf und Modellierung, entschied über die Aussagen der Arbeit, genehmigte den Text und trägt die volle Verantwortung für seinen Inhalt. Die maschinell geprüften Ergebnisse setzen kein Vertrauen in die KI-Werkzeuge voraus. Der Kern von Lean 4 prüft jeden Beweis, der Build lässt außer \code{propext}, \code{Classical.choice} und \code{Quot.sound} keine Axiome zu, und unabhängige Kerne prüfen den Build erneut (Abschnitt~\ref{sec:11}). Kein Kern prüft, ob jede Lean-Aussage dem englischen Text entspricht und ob die Modelle den Entwurf wiedergeben. KI-Agenten haben diese Übereinstimmung geprüft. Diesen Teil sollten Leser selbst prüfen. Jede Referenz wurde an der Primärquelle überprüft.
+
+\section{Eigenschaften und Ergebnisse}\label{sec:5}
+
+Status: \textbf{Bewiesen} bedeutet im Modell unter den Annahmen aus Abschnitt 3 maschinell geprüft. \textbf{Teilweise} bedeutet, dass ein Teil der Eigenschaft bewiesen ist und der Rest benannt wird. \textbf{Fehlend} bedeutet noch nicht modelliert. Kein Status trifft eine Aussage über den im Betrieb eingesetzten Code.
+
+\subsection{Übersicht}\label{sec:5.1}
+
+Tabelle~\ref{tab:status} nennt den Status jeder Eigenschaft.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Die zwölf Eigenschaften und ihr Status. Jede Kennung verweist auf die zugehörigen Ergebnisse in Abschnitt~\ref{sec:5.2}.}\label{tab:status}
+\begin{tabularx}{\linewidth}{@{}L{0.05\linewidth}L{0.27\linewidth}Y@{}}
+\toprule
+\textbf{ID} & \textbf{Eigenschaft} & \textbf{Status} \\
+\midrule
+\hyperref[res:P01]{P01} & Vertraulichkeit der Inhalte & \stproved{} (symbolisch) \\
+\hyperref[res:P02]{P02} & Trennung bei geteilter Verwahrung & \stproved{}, für den Wurzelschlüssel des Inhabers, solange ein direkter Check-in innerhalb der bei K geltenden Frist liegt (A8, Grenze 7.4) \\
+\hyperref[res:P03]{P03} & Kryptografische Zeitbindung & \stproved{}, unter Q ist G bei K die Zeitbedingung (A4) \\
+\hyperref[res:P04]{P04} & Freigabeberechtigung & \stproved{} für Inhaber, deren direkte Check-ins K rechtzeitig erfasst \\
+\hyperref[res:P05]{P05} & Trennung der Begünstigten & \stproved{} bei ehrlicher Anspruchsbindung, sonst Grenze 7.3 \\
+\hyperref[res:P06]{P06} & Wiederherstellung durch den Inhaber & \stproved{} mit L2W und PSWE (Gegenbeispiel ohne L2W), Wurzelschlüssel des Inhabers wie bei P02 (Grenze 7.4) \\
+\hyperref[res:P07]{P07} & Atomarer Schlüsselwechsel & \stproved{} unter der Rücksetzregel RLB und den Halteregeln, mit einem Beleg für einen erneuten Versuch \\
+\hyperref[res:P08]{P08} & Erneuerung und Widerruf & \stproved{} \\
+\hyperref[res:P09]{P09} & Replay- und Downgrade-Resistenz & \stproved{} \\
+\hyperref[res:P10]{P10} & Lebendigkeit und Verfügbarkeit & \stproved{}, mit zwei Grenzen in der Aussage: E, frühere Inhaber, die schon vor der Fristregel existieren, und S, ein einziges Gerät, das an jemanden mit Passwortkenntnis verloren geht. Dauerhafter Stillstand von drand ist Grenze 7.6 \\
+\hyperref[res:P11]{P11} & Post-Quanten-Sicherheit von \HV{} & \stproved{}, Wurzelschlüssel des Inhabers wie bei P02 \\
+\hyperref[res:P12]{P12} & Abhängigkeit von den Algorithmen & \stproved{} (symbolisch): Die Ergebnisse für ruhende Daten und das Ergebnis für die Burg bei nicht kompromittiertem K gelten für jeden Algorithmus, der die verbleibenden Verträge erfüllt (Abschnitt 8). Die Erfüllung ist durch Literatur belegt oder eine Annahme. Q mit Gitterbruch ist Grenze 7.7 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Ergebnisse nach Eigenschaft}\label{sec:5.2}
+
+\paragraph{P01, Vertraulichkeit der Inhalte.}\phantomsection\label{res:P01}
+Mit CopyH, dem Netz, einer Kopie der Datenbank von K ohne $S_K$, einem erratenen Passwort, sämtlichen abgelaufenen Time-Lock-Runden und Q leitet der Angreifer kein Ziel ab und erhält weder $F_g$ noch einen Anteil B der Begünstigten oder der Stufe 2 (\leanq{Baseline}{baseline_rest_and_exit}, aus \leanq{RestAndExit}{rest_and_exit}, 16 Kombinationen von vier booleschen Bedingungen. Die Empfängerschranke hält, $S_K$ bleibt geheim und es kommt keine rein klassische Versiegelung zum Einsatz). Die Berechnung des Abschlusses beruht auf den nach dem Entwurf formulierten Ableitungsregeln. Ob diese den Entwurf vollständig erfassen, ist eine Modellierungsentscheidung. In \leanmod{RestAndExit} bezeichnet das Atom \code{v} den aus dem Passwort abgeleiteten Hüllenbeitrag, zu unterscheiden vom Prüfwert $v$ des Geräts. Mit $F_g$ genügt dieser Beitrag oder ein offener Anteil A der Stufe 2 für den Wurzelschlüssel des Inhabers (\lean{owner_root_fg_v}, \lean{owner_root_fg_shareA}). Ein Anteil B eines Begünstigten mit offenem Anteil A liefert über den Schlüssel des Begünstigten den Paketschlüssel. Vor der Runde liefert dieser Anteil B allein den Schlüssel des Begünstigten nicht (\lean{share_b_ben}). Dies sind hinreichende Kombinationen und konkrete Negativfälle (\lean{fg_alone}, \lean{password_alone}), keine Klassifikation aller minimalen Kompromittierungsmengen. Im Modell mit einem Paket öffnet der Schlüssel eines Begünstigten dessen Pakete und nichts vom Inhaber (\lean{ben_key_scope}, die Trennung der Begünstigten behandelt P05). Im genannten Fall liefert eine Kopie der Datenbank von K ohne $S_K$ den Wurzelschlüssel des Inhabers nicht (\lean{storage_key_needed}).
+Die Reduktion auf Standardannahmen und die Prüfung aller Ableitungsbezeichnungen bleiben offen. Wir prüften die beiden Passwortbezeichnungen in Abschnitt~\ref{sec:9.1}.
+
+\paragraph{P02, Trennung bei geteilter Verwahrung.}\phantomsection\label{res:P02}
+Bei einem nativen Client, dessen Code der Anbieter nicht ändern kann, erreicht kein einzelner Anbieter über die modellierten Serverwege einen Wurzelschlüssel des Inhabers (\leanq{ApprovedArchitecture}{architecture_claim1}, \leanq{DecryptionCapabilities}{no_single_provider}). Dabei gelten die Betriebsbedingungen dieses Theorems: keine Altzeilen, kein Betreiberspeicher, H ohne die Laufzeitumgebung von K und die Trennung der Zugangsdaten OP1 und OP2. P01 und P05 behandeln den Inhalt und die Schlüssel der Begünstigten. Ein Standort erreicht einen Wurzelschlüssel nur, wenn er Clientcode ändern kann oder die Zeilen von H zusammen mit der Laufzeitumgebung von K oder mit SQL und Geheimnissen von K besitzt (\leanq{CredentialPlacement}{reaches_iff}). Gegen ein kompromittiertes H mit CopyH hält jeder Fall ohne kompromittiertes K klassisch und unter Q für einen Inhaber der nativen App, der nie eine von H veränderte PWA entsperrt (\leanq{Baseline}{baseline_castle}). Die Burg umfasst die Freigabe der Stufe 2 bei K nicht. Die zusammengesetzte Erreichbarkeit von \HV{} ergänzt sie als Weg für ein kompromittiertes H (\leandef{Baseline.reachBaseline}). Unter A8, also insbesondere ohne früheren Wurzelschlüssel oder freigegebenen Anteil B der Stufe 2 bei H und mit direktem Check-in innerhalb der bei K geltenden Frist, erreicht kein Weg des Modells den Wurzelschlüssel des Inhabers oder einen Schlüssel eines Begünstigten vor fälliger Freigabe, klassisch und unter Q (\leanq{Baseline}{baseline_owner_root}). Außerhalb der Burg bleibt H nur Stufe 2 (\lean{baseline_h_only_level2}). Dass die Wege des Modells alle Wege des Entwurfs erfassen, ist eine Modellierungsentscheidung. Außerhalb dieser Zeit gilt Grenze 7.4.
+Minimale Kompromittierungsmengen, explizit (\leanmod{MinimalSets}), für einen lebenden Inhaber mit Check-ins aus einer nativen App über alle Kombinationen aus Host von H, Kopie der Datenbank von H, K-Seite, Pfadkontrolle, Q, erratenem Passwort und abgelaufenen Runden für Anteil A: Der Wurzelschlüssel des Inhabers oder ein Schlüssel eines Begünstigten vor fälliger Freigabe ist genau dann erreichbar, wenn der Angreifer die Daten von H (Host oder Kopie) und die K-Seite besitzt und dazu ein richtig geratener Wert, Q oder eine abgelaufene Runde kommt (\leanq{MinimalSets}{baseline_reach_iff}). Laut Entwurf hält K $F_g$ und jeden Anteil B. Keine einzelne Kompromittierung erreicht eines der Ziele (\lean{no_single_compromise}, \lean{k_alone}, \lean{h_alone}). Die minimalen Mengen sind \{Host von H, K\} und \{Kopie der Datenbank von H, K\} (\lean{pair_host_k}, \lean{pair_copy_k}, \lean{pairs_minimal}). Selbst sie benötigen noch einen Ratetreffer, Q oder Zeit (\lean{pair_needs_more}). Der Weg über Stufe 2 aus 7.4 und die Grenzen 7.2 und 7.3 liegen außerhalb dieses Modells.
+
+\paragraph{P03, kryptografische Zeitbindung.}\phantomsection\label{res:P03}
+Klassisch bleibt ein Anteil A bis zu seiner Runde verschlossen. Unter Q öffnet sich jede Runde sofort (\leanq{ReleaseGate}{q_today_open}). Dasselbe gelingt einer Gruppe von drand-Betreibern, die den Schwellenwert erreicht (\leanmod{Availability}, siehe unten). In \HV{} hält unter Q als Zeitbedingung G bei K, nicht der Time-Lock: keine Freigabe, solange ein von K bereits erfasster Check-in im Fenster liegt (\leanq{ReleaseGate}{gateG_live_owner}, mit Fenster $P + L_K$ aus \leandef{PresenceRules.gOpen}). Dies beruht auf A4.
+Die drand-Schwelle, formal: Eine kolludierende Gruppe ab dem Schwellenwert öffnet wie Q jede Runde für Anteil A. Das eröffnet keinen zusätzlichen Weg. Mit einer weiteren einzelnen Kompromittierung erreicht der Angreifer bei lebendem Inhaber mit Check-ins aus einer nativen App über die Wege von \leanmod{MinimalSets}, die Stufe 2 auslassen, weder den Wurzelschlüssel des Inhabers noch vor fälliger Freigabe einen Schlüssel eines Begünstigten (\leanq{Availability}{drand_collusion_plus_single}). Für den Wurzelschlüssel des Inhabers kommt bei Stufe 2 wie in P02 die Bedingung A8 zum direkten Check-in hinzu. G hält bei sämtlichen offenen Time-Locks (\lean{g_holds_with_open_timelock}). Ein Stillstand von drand betrifft die Verfügbarkeit (P10).
+
+\paragraph{P04, Freigabeberechtigung.}\phantomsection\label{res:P04}
+Gegen ein kompromittiertes H bleibt ein Inhaber der nativen App in beiden Modi geschützt (H schweigt oder verweigert Check-ins), klassisch und unter Q, ob er unaufgefordert in kürzeren Abständen als seiner Frist eincheckt oder auf eine Erinnerung reagiert (\leanq{Baseline}{baseline_release_native}, \leanq{PresenceRules}{release_native}), sofern K sein D rechtzeitig erfasst. Das Netz kann D verwerfen, der Verzögerungshinweis informiert lediglich den Inhaber. H kann D sonst nicht aufhalten. K akzeptiert D allein aufgrund des Gerätenachweises. Ein H, das auch die Anmeldung des Inhabers verweigert, entspricht daher einem H, das Check-ins verweigert (\leanq{CheckInGate}{device_only_deny_is_block}, \lean{device_only_release_native}). H besitzt keinen Geräteschlüssel und kann K nicht dazu bringen, ein D zu erfassen (\lean{server_never_records}). Bei unaufgeforderten Check-ins lautet die genaue Bedingung gegen eine Freigabe: ein Intervall kürzer als $P + L_K$ (\lean{baseline_spontaneous_iff}). Für den Wurzelschlüssel des Inhabers erfordert A8 einen direkten Check-in innerhalb von $P$ (P06). Das Zyklusmodell prüft einen Inhaber im ersten Zyklus und, falls H blockiert und der Inhaber geschützt bleibt, einen Folgezyklus allein auf Grundlage von D. Jede Erinnerung von L, einschließlich der Tage der Erinnerungsfolge, kommt vor der Öffnung bei K. Dies gilt auch in Stunden bei beliebiger Empfangsstunde, festem Zeitversatz und nichtnegativer Verzögerung unter 120 Stunden, alles in ganzen Stunden, für $P$ von mindestens 15 (\lean{every_reminder_in_time}, \lean{reminders_in_hours}). Im Modell in Tagen benötigen die Erinnerungen einen nominellen Puffer von 10 Tagen (\lean{reminders_need_ten}, P10). Der Beweis in Stunden verwendet die geltenden 16 Tage aus der Erinnerungsfolge von H. Die Planung auf einem ausgeschalteten Gerät, ein Zeitzonenwechsel, die Zustellung der Benachrichtigung und die Reaktion des Inhabers liegen außerhalb des Beweises. H kann die Frist nicht ändern, eine veraltete Änderung wird abgewiesen, und ein Gerät übernimmt nie eine ältere Frist (\lean{server_cannot_change}, \lean{stale_change_refused}, \lean{seq_monotone}, \lean{adopt_never_back}). Der direkte Check-in wird erfasst, während H verzögert. Jeder Eintritt beginnt mit der Anwesenheitsgeste, gefolgt von D und dann dem Teil bei H (\leanq{PresenceRecording}{ordered_checkin_recorded}). Bei der früheren Reihenfolge mit einem Lesezugriff auf H zu Beginn geht er verloren (\lean{read_before_prompt_loses}). Unter dem Freigabefenster von G führt ein zwischen Beginn und Commit von K erfasster Check-in zur Ablehnung des Commits, wenn dieser ins neue Fenster fällt (\lean{checkin_between_refuses_commit}). Solange die Uhr von K hinter dem zuletzt erfassten Zeitpunkt liegt, werden beide abgelehnt (\lean{clock_below_mark}). Ohne Frist bei K öffnet der Standardwert von 30 Tagen eine Freigabe nie früher als eine Frist von höchstens 30 Tagen (\lean{default_not_earlier}). Der Grund für diese Komponenten: Ohne sie bewirkt H die Abwesenheit des Inhabers (\leanq{ReleaseGate}{h_forces_absence}), und ein schweigendes H setzt einen direkten Check-in allein außer Kraft (\leanq{SilentServer}{silent_defeats_o1}). Benötigte D einen Anmeldenachweis eines von H kontrollierten Dienstes, erhielte ein H, das ihn verweigert, am Ende des Fensters die Werte, während der Inhaber eincheckt (\leanq{CheckInGate}{credential_deny_releases}).
+G gilt für jede Zugangsgewährung an Begünstigte, ob benanntes oder Standardpostfach, nie für Leases, die Wiederherstellung der Stufe 2 oder eigene Operationen des Inhabers (\leanq{AuthorityState}{grant_scope_every_grant}, \lean{grant_scope_owner_not_gated}). Eine Ablehnung erhält den Anspruch (\lean{claim_retry_keeps_claim}). Bei unveränderter Öffnungszeit $e$ spätestens zum Fristende besteht ein erneuter Versuch zu $e$ die Prüfung durch G allein (\lean{claim_retry_completes}). Für einen gültigen Anspruch mit endlicher Frist $d$ sei $t$ die Schrankenprüfung und $u\geq t$ die letzte Fristprüfung. Beide Zeitprüfungen gelingen genau dann, wenn $e\leq t\leq u<d$ (\lean{claim_retry_window}). Bei $u=d$ scheitert die Fristprüfung.
+
+Tabelle~\ref{tab:assumptions} unterscheidet diese Prüfungen von der Entscheidung des Antragstellers, es erneut zu versuchen. Zum Fristeintrag (\leanmod{FirstPeriod}): D erfasst nur die Anwesenheit und schreibt nie eine Frist (\lean{first_period_presence_recorded}). Eine Frist erreicht K nur über eine Friständerung durch den Inhaber, die ein registriertes, aktives Gerät mit der aktuellen Sequenznummer von K signiert und die H zulässt. Bei leerem K ist dies die erste Frist (\lean{first_period_owner_change}). Ohne Zulassung durch H wird keine Frist geschrieben, auch die erste nicht (\lean{first_period_needs_admission}). Weder H noch ein Gerät, das nicht zugleich registriert und aktiv ist, kann eine Frist schreiben (\lean{first_period_server_cannot_set}, \lean{first_period_inactive_cannot_set}). Bei zwei Geräten, die gleichzeitig eine erste Änderung versuchen, behält K die erste und lehnt die zweite mit veralteter Nummer ab (\lean{first_period_first_wins}). Bis zu einer zugelassenen Änderung hält K keine Frist und beide Fenster verwenden den Standardwert von 30 Tagen (\lean{first_period_default_until_change}). H kann die Zulassung verweigern. Dann bleibt es beim Wert von K oder beim Standardwert, und die App zeigt den Wert von K an. H kann keine Frist schreiben.
+
+\paragraph{P05, Trennung der Begünstigten.}\phantomsection\label{res:P05}
+Jede Paketzuordnung erhält je Freigabegeneration einen neuen Schlüssel für den Begünstigten. Aktuell bedeutet hier die für die Gewährung ausgewählte Generation. Während der Übergabe kann K sowohl den veröffentlichten Satz als auch einen Nachfolger halten (A1). Sobald K veröffentlicht, behält es keinen Anteil B unterhalb dieser Generation (\leanq{ReleasePublication}{retired_below_pub}). Bei erneuter Prüfung der aktuellen Autorisierung von H beim Commit der Gewährung bleibt ein zurückgezogenes Paket gesperrt (\lean{withdrawn_never_released}). K versiegelt jede Gewährung für den an die Anspruchssitzung gebundenen Empfängerschlüssel (\leanq{GrantSuite}{grant_bound_to_current_key}). Bei ehrlicher Bindung ist jedes von einem Begünstigten gelesene Paket ihm zugeordnet, in der aktuellen Generation und freigegeben (\leanq{BeneficiaryIsolation}{isolation}), und jedes solche Paket ist in seiner Lesemenge enthalten (\lean{delivered}). Die tatsächliche Zustellung und der Chiffretext sind weitere Schritte. Die Gewährungsregel prüft die Suite und die Bindung an den aktuellen Schlüssel. Unabhängig von der Bindung werden weder ein nicht freigegebenes Paket noch die Hülle einer früheren Generation gelesen (\lean{unreleased_never_read}, \lean{old_generation_never_read}). Ein kompromittiertes H, das jeden fälligen Anspruch an den eigenen Schlüssel bindet, liest genau die freigegebenen Pakete der aktuellen Generation (\lean{diversion_scope}). Dies ist Grenze 7.3, zeitlich begrenzt durch G.
+Offen bleibt nur A7, die ausgewiesene Grenze 7.3, keine Beweispflicht. Das Modell nimmt eine Freigabe je Abwesenheit des Inhabers an. Teilweise Freigaben nach Paket sind nicht modelliert.
+
+\paragraph{P06, Wiederherstellung durch den Inhaber.}\phantomsection\label{res:P06}
+Anteile der Stufe 2 bleiben über Schlüsselwechsel mit neuem Wurzelschlüssel hinweg wiederherstellbar (\leanq{Level2Generations}{fresh_rekey_current_recovery}, \lean{recover_shareA}). Vor seiner Runde liefert der klassische Time-Lock des Modells nichts (\lean{before_round_nothing}).
+Gegenbeispiel ohne A8. Im Entwurf vor Heritage 1.0 gibt K Anteil B der Stufe 2 auf das Zugriffstoken des Inhabers, die Rücklesedaten von H und einen Nachweis des Zielschlüssels selbst hin frei, ohne eigene Zeitbedingung, Ticket eines registrierten Geräts oder eigenes Veto. G gilt nicht für Stufe 2. Das Token begrenzt ein kompromittiertes H nicht. K selbst leitet das Bearer-Token des Inhabers bei jedem Live-Rücklesen an H weiter. Anteil A der Stufe 2 wird einmal je Schlüsselgeneration geschrieben und für etwa ein Intervall im Voraus zeitgesperrt. H öffnet ihn daher ein Intervall nach dem letzten Schlüsselwechsel. Das Modell gibt H das Token zu jedem Zeitpunkt, eine Folgerung aus dem Code, kein Test. Ein kompromittiertes H erreicht dann den Wurzelschlüssel des Inhabers klassisch ab einem Intervall nach dem letzten Schlüsselwechsel unabhängig von den Check-ins des Inhabers, unter Q sofort (\leanq{Level2Route}{h_reaches_root}, \lean{h_reaches_root_q}, mit Zeit \leanq{Level2Wait}{today_after_lock}, \lean{today_q}). Der Befund wurde im Code bestätigt. Deshalb ergänzt \HV{} L2W. Eine Zeitbedingung bei K nach Art von G für Gewährungen würde diesen Weg bei einem Inhaber sperren, dessen direkte Check-ins K erreichen (\lean{k_gate_blocks_live}), um den Preis einer Wartezeit für einen Inhaber, der alle Geräte verloren hat (\lean{k_gate_honest_after_window}).
+
+Die Wartezeit der Stufe 2 (L2W) von \HV{}: K verweigert Stufe 2, bis seine Uhr $T_K = \mathit{base}_K + W_2$ erreicht. $\mathit{base}_K$ ist der späteste von drei Zeitpunkten, die K selbst erfasst: letzter direkter Check-in, letzter Commit einer Freigabegeneration (auch die Zeitquelle von G) und letzte bei K erfasste Aktivierung einer Schlüsselgeneration des Inhabers, selbst bei späterer Rücknahme. Eine Rücknahme zieht $T_K$ daher nie vor (\leandef{Level2Wait.baseK}, eine Formel im Entwurf. Das Modell übernimmt diesen Zeitpunkt als Parameter, die Verbindung zur Rotationsspur liegt außerhalb des Rotationsmodells). $W_2$ ist die bei K geltende Frist: das Intervall des Inhabers von 15, 30, 60 oder 90 Tagen, sobald K eine zugelassene Änderung erfasst hat, und 30 Tage, solange keine vorliegt (\lean{no_period_wait}, \leanq{PresenceRecording}{default_not_earlier}, \leanq{FirstPeriod}{first_period_default_until_change}). Die Fälligkeit M von Anteil A der Stufe 2 ist ein eigener Termin. Die App legt ihn bei der Vorbereitung einer Schlüsselgeneration fest, ein Check-in schreibt ihn nicht neu, und K liest ihn nicht. Klassisch erreicht ein kompromittiertes H den Wurzelschlüssel genau ab dem späteren Zeitpunkt von M und $T_K$, unter Q genau ab $T_K$ (\lean{root_iff}, \lean{root_q_iff}). Der Aktivierungsterm hält $T_K$ frühestens bei Aktivierung + $W_2$, sodass M nur zusätzliche Wartezeit bewirkt, wenn es später liegt, etwa nach einer Fristverkürzung durch den Inhaber (\lean{m_no_extra_wait}). Er sperrt den Weg auch für $W_2$ nach der Aktivierung bei Inhabern, deren Geräte noch keinen Check-in durchgeführt haben (\lean{wait_after_activation_closes}). Ein direkter Check-in innerhalb von $W_2$ sperrt den Weg klassisch und unter Q (\leanq{Level2Wait}{wait_recent_d_closes}, \lean{wait_punctual}). H kann ihn nicht von K fernhalten, denn K akzeptiert D allein aufgrund des Gerätenachweises (\leanq{CheckInGate}{device_only_root_closed}). Vor M sperrt Anteil A den Weg nur klassisch (\lean{shareA_closed_before_maturity}). Ein späterer Eintrag, selbst ein unter Q ohne hybride Geräteschlüssel gefälschter, bewirkt nur eine Verzögerung (\lean{later_d_never_opens}). Sobald die Uhr von K $T_K$ erreicht, berechnet anhand der vollständigen Basis $\mathit{base}_K$ und nicht allein ab dem letzten direkten Check-in, erreicht ein kompromittiertes H den Wurzelschlüssel, klassisch sobald auch Anteil A offen ist, unter Q sofort (\lean{wait_reachable_after}, \lean{wait_reachable_after_q}). Mit der Burg kombiniert: \leanq{Baseline}{baseline_owner_root}. Der Entwurf wählt die kürzeste Wartezeit. Ein verspäteter Inhaber innerhalb der Erinnerungsfolge ist daher bei noch geschlossenem G während des Teils der Folge ab $T_K$ gefährdet, klassisch erst bei offenem Anteil A. Folgt auf den direkten Check-in kein späterer Term von $\mathit{base}_K$ und öffnet sich Anteil A spätestens zur Fälligkeit, reicht dieser Teil von der Fälligkeit bis zum verspäteten Check-in (\lean{wait_late_owner_exposed}, \leanq{Baseline}{baseline_level2_late_limit}): Grenze 7.4. Die Variante mit hinzugerechneter Erinnerungsfolge, die diesen Abschnitt schließen würde (\lean{var_same_as_g}, \lean{var_late_owner_safe}), wurde verworfen. Eine Bestätigung allein durch H verschiebt keinen Eintrag bei K. Erfasst K weder ein neues D noch einen Commit einer Freigabegeneration, eine Aktivierung oder eine Frist, bleibt das frühere $T_K$ bestehen. Erfasst K eine andere Frist, wird $T_K$ aus derselben Basis $\mathit{base}_K$ mit der neuen Frist neu berechnet. Ein von K erfasster Commit einer Freigabegeneration verschiebt $\mathit{base}_K$ auch ohne D. Erfasst K kein D, zeigt die App eine eigene Meldung an (Verzögerungshinweis). Die Erinnerungen L gehen vom Beleg von K aus und behalten die Fälligkeit bei K bei. Zwei kommen vor der ab dem erfassten Check-in berechneten Fälligkeit. Weitere können vor $T_K$ kommen, wenn ein späterer Term von $\mathit{base}_K$ diesen Zeitpunkt verschiebt (\lean{wait_reminders_before}). Ohne späteren Term von $\mathit{base}_K$ und bei spätestens zur Fälligkeit offenem Anteil A glaubt ein Inhaber, dessen späteren Check-in nur H bestätigt hat, rechtzeitig zu sein, während Stufe 2 offen ist (\lean{lost_d_gap_wait}).
+
+Der Passwortaustausch (PSWE) von \HV{}: Stufe 2 ändert das Anmeldepasswort im Authentifizierungsschritt des Generationszyklus bei K, nach Freigabe von Anteil B und Vorbereitung der Kandidatengeneration und vor Aktivierung. Endet ein Versuch vor diesem Schritt, bleibt das Anmeldepasswort unverändert. Kein Client hüllt den gespeicherten $K_{\mathrm{owner}}$ mit einem Passwort neu ein, das nur die Anmeldung akzeptiert. Modell (\leanmod{PsweOrder}): Anmeldepasswort und Hüllenpasswort der aktiven Generation. Weichen sie voneinander ab, liegt für den Inhaber ein gespaltener Zustand vor. Bei der früheren Reihenfolge bewirkt ein Ende zwischen Änderung der Anmeldung und Aktivierung eine Spaltung (\lean{today_split}). Bei der PSWE-Reihenfolge mit Journaleintrag vor dem Anmeldeaufruf, Wiederaufnahme mit Ergebnisprüfung und Aktivierung erst nach \code{AUTH_COMMITTED} hinterlässt in der modellierten Folge, in der die Wiederaufnahme vor jedem Abschluss läuft, weder ein Unterbrechungspunkt noch ein Ergebnis des Anmeldeaufrufs eine Spaltung (\lean{pswe_no_split}). Ein Ende vor der Markierung lässt beide Passwörter unverändert (\lean{pswe_end_before_auth}). Ab der Markierung endet der Versuch mit Aktivierung unter dem neuen Passwort oder mit unveränderten Passwörtern (\lean{pswe_after_auth}). In jedem Fall öffnet das eigene Passwort des Inhabers den Tresor (\lean{pswe_owner_opens}). Ein zugelassener Schlüsselwechsel der Stufe 1 beginnt mit dem Kandidaten und lässt die Freigabe der Stufe 2 aus. Unter denselben Journal- und Wiederaufnahmeregeln ergibt jedes Präfix nach Wiederaufnahme denselben Passwortzustand wie das entsprechende, um einen Schritt längere Präfix der Stufe 2. Die Passwörter stimmen überein und das Passwort des Inhabers öffnet den Tresor (\lean{pswe_level1}). Das Modell setzt voraus, dass Gerät und Sitzung für die Wiederaufnahme verfügbar sind.
+
+Ohne erneuten Abgleich kann jeder, der die E-Mail des Inhabers kontrolliert, außerhalb der Reihenfolge ein Anmeldepasswort setzen und den Zustand des Inhabers spalten (\lean{outside_split}, ein ausgewiesener Restfall des Anmeldedienstes). Allein diese Änderung der Anmeldung lässt den Tresor selbst auf einem registrierten Gerät verschlossen (\lean{no_realign_vault_closed}). Ein erneuter Abgleich vom gespeicherten Schlüssel aus hätte ihn geöffnet (\lean{stored_key_realign_opens}). Das Modell erfasst den Heritage-Client, der für einen Versuch die Reihenfolge einhält. Ein fehlgeschlagener Anmeldeaufruf wird im Modell der Stufe 2 nach Fristablauf nicht wiederholt.
+
+Abschluss von PSWE auf Stufe 2. Nach Fristablauf bleibt der Kandidat höchstens bis zur Aktivierung durch K offen. Vor Aktivierung schließt K ihn unter der Inhabersperre endgültig, ob offen oder aus Sicherheitsgründen angehalten, beim ersten der folgenden Ereignisse: eine von G akzeptierte Gewährung an einen Begünstigten, eine von L2W akzeptierte Stufe 2, eine Schlüsseloperation des Inhabers oder ein nachgewiesenes negatives Ergebnis vom Gerät des Versuchs, solange K noch kein \code{AUTH_COMMITTED} erfasst hat. Bei endgültigem Abschluss vor Aktivierung stellt K den aktiven Kopf der unveränderten Generation wieder her. Nach Fristablauf kann eine Schlüsseloperation des Inhabers diesen Abschluss auslösen, wenn sie zur ursprünglichen Bindung passt und die aktive Generation unverändert ist. K erfasst \code{AUTH_COMMITTED} nur bei nachgewiesenem positivem Ergebnis: Auf dem Gerät des Versuchs besteht ein eingegebenes Passwort die lokale Prüfung des Versuchs und liefert anschließend die Anmeldesitzung des neuen Passworts. Das positive Ergebnis und die Aktivierung sind an diese Sitzung gebunden. K erfasst das positive Ergebnis und die Aktivierung in einer Transaktion. Ab dem Aktivierungsbeleg von K stellt H den Kandidaten ohne das Gerät des Versuchs fertig, fragt bei jedem Schritt K und hält bei einer Rücknahme durch K an. Das Modell erlaubt die Rücknahme nach Aktivierung, bis K die Datenbankumstellung erfasst (P07). In der Implementierung kann ein anderer von K zugelassener und bestätigter Antrag der Stufe 2 diese Rücknahme vor der Umstellung bei H auslösen. K widerruft dann das vorläufige Ziel (P08). Vor der Markierung endet ein Versuch bei Fristablauf mit unveränderten Passwörtern. Modell (\leanmod{PsweClosure}): Ein Abschlussereignis außer der Annahme eines neuen Antrags (eine vom Gerät des Versuchs signierte Ablehnung, eine Schlüsseloperation oder eine fällige Verteilung) lässt die Liste der freigegebenen Anteile B der Stufe 2 unverändert (\lean{closure_no_release}). Eine neue Antragsannahme ab Erreichen sowohl des Fristendes als auch von $T_K$ schließt den alten Kandidaten und erhält eine eigene Freigabe (\lean{decided_intake_ends_block}). Bei ehrlichem H, das die Anwesenheit des Wiederherstellungsantrags bei K aktiviert, erfolgt jede Zustellung zu einem Zeitpunkt, den G unter Anrechnung dieser Anwesenheit für fällig hält (\lean{deliv_after_due}). G selbst enthält keinen Anwesenheitsterm. Gegen ein kompromittiertes H gilt daher wie ohne Kandidaten allein die Schranke G (\lean{deliv_after_g_compromised}). Ein Verteilungsereignis vor \code{dueAt}, eine Antragsannahme vor $T_K$ oder eine Ablehnung oder Schlüsseloperation vor Fristablauf lässt den Zustand unverändert (\lean{early_events_inert}). Eine neue Passwortanmeldung ist kein positives Ergebnis. Blieb die Änderung der Anmeldung wirkungslos, gelingt die Anmeldung mit dem alten Passwort, und der Kandidat würde daraufhin aktiviert (\lean{amr_reverse_split}). Hätte ein positives Ergebnis Vorrang, würde ein Versuch bei Geräteverlust nach dem positiven Ergebnis ohne zeitliche Grenze blockieren (\lean{asWritten_unbounded_positive}). Mit der Aktivierung als Trennpunkt beendet die erste nach Fristablauf fällige Verteilung jeden noch nicht aktivierten Kandidaten mit oder ohne positives Ergebnis, ebenso eine neue Stufe 2 ab $T_K$ (\lean{decided_due_ends_block}, \lean{decided_intake_ends_block}, \lean{decided_closes_after_positive}). Der Restablauf endet dann ohne das Gerät, mit neuem Passwort bei Auth und Hülle (\lean{pswe_tail_device_free}). Ein zuerst eintretendes Abschlussereignis hinterlässt eine Vorwärtsspaltung beim Inhaber. Der Restablauf ändert dann nichts mehr (\lean{pswe_tail_rollback_race}, \lean{pswe_tail_stops_after_rollback}). Auch ein aus Sicherheitsgründen angehaltener Kandidat mit verlorenem Gerät würde ohne zeitliche Grenze blockieren (\lean{asWritten_unbounded_hold}). Er schließt bei der ersten nach Fristablauf fälligen Verteilung (\lean{decided_hold_closes}). Das nachgewiesene negative Ergebnis wird abgewiesen, sobald K das positive besitzt (\lean{decided_negative_before_pos}). Bei gebundenem positivem Ergebnis tritt auf keiner Spur eine Rückwärtsspaltung beim Inhaber ein (\lean{bound_no_reverse_split}). Zeitablauf allein beendet nichts. Wird eine fällige Verteilung nach Erreichen oder bei Erreichen sowohl des Fristendes als auch von G verarbeitet, bleibt der Kandidat mit neuem Passwort fertiggestellt oder geschlossen zurück (\lean{decided_bound_both_directions}). In der angegebenen Spur mit spätem Neustart, in der positives Ergebnis und Aktivierung die Sitzung ihrer eigenen Anmeldung nutzen, macht ein Neustart nach Fristablauf aus einem echten positiven Ergebnis keinen Abschluss (\lean{decided_late_restart}). Das betrifft eine Spur und ist kein allgemeines Ergebnis. Das Modell stellt die Rücknahme durch K als Abschluss und die geräteunabhängige Fertigstellung als ein Ereignis dar. Die Transaktionsgrenze bei K ergibt sich aus der Lektüre der Implementierung. Ein Abschluss nach wirksamer Änderung der Anmeldung hinterlässt beim Inhaber eine Vorwärtsspaltung: Anmeldung mit neuem Passwort, Hülle mit altem. Eine neue Stufe 2 kann ab $T_K$ beginnen (\lean{closed_recoverable}). Dass deren Fertigstellung beide Passwörter neu setzt, ist eine Erwartung aus dem Entwurf anhand der PSWE-Reihenfolge des neuen Versuchs mit dem dann geltenden $T_K$, kein Ergebnis. Dieses Lemma beweist es nicht. Dies ist ein ausgewiesener Restfall.
+
+Beide Komponenten zusammen (\leanmod{Level2Machine}): der Weg der Stufe 2 als ein Zustandsautomat, dessen Ereignisse (Identitätsbestätigung, Freigabe bei K, Öffnen von Anteil A durch den Client, Kandidat, Journalmarkierung, Anmeldeaufruf, Aktivierung, Stopplink, Ablauf, Sicherheitshalt, Abschluss durch K) der Angreifer in beliebiger Reihenfolge und zu beliebigen Zeiten ansetzt. Vertrauen genießen nur die Schutzbedingungen von K und des Heritage-Clients. Für den Abschluss selbst gelten die Schutzbedingungen von \leanmod{PsweClosure}. Dieser Automat lässt den Abschluss jederzeit nach Markierung und vor Aktivierung zu, eine Überapproximation. Die Schutzbedingungen des Abschlusses werden in \leanmod{PsweClosure} unter der Annahme eines ehrlichen Auth-Dienstes geprüft. Auf jeder Spur gilt: K gibt Anteil B frühestens bei $T_K$ frei, ohne M zu lesen (\lean{release_after_tk}). Anteil A öffnet sich in der Spur erst nach dem Freigabeereignis, klassisch frühestens bei M (\lean{open_after_m}). Ein Kandidat, der den Wurzelschlüssel benötigt, hat beides (\lean{candidate_needs_both}). Ein beendeter Versuch lässt beide Passwörter unverändert und den Kandidaten nicht aktiviert (\lean{ended_not_split}). Eine Spaltung beim Inhaber tritt nur zwischen Anmeldeaufruf und Aktivierung oder nach einem auf eine Anmeldeänderung folgenden Abschluss auf (\lean{split_only_authDone}). Weder Stopp noch Ablauf noch Halt beenden den Zustand zwischen Anmeldeaufruf und Aktivierung. Die Aktivierung führt die Passwörter zusammen (\lean{authDone_no_end}). K schließt nur nach der Markierung und vor der Aktivierung, und ein geschlossener Kandidat wird nie aktiviert (\lean{close_before_activation}, \lean{closed_never_activated}). Sobald Anteil B freigegeben ist, wird der Stopplink abgewiesen (\lean{stop_refused_after_release}). Die Identitätsprüfungen und das Wartefenster von H zählen nicht als Barrieren.
+
+\paragraph{P07, atomarer Schlüsselwechsel.}\phantomsection\label{res:P07}
+Wird die Aktivierung beim Schlüsselwechsel des Inhabers auf einen nutzbaren Speicher angewandt, bleibt dieser nutzbar (\leanq{RekeyInterruption}{activateFixed_usable}). Von jedem nutzbaren Speicher aus erhält jede endliche Schrittfolge in beliebiger Reihenfolge, mit beliebigen Indizes und an beliebiger Stelle unterbrochen die Nutzbarkeit (\lean{runFixed_usable}, \lean{runFixed_prefix_usable}). Mit den beiden Commit-Punkten von \HV{}, der Aktivierung durch K und der Datenbankumstellung, sowie der Rücksetzregel (RLB) gilt: K erfasst die Datenbankumstellung mit seinem signierten Beleg in einem Schritt. Die Datenbankumstellung, die diesen Beleg verbraucht, ist ein eigener Schritt. Der Beleg kann vor Anwendung verloren gehen. Solange eine Rotation aussteht, akzeptiert Stufe 2 bei K die aktive Generation sowie nach der Aktivierung durch K und vor dessen Beleg die durch die Aktivierung abgelöste Generation. Sobald der Beleg vorliegt, lehnt K die abgelöste Generation ab und gibt den Beleg zurück. Der Client reserviert die von der Datenbank als aktuell gemeldete Generation. Jede Spur vom Start aus, mit beliebig vielen wiederholten oder verschachtelten Rotationen, mit veralteten oder konkurrierenden Generationsnummern, an beliebiger Stelle unterbrochen oder abgebrochen, lässt Stufe 2 nutzbar: sofort oder nach Ablehnung durch K mit Beleg und Umstellung der Datenbank (\leanq{RekeyCommit}{rekey_commit_usable}). Zwischen Rotationen stimmen beide Speicher über die aktuelle Generation überein (\lean{rekey_commit_agree}). Aus jedem erreichbaren Zustand gibt der ununterbrochene Versuch der Stufe 2 im Modell mit höchstens dieser einen Wiederholung Anteil B der Stufe 2 genau einmal frei und beendet jede ausstehende Rotation mit beiden Speichern auf derselben Generation (\lean{rekey_commit_level2}, \lean{level2_ends_rotation}). Die Ablehnung kann bei der Reservierung erfolgen, solange die Datenbank noch die vorige Generation nennt, oder beim Commit einer früheren Reservierung dafür. In beiden Fällen gibt K den Beleg zurück, ohne Anteil B freizugeben. Die aufeinanderfolgenden Schritte Beleg anwenden, aktive Generation reservieren und Commit ausführen bewirken eine einmalige Freigabe und beenden die Rotation mit beiden Speichern auf dieser Generation (\lean{rekey_receipt_retry}). Beim Commit entscheidet K allein nach eigenen Einträgen, ohne Aussage von H. Vor der Aktivierung durch K bricht es die Rotation ab. Bei abgelöster Generation ohne Beleg setzt es zurück (K kehrt zu dieser Generation zurück, der Kandidat entfällt, die Datenbank behält ihre aktuelle Generation und K stellt für diese Rotation keinen Beleg aus). Bei abgelöster Generation mit Beleg lehnt es unter Rückgabe des Belegs ab. Bei aktiver Generation mit Beleg stellt es die Rotation fertig. Sobald der Beleg vorliegt, bringt kein Commit K zu einer anderen Generation zurück (\lean{no_rollback_after_receipt}). Eine Rücknahme nach dem Beleg bei zwischen der Reservierung der Stufe 2 und dem Commit von K umgestellter Datenbank ließe Stufe 2 unbrauchbar zurück (\lean{rollback_needs_receipt_check}). Das Modell setzt außerdem voraus, dass bei K je Inhaber nur eine Rotation gleichzeitig läuft und je Rotation die nächste Generation einmal aktiviert wird, dass die Datenbank nach Aktivierung durch K ihren Kandidaten weder fallen lässt noch ersetzt (ihre Saga läuft nur vorwärts, jeder Übergang mit Beleg von K) und dass der Client den Beleg anfordert, sobald der Kandidat seinen Anteil A hält (Beleganforderung). Pakethinterlegungen folgen einem neuen Wurzelschlüssel (\leanq{PackageEscrows}{rekey_escrow_root}, \lean{rekey_old_root_opens_nothing}).
+Sicherheitshalt. Im Code vor Heritage 1.0 kann H eine Rotation anhalten (\code{SAFETY_HOLD}). Während des Halts verweigert H Stufe 2, neue Schlüsseloperationen und Check-ins über H. Nur das Gerät der Rotation selbst verlässt diesen Zustand. Geht dieses Gerät verloren, endet der Halt daher nie (\leanq{RekeyHold}{code_hold_permanent}). Die Halteregeln von \HV{} beenden ihn auf zwei Wegen. Beim Entsperren bricht das Gerät der Rotation selbst vor dem Auth-Aufruf ab, nimmt mithilfe seines Journals wieder auf und stellt nach Aktivierung durch K fertig. Ein anderes registriertes Gerät bricht nur vor dem Auth-Aufruf ab oder bei diesem mit nachgewiesenem negativem Ergebnis. Kein Abbruch durch ein Gerät hinterlässt ein geändertes Auth-Passwort (\leanq{HoldGrant}{device_abort_safe}, \lean{other_device_rules}, \lean{device_abort_ends}). Ohne das Gerät beendet K eine angehaltene oder nach Geräteverlust festgefahrene Rotation anhand eigener Einträge unter der Inhabersperre bei einer von L2W akzeptierten Stufe 2, einer neuen Schlüsseloperation eines aktiven Geräts oder einer von G für fällig befundenen Gewährung an einen Begünstigten: Abbruch vor Aktivierung durch K, Rücknahme danach, Fertigstellung nach Erfassung der Datenbankumstellung durch K. H wendet ausschließlich den Beleg von K an (\leanq{HoldGrant}{level2_trigger_ends}, \lean{keyop_ends}, \lean{grant_trigger_delivers}). Eine offene Anmeldeänderung der Stufe 2 besteht nie gleichzeitig mit einer ausstehenden Rotation des Inhabers. Der Commit der Stufe 2 entscheidet unter L2W vor Freigabe von Anteil B der Stufe 2 über die Rotation (\lean{level2_trigger_ends}), und die Anmeldeänderung beginnt erst nach dieser Freigabe (PSWE). Bei ihrem Abschluss steht daher keine Rotation zur Entscheidung an. K lässt inzwischen auch keine neue Inhaberrotation zu. Solange der Faktor der Stufe 2 reserviert ist, gibt es je Inhaber nur einen vorbereiteten Precommit. Sobald der Kandidat materialisiert ist und dadurch der Kopf ausstehend bleibt, wird auf einen aktiven Kopf geprüft. Dies ergibt sich aus dem Code von K, nicht aus einem Modellschritt. K entscheidet vor dem Vergleich der vom Gerät genannten Generation. Daher besteht dieses Gerät die Prüfung nach Abbruch oder Rücknahme (\lean{decide_then_cas}). Auch bei ausstehendem oder angehaltenem Kopf erfasst K direkte Check-ins des Inhabers, nur die Zeit. Zwischen Aktivierung durch K und Ende der Rotation akzeptiert es bei aktiver Gerätebindung auch die abgelöste Generation. Ein Gerät, das die von H gelieferte Generation nennt, wird dann zu jedem Zeitpunkt erfasst (\lean{presence_accepts_served}). Ein Check-in ändert weder Rotation noch Gewährung (\lean{checkin_time_only}). Die Gewährung beendet eine angehaltene Rotation daher nur für einen Inhaber, der keine Check-ins mehr durchführt. Für einen Inhaber, dessen letzten Versuch K innerhalb des Fensters vor dem betrachteten Zeitpunkt erfasst hat, erfolgt keine Freigabe (\lean{always_no_release_while_checking_in}). Die Gewährung gibt keinen Anteil B der Stufe 2 frei (\lean{grant_no_share_b}). Jede Spur mit Halten lässt Stufe 2 nutzbar (\lean{hold_usable}, \lean{full_presence_usable}). Eine Grenze ist ausgewiesen: Fortschritt erfordert einen Auslöser, den jemand erneut versucht, und ein kompromittiertes H kann ihn zurückhalten (\leanq{RekeyHold}{hold_needs_h}).
+
+Das Wiederholungstheorem betrifft die Wahl der Generation. Es abstrahiert von der Antragsidentität, der Challenge und den Zeitprüfungen. Der Code prüft das Fenster bei neuer Reservierung oder Ersetzung und beim Commit erneut. Eine Rücknahme löscht die Aktivierungszeit nicht aus L2W (P06). Das Modell abstrahiert auch von den Freigabedaten, die K über die Aktivierung einer gewöhnlichen Inhaberrotation hinweg behält und bei Fertigstellung ausmustert.
+
+\paragraph{P08, Erneuerung und Widerruf.}\phantomsection\label{res:P08}
+Im Gerätemodell schaltet ein signierter Check-in über H die Freigabegeneration weiter (\leanq{AuthorityState}{checkin_supersedes}). Im Übergabemodell zieht K bei Veröffentlichung den vorigen Anteil B zurück (\leanq{ReleaseCoverage}{atPublish_old_retired}, A1). Ein gewöhnlicher Widerruf bei K erfordert ein anderes registriertes, aktives Gerät des Inhabers. H kann nicht widerrufen (\leanq{PresenceRules}{server_cannot_revoke}). Nach einem neuen Schlüsselwechsel fehlt alten Daten der aktuelle Wurzelschlüssel (\leanq{Level2Generations}{fresh_rekey_old_data_misses_current_root}).
+Eine Änderung des Hüllenpassworts erzeugt bei K eine neue Autoritätsgeneration (A3). Danach lässt sich auf einem anderen Gerät mit dem alten Passwort kein Check-in erfassen, ob H erreichbar ist oder nicht. Das neue Passwort benötigt H einmal, danach nicht mehr (\leanq{PresenceRecording}{old_password_after_change}, \lean{new_password_needs_h_once}).
+
+Ein Zustand bei K verbindet Freigabegeneration, Autoritätsgeneration, Gerätemenge und Inhaberzustand (\leanmod{AuthorityState}). Ein akzeptierter Check-in über H erhöht den Generationszähler, ein abgelehnter lässt ihn unverändert (\lean{checkin_supersedes}, \lean{refused_no_change}). Nach einem gewöhnlichen Widerruf werden die Check-ins des widerrufenen Geräts abgelehnt. Der Widerruf deaktiviert nie sein signierendes Gerät, sodass dem Inhaber ein aktives Gerät bleibt. Ein Widerruf durch H oder ein Selbstwiderruf eines Geräts ändert nichts (\lean{revoked_refused}, \lean{revoke_keeps_signer}, \lean{server_revoke_noop}, \lean{self_revoke_noop}). Außerhalb einer laufenden Rotation wird nach einer neuen Autoritätsgeneration jeder für die vorige signierte Check-in abgelehnt (\lean{stale_after_new_authority}). Während der noch laufenden Rotation des Inhabers, von der Aktivierung des Kandidaten durch K bis zum Rotationsende, akzeptiert die Anwesenheitsregel auch einen direkten Check-in für die abgelöste Generation, der nur die Zeit erfasst (P07). Nach Rotationsende wird nur die dann aktive Generation akzeptiert (\leanq{HoldGrant}{presence_stale_after_end}). Nach Fertigstellung wird die abgelöste Generation abgelehnt, nach Rücknahme ist die frühere Generation wieder aktiv. Bei ausgesetztem Inhaberzustand werden alle abgelehnt (\lean{inactive_owner_refused}).
+
+Eine gewöhnliche Registrierung oder Neubindung erfordert ein Ticket eines registrierten, aktiven Geräts. Ein kompromittiertes H mit Token und eigenen Rücklesedaten registriert nichts. K lehnt eine Registrierung mit Ticket eines widerrufenen Geräts ab (\leanq{DeviceLifecycle}{server_cannot_enroll}, \lean{revoked_cannot_sign}). Unter A6 wird ein mit einem Widerruf konkurrierender Check-in vorher erfasst oder abgewiesen, nie danach erfasst (\lean{race_checkin_revoke}, \lean{after_revoke_nothing}).
+
+Das Gerät eines Versuchs der Stufe 2, sein Ziel, ist bei K vorläufig und an seinen Vorgang gebunden, vom Abschluss des Versuchs bis zur Erfassung der Rotation als bestätigt bei K. Danach gibt es keine Rücknahme mehr. Regelgemäß lehnt jede Prüfung bei K, die ein aktives Gerät benötigt, ein vorläufiges ab. Nur die Schritte des eigenen Vorgangs akzeptieren es. K aktiviert es in der Commit-Transaktion und widerruft es in derselben Transaktion wie jede vorherige endgültige Entscheidung (\leanmod{Level2TargetBinding}). Das Modell zeigt die Ablehnung für die beiden allgemeinen Aktionen, direkter Check-in und Löschung, und authentifiziert die Schritte des Kandidaten nicht. Ein vor Aktivierung geschlossener Versuch lässt unabhängig davon, was sein Ziel allein gesendet hat, die Basis von G, $\mathit{base}_K$ und die Daten des Inhabers bei K unverändert (\lean{closed_attempt_moves_nothing}). Ein direkter Check-in eines anderen aktiven Geräts zählt weiterhin und kann beide Zeitpunkte verschieben (\lean{other_device_moves}, \lean{other_status_kept}). Eine später zurückgenommene Aktivierung zählt weiterhin in $T_K$ (\lean{activation_counts}). In jedem erreichbaren Zustand mit offenem Kandidaten kann dessen Ziel weder einen direkten Check-in senden noch die Daten des Inhabers bei K löschen (\lean{provisional_no_general_action}). Beispielsweise widerruft eine Rücknahme das Ziel und der Commit aktiviert es (\lean{provisional_rollback_revokes}). Ein widerrufenes Gerät wird nie wieder aktiv (\lean{revoked_final}). Im Code vor Heritage 1.0 ist das Ziel ab Fertigstellung des Kandidaten bei K aktiv. Ein geschlossener Versuch kann beide Basiszeitpunkte verschieben und sein Ziel kann die Daten des Inhabers bei K löschen (\lean{today_closed_attempt_moves_bases}, \lean{today_target_deletes}). Ein Schnitt bei Aktivierung genügt nicht. Zwischen Aktivierung und Commit handelt das Ziel als Gerät und bleibt nach einer Rücknahme aktiv (\lean{cut_target_acts_before_commit}, \lean{cut_rollback_keeps_target}). Der Sicherheitshalt einer Rotation liegt außerhalb dieses Modells.
+
+Die anderen Geräte des Inhabers ändern sich bei einem Versuch der Stufe 2 höchstens einmal, beim Commit (\leanmod{Level2OtherDevices}). Vor Vorbereitung des Kandidaten fragt der Versuch regelgemäß auf dem Ziel ab, welche anderen aktiven Geräte des Inhabers verloren sind, sofern solche Geräte existieren. Der Inhaber muss keines markieren. Die Liste wird nie aus der Nutzung einer neuen Installation abgeleitet, enthält nie das Ziel und steht danach fest. K widerruft die angegebenen Geräte in der Commit-Transaktion. H mustert dieselben Geräte bei Anwendung des Belegs von K aus. Das Modell fasst beides in einem Schritt zusammen und setzt die Liste als gegeben voraus. Ein Widerruf betrifft nur den Gerätezugriff (Gerätestatus, Schlüsselversionen, Sitzungsfamilien, K-Bindungen und Push-Registrierung), nie den Tresor oder die Werte, die das Modell nicht enthält. Ein vor dem Commit gestoppter Versuch entfernt kein anderes zuvor aktives Gerät des Inhabers bei K oder H (\lean{stop_keeps_k}, \lean{stop_keeps_h}). Das Modell lässt den Dienst zur Geräteauthentifizierung aus. Für die Löschung bei K durch den Inhaber von einem anderen Gerät aus setzt es ohne Nachweis voraus, dass ein Zurücksetzen des Passworts im Versuch die dortigen Sitzungen der anderen Geräte nicht beendet. D benötigt keine solche Sitzung. Das D eines behaltenen Geräts zählt erst, wenn es die aktuelle Generation nutzt (siehe unten). Nach dem Commit hat ein als verloren angegebenes Gerät weder direkten Check-in noch Löschung bei K noch Check-in über H (\lean{commit_retired_final}). Ein bei K und H aktives, nicht als verloren angegebenes Gerät bleibt aktiv. Sein direkter Check-in zählt weiterhin und kann beide Basiszeitpunkte verschieben (\lean{declared_keeps_kept}). Nach der neuen Autoritätsgeneration des Versuchs zählt er erst, wenn das Gerät diese Generation nutzt. Das erfordert wie bei jedem Gerät einmal das neue Passwort über H (\lean{stale_after_new_authority}, \lean{presence_stale_after_end}, \lean{new_password_needs_h_once}). Ein Widerruf aller anderen Geräte würde auch die behaltenen Geräte des Inhabers widerrufen (\lean{all_retires_kept}). Im Code vor Heritage 1.0 mustert H jedes andere Gerät bei Sitzungseröffnung durch das Ziel aus, auch wenn der Versuch dann stoppt, und K keines. Ein vor dem Versuch verlorenes Gerät kann nach dem Commit noch beide Basiszeitpunkte verschieben (\lean{session_retires_before_commit}, \lean{session_k_keeps_after_commit}).
+
+Die Wiederherstellung der Stufe 2 als ein Zustandsautomat steht in P06 (\leanmod{Level2Machine}). Die Aktivierung erzeugt eine neue Autoritätsgeneration (A3), sodass die vorstehenden Ergebnisse für die Geräte der vorigen gelten.
+
+\paragraph{P09, Replay- und Downgrade-Resistenz.}\phantomsection\label{res:P09}
+Keine Gewährung lässt sich mit der klassischen Suite versiegeln. Jede Gewährung ist an den aktuellen Empfängerschlüssel gebunden (\leanq{GrantSuite}{grant_never_classical}, \lean{grant_bound_to_current_key}). Eine rein klassische Versiegelung ließe sich unter Q nachträglich auswerten (\leanq{RestAndExit}{classical_suite_harvest}). Ein älterer Fristbeleg wird ignoriert (\leanq{PresenceRules}{adopt_old_ignored}). Außerhalb einer laufenden Rotation wird ein für eine frühere Autoritätsgeneration signierter Check-in abgewiesen (\leanq{PresenceRecording}{stale_generation_refused}, P08).
+Bei zweimaliger Verwendung derselben frischen Challenge durch ein aktives Gerät wird unter A6 genau ein Check-in erfasst (\leanq{DeviceLifecycle}{one_challenge_once}). Sobald der Inhaber ein hybrides Gerät hat, lässt sich unter Q mit keinem gefälschten Ticket ein Gerät registrieren. Jede Registrierung trägt hybride Schlüssel ein (\lean{q_after_hybrid_keys_cannot_enroll}, \lean{enrolled_hybrid}). Im früheren Modell mit einem aktiven klassischen Gerät, noch keinem hybriden Gerät und erfolgreichen Token- und Rückleseprüfungen wird unter Q ein gefälschtes Ticket zugelassen (\lean{q_before_hybrid_keys_enrolls}). Deshalb hat \HV{} hybride Geräteschlüssel.
+
+Die Rücklesedaten zwischen K und H sowie die Rückrufe und Belege von K über Gewährungsergebnisse sind hybrid signiert: eine frische, einmal verwendbare Nonce je Anfrage, deren Bindung und ein Ablaufzeitpunkt, signiert mit ES256 und ML-DSA-87. Auf jeder Spur, in der ein Angreifer Nachrichten sieht, wiederholt oder fälscht, gilt: Jede Nonce wird höchstens einmal akzeptiert (\leanq{ReplayFresh}{nonce_once}), eine wiederholte Nachricht daher abgelehnt (\lean{replay_refused}). Jede akzeptierte Nachricht beantwortet eine vom Prüfer gestellte Anfrage mit deren Bindung (\lean{accepted_bound}). Jede akzeptierte Nachricht ist klassisch echt (\lean{classical_only_genuine}) und mit der hybriden Signatur auch unter Q (\lean{hybrid_only_genuine}). Das Modell abstrahiert Signaturen und Bindungen. Schlüsselrotation und Pins liegen außerhalb.
+
+\paragraph{P10, Lebendigkeit und Verfügbarkeit.}\phantomsection\label{res:P10}
+\emph{Aussage mit ihren beiden Grenzen.} (E) Frühere Inhaber, die schon vor der Fristregel existieren, der Übergangsfall des Freigabeentwurfs: Ein Gerät ohne Prüfwert $v$ sendet keinen Check-in, solange H nicht antwortet. Ohne Frist bei K verwendet G den Standardwert von 30 Tagen. (S) Ein Inhaber verliert sein einziges registriertes Gerät an jemanden, der das Passwort kennt. Diese Person kann die Anwesenheit des Inhabers aufrechterhalten. Ohne anderes aktives Gerät kann der Inhaber bei K keinen gewöhnlichen Widerruf vornehmen. Das Beenden seiner Anmeldesitzungen verhindert dies nicht, da D keine benötigt. S beruht auf der Geräteschlüsselannahme aus Abschnitt 3.3: Ohne Passwort, außerhalb der in der Sitzung des Inhabers offenen App und unter Windows außerhalb dessen, was unter seinem Benutzerkonto läuft, erfasst das Gerät nichts (\leanq{CheckInGate}{app_bound_needs_password}). Außerhalb von E und S sei angenommen, dass K die Geste empfängt und jeder Prüfwert zur aktuellen Generation deren Passwort entspricht. Eine korrekte Geste gelingt, außer wenn H schweigt und $v$ fehlt oder veraltet ist. Bei Erfolg erhält man ein aktuelles $v$. Weitere korrekte Gesten benötigen H nicht, solange das Gerät ein aktuelles $v$ behält und K das Gerät akzeptiert. Ein falsches Passwort scheitert. Außerdem widerruft ein Inhaber mit einem weiteren registrierten, aktiven Gerät ein verlorenes Gerät bei K. Danach werden dessen Check-ins abgelehnt. H kann nicht widerrufen. G öffnet nach Ablauf des Fensters ab dem späteren der beiden Einträge bei K, unabhängig von H, und verzögert eine planmäßige ehrliche Zustellung nicht, wenn das letzte D nicht später als der Generations-Commit liegt und die Erinnerungsfolge $L_K$ abdeckt. Der Schritt für Anteil B der Stufe 2 des Inhabers beendet die Rotation von jedem Punkt jeder Rotationsspur aus, wenn die idealisierten Schritte des Rotationsmodells ausgeführt werden, also wenn ein erneut versuchter Auslöser, den ein kompromittiertes H zurückhalten kann (P07), sie ausführt (\leanq{Liveness}{p10_baseline}, alle Check-in-Fälle: \lean{checkin_cases}, \lean{current_v_records}). Beide Grenzen treten im Modell auf (\lean{limit_earlier_owners}, \lean{limit_single_device}).
+
+G verzögert eine ehrliche Zustellung nie, wenn $L_K$ die Erinnerungsfolge nicht übersteigt und der letzte direkte Check-in nicht später liegt als der letzte Generations-Commit (\leanq{Baseline}{baseline_no_refusal}, \leanq{PresenceRules}{g_no_delay}). Nach einem Ausfall von H wartet G höchstens das Fenster ab dem späteren Zeitpunkt von letztem direkten Check-in und letztem Generations-Commit (\lean{g_outage_bounded}). Jeder Check-in, der K innerhalb des Fensters erreicht, hält eine Freigabe gesperrt (\leanq{ReleaseGate}{gateG_live_owner}). Deshalb benötigt der Check-in die Geste des Inhabers, und nur nach einer Tresoränderung in der während seiner Sitzung offenen App wird ohne Geste gesendet (Abschnitt 2.2), in seiner Obhut (Abschnitt 3.2). Sonst wird ohne Geste nichts gesendet, weder beim Öffnen einer Ansicht noch beim App-Start oder einer Synchronisation (\leanq{PresenceRecording}{no_gesture_no_d}). Mit einem falschen Passwort wird nie ein Check-in erfasst, sofern $v$ dem Passwort der aktuellen Generation entspricht (\lean{wrong_password_no_d}). Mit richtigem Passwort und aktuellem $v$ wird er auch bei Ausfall von H erfasst (\lean{local_check_no_h}). Der Standardwert von 30 Tagen, der gilt, solange K keine Frist hält, verzögert eine Freigabe gegenüber einer kürzeren Frist um höchstens $30 - P$ Tage bei Frist $P$ (\lean{default_delay_bounded}, \lean{default_delays_15}).
+Kontinuität der Freigabe. Ausgehend von einer veröffentlichten Generation erhält die Übergabe über einen Check-in hinweg einen vollständigen Satz, selbst wenn der Inhaber mittendrin aufhört (\leanq{ReleaseCoverage}{atPublish_covered}). Das Beibehalten des vorigen Satzes bis zur Veröffentlichung lässt die Anwesenheitszeit gegenüber dem Ausmustern beim Commit unverändert (\lean{presence_same}). Eine Gewährung wartet weiterhin das Fenster nach dieser Anwesenheit ab (\lean{no_early_release}). Diese Ergebnisse betreffen Abdeckung und Zeitpunkt, nicht die Zustellung.
+
+K oder drand nicht verfügbar (\leanmod{Availability}). Nach dem Stillstand von drand öffnet eine spätere Runde ohne Q oder eine kolludierende Gruppe ab dem Schwellenwert nie. Die darauf angewiesene Freigabe bleibt daher jederzeit gesperrt (\lean{drand_halt_holds}). Bei Ausfall von K wird nichts freigegeben (\lean{k_down_holds}). Ein während des Ausfalls von K gesendetes D wird nicht erfasst. Nach Wiederanlauf zählt G wie immer ab dem späteren Zeitpunkt aus letztem von K erfassten D und letztem Commit einer Freigabegeneration (\lean{p10_baseline}). Ist dieses D mindestens so aktuell wie der Commit, lässt ein Ausfall von K über den Rest des Fensters hinaus G für ein kompromittiertes H offen (\lean{k_outage_opens_g}), bis das erste D des Inhabers nach Wiederanlauf von K die Schranke für ein ganzes Fenster schließt (\lean{k_back_first_d_closes}). Dies betrifft die rechtzeitige Erfassung von D bei K (Abschnitt 9). Für den dauerhaften Stillstand von drand unterhält \HV{} einen Beacon-Speicher (Grenze 7.6). Eine Versiegelung mit einer Runde ab der ersten unveröffentlichten Runde wird nie abgeschlossen (\leanq{DrandFallback}{b_halt_never}). Freigaben mit vor dem Stillstand veröffentlichter Runde bleiben abrufbar, solange H seinen Dienst erbringt, K verfügbar ist und G sie erlaubt. Stufe 2 bleibt nach Ablauf der Runde M verfügbar, falls M vor dem Stillstand liegt, H seinen Dienst erbringt, K verfügbar ist und den Antrag zulässt (\lean{b_passed_round_store}, \lean{b_level2_store}). Die beiden Grenzen im Einzelnen: E, ein Gerät ohne $v$ sendet bei schweigendem H keinen Check-in (\lean{no_v_h_silent}). Der saubere Start von \HV{} schließt frühere Inhaber aus. S: Abschnitt 7.5. Die Generationsbindung beruht auf A2 und A3, beide im Code bestätigt. Während einer Rotation akzeptiert K die Generationen der Anwesenheitsregel (P08). Das Zusammenspiel der Prüfinstanz, von $v$ und dieser Regel in dieser Phase ist nicht modelliert. Ohne sie könnte der Besitzer des Geräts und eines Passworts einer früheren Generation wieder Check-ins erfassen (\lean{binding_needs_active_verifier}).
+
+\paragraph{P11, Post-Quanten-Sicherheit von \HV{}.}\phantomsection\label{res:P11}
+Was heute aufgezeichnet wird, öffnet sich später nicht: Aus dem im Modell dargestellten Material von \HV{} lässt sich mit Q kein geschütztes Ziel ableiten (\lean{baseline_rest_and_exit}). Anteil A öffnet sich gemäß Entwurf. Das Ergebnis beruht auf idealen Primitiven und der Annahme zum Kombinator. Bei nicht kompromittiertem K gelten die Ergebnisse unter Q für Inhaber der nativen App, die keine von H veränderte PWA entsperren: für die Werte der Begünstigten bei rechtzeitig von K erfassten Check-ins wie in P04 (\lean{baseline_release_native}) und für den Wurzelschlüssel des Inhabers unter A8, einschließlich eines erfassten direkten Check-ins innerhalb der geltenden Frist (\lean{baseline_owner_root}). Welche Barrieren unter Q ohne die Elemente von \HV{} fallen und wozu jedes Element dient, zeigen \leanmod{QuantumCastle} und Abschnitt 6.
+\HVc{} startet mit null Konten und ohne übernommene Zeilen oder Kopien. Im Modell beginnt jeder neue Inhaber beim Onboarding mit einem aktiven hybriden Gerät und gesetztem Hybridkennzeichen. Auf jeder Registrierungsspur von diesem Zustand aus bleiben alle registrierten Geräte hybrid (\leanq{CleanSlate}{clean_slate_all_hybrid}). Daher gelingt einem Fälscher weder mit noch ohne Q ein akzeptierter Gerätenachweis (\lean{clean_slate_no_forged_proof}). Vom Start von \HV{} an gilt dies nach jeder Registrierungsspur (\lean{clean_start_no_upgrade_window}). Das klassische Umstiegsfenster von \leanq{DeviceLifecycle}{upgrade_window} existiert daher in \HV{} nicht. Das Beibehalten eines klassischen Geräts oder seine spätere Zulassung läge außerhalb von P11.
+
+\paragraph{P12, Abhängigkeit von den Algorithmen.}\phantomsection\label{res:P12}
+Die Ergebnisse für ruhende Daten und den einzigen Ausgang (\lean{baseline_rest_and_exit}) sowie für die Burg bei nicht kompromittiertem K (\lean{baseline_castle}) gelten für jedes Szenario, in dem jeweils eine Hälfte von hybridem KEM und hybrider Signatur, die AEAD und die KDF Bestand haben, unabhängig von einem Bruch des Time-Locks oder des Passwort-Hashs (\lean{thesis_of_residual}). Jeder der vier Verträge ist nötig. Abschnitt 8 behandelt die Verträge, die Kombinatoren, den Time-Lock-Fall, die Profile und Q mit Gitterbruch, wobei das aktuelle Profil die Vertraulichkeit der Gewährung, die Authentizität und den Verschluss des Tresors verliert (\lean{current_three}).
+
+\section{Die Burg unter einem Quantenangreifer}\label{sec:6}
+
+Q ist ein zum Angriffszeitpunkt verfügbarer kryptografisch relevanter Quantencomputer (Abschnitt 3.2). Die Spalte „Unter Q“ in 6.1 folgt aus den Annahmen in 3.3. Die Aussagen in 6.2 und 6.3 sind Theoreme.
+
+\subsection{Barrieren}\label{sec:6.1}
+
+Tabelle~\ref{tab:barriers} führt die Barrieren auf.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Barrieren von \HV{} und Wirkung eines Quantenangreifers auf jede einzelne.}\label{tab:barriers}
+\begin{tabularx}{\linewidth}{@{}Y Y L{0.3\linewidth}@{}}
+\toprule
+\textbf{Barriere} & \textbf{Primitiv} & \textbf{Unter Q} \\
+\midrule
+Hülle des Inhabers bei H & Argon2id, HKDF-SHA256, XChaCha20-Poly1305 & Hält \\
+$F_g$ und Anteil B im Ruhezustand bei K & $S_K$ außerhalb der Datenbank von K & Hält \\
+Faktor, Anteil B und Gewährungen beim Transport & P-256 + ML-KEM-1024 & Hält (ML-KEM-Hälfte) \\
+Paketinhalte und -hüllen & XChaCha20-Poly1305, AES-256-GCM & Hält \\
+Belege von K, Rücklesedaten, Gerätenachweise & Klassisch + ML-DSA-87, beide erforderlich & Hält \\
+Time-Lock jedes Anteils A & drand quicknet & \textbf{Fällt}: Jeder Anteil A öffnet sich sofort \\
+Anmeldetoken & ES256 & \textbf{Fällt} \\
+WebPKI-Zertifikate & ECDSA & \textbf{Fällt} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Was in \HV{} Bestand hat}\label{sec:6.2}
+
+\begin{itemize}
+  \item Keine Aufzeichnung öffnet später ein geschütztes Ziel des Modells (Anteil A öffnet sich gemäß Entwurf). Im Ruhezustand ist alles symmetrisch, und alles, was an Schlüsselinhaber gesendet wird, ist hybrid (\lean{baseline_rest_and_exit}, \leanq{QuantumCastle}{harvest_gives_nothing}).
+  \item Ein Außenstehender mit Pfadkontrolle erreicht weder den Wurzelschlüssel des Inhabers noch einen Schlüssel eines Begünstigten. Dasselbe gilt für die K-Seite allein, die gemäß Entwurf ihren Faktor $F_g$ und jeden Anteil B behält (\lean{q_outsider}, \lean{q_k_platform_alone}).
+  \item Bei nicht kompromittiertem K gelten für Inhaber, deren native Check-ins K rechtzeitig erfasst und die nie eine von H veränderte PWA entsperren, die Ergebnisse für die Werte der Begünstigten vor der Freigabe (\lean{baseline_release_native}). Für den Wurzelschlüssel des Inhabers gelten sie, solange die bei K geltende Frist seit einem von K erfassten direkten Check-in nicht abgelaufen ist und H weder den Wurzelschlüssel noch einen für diese Generation früher freigegebenen Anteil B der Stufe 2 besitzt (\lean{baseline_castle}, \lean{baseline_owner_root}, P06, A8). Der Time-Lock fällt, doch die Zeitbedingung G bei K ist davon unabhängig.
+\end{itemize}
+
+\subsection{Wozu jedes Element dient}\label{sec:6.3}
+
+Ohne die Elemente von \HV{} erreicht derselbe Angreifer mehr (\leanmod{QuantumCastle}, \leanmod{AdversaryCases}):
+
+\begin{itemize}
+  \item Ohne hybride Rücklesedaten genügen eine Kopie der Zeilen von H und Pfadkontrolle, um Rücklesedaten zu fälschen (\lean{q_copy_net}).
+  \item Ohne hybride Geräteschlüssel erreicht der Host von H allein unter Q die Wurzelschlüssel des Inhabers (\lean{q_h_host_owner}).
+  \item Ohne G und D entscheidet der Host von H allein über die Gewährung an einen Begünstigten, sobald der Time-Lock fällt (\lean{q_h_host_beneficiary}), klassisch sobald er eine Frist lang Check-ins verweigert hat (\lean{h_forces_absence}).
+  \item Ohne L unterliegt ein Inhaber, der nur auf Erinnerung eincheckt, einem schweigenden H (\leanq{SilentServer}{prompted_no_reminder}).
+\end{itemize}
+
+\section{Ausgewiesene Grenzen}\label{sec:7}
+
+Diese Grenzen sind unabhängig von der Umsetzung. Zu jeder ist angegeben, was der Angreifer ab wann erhält.
+
+\subsection{Eine kompromittierte Key Authority}\label{sec:7.1}
+K hält $F_g$ und jeden Anteil B. Mit CopyH erreicht ein kompromittiertes K einen Wurzelschlüssel des Inhabers, sobald dessen Runde für Anteil A der Stufe 2 abläuft oder das Passwort erraten wird, und einen Schlüssel eines Begünstigten, sobald dessen Runde für Anteil A abläuft, unter Q sofort (\leanq{Baseline}{baseline_k_limit}, das Theorem betrifft die zusammengefasste Erreichbarkeit eines der beiden Schlüssel mit einem gemeinsamen Rundenkennzeichen). Ohne CopyH besitzt K weder Anteil A noch Hülle noch Paketschlüsselhülle und erreicht auch unter Q weder einen Wurzelschlüssel des Inhabers noch einen Schlüssel eines Begünstigten (\leanq{QuantumCastle}{q_k_platform_alone}).
+
+\subsection{Check-ins per PWA und Entsperren des Tresors}\label{sec:7.2}
+H liefert den Code der PWA. Ein kompromittiertes H kann daher die Check-ins eines Inhabers, der nur die PWA verwendet, blockieren oder vortäuschen. Weder D noch L können das verhindern. Die PWA speichert keinen Prüfwert. Ihr Check-in liest zuerst das Schlüsselmaterial des Inhabers von H. Damit entscheidet H, ob er stattfindet, unabhängig von den Anforderungen von K an D (\leanq{CheckInGate}{pwa_gate_irrelevant}). G hält auch unter Q weiterhin jede Freigabe zurück, solange ein von K erfasster Check-in innerhalb von $P + L_K$ liegt (\leanq{ReleaseGate}{gateG_live_owner}). Für die Standardfrist von 30 Tagen liefert das Modell den genauen Tag, 46 Tage nach dem letzten von K erfassten Check-in (\leanq{Baseline}{baseline_pwa_limit}, ein Einzelfall, kein allgemeines Theorem). Danach erreicht ein kompromittiertes H die für Begünstigte bestimmten Werte dieses Inhabers. Für den Wurzelschlüssel des Inhabers gilt eine eigene Grenze. Ein kompromittiertes H kann eine veränderte PWA liefern und den Wurzelschlüssel erhalten, wenn der Inhaber sie entsperrt, selbst wenn er auch aus einer nativen App eincheckt (\leanq{CredentialPlacement}{h_root_reaches_pwa_owners}).
+
+\subsection{Umleitung einer fälligen Freigabe}\label{sec:7.3}
+Nach tatsächlicher Abwesenheit kann ein kompromittiertes H eine fällige Freigabe an einen Antragsteller seiner Wahl leiten. K übernimmt Anspruchsstatus, Anspruchssitzung und Erlaubnis von H. H erreicht genau die freigegebenen Pakete der aktuellen Generation (\leanq{BeneficiaryIsolation}{diversion_scope}). Um dies auszuschließen, wäre ein vom Inhaber bei K autorisierter Nachweis des Begünstigten erforderlich. \HV{} enthält ihn nicht.
+
+\subsection{Stufe 2 ein Intervall nach dem letzten bei K erfassten Basisereignis}\label{sec:7.4}
+Dies folgt aus der Entscheidung im Entwurf für die kürzeste Wartezeit bei Verlust aller Geräte des Inhabers (L2W). Ein kompromittiertes H erreicht den Wurzelschlüssel eines Inhabers, für den K ein volles Intervall lang weder einen direkten Check-in noch einen späteren Term von $\mathit{base}_K$ erfasst hat, klassisch sobald Anteil A der Stufe 2 offen ist, unter Q sofort (\leanq{Level2Wait}{wait_reachable_after}, \lean{wait_reachable_after_q}). Das schließt einen lediglich verspäteten Inhaber ein, ohne späteren Term von $\mathit{base}_K$ und klassisch mit spätestens bei Fälligkeit offenem Anteil A: von Fälligkeit bis zum verspäteten Check-in, höchstens die 16 Tage der Erinnerungsfolge, während G noch jede Freigabe an Begünstigte sperrt (\leanq{Baseline}{baseline_level2_late_limit}). Diese Tage begrenzen das Fenster, in dem H den Wurzelschlüssel erhalten kann, nicht die Dauer der Gefährdung. Eine in diesem Fenster über ein kompromittiertes H abgeschlossene Stufe 2 verschafft ihrem Nutzer nach Bestätigung der Rotation durch K auch ein aktives Gerät des Inhabers bei K. Damit kann er direkte Check-ins senden, die G und damit die Freigaben an Begünstigte verschieben können, sowie die Daten des Inhabers bei K löschen. Vor dem Commit ist dieses Gerät vorläufig und kann beides nicht (P08). Der Nutzer wählt auch, welche anderen Geräte des Inhabers der Versuch als verloren meldet. Bei Meldung aller Geräte widerruft K sie beim Commit wie bei einem Widerruf aller anderen Geräte. H mustert sie bei Anwendung des Belegs von K aus (\lean{declared_everything_is_all}, \lean{all_commit_only_target}). Dem Inhaber bleibt dann selbst bei ausbleibender Beleganwendung durch H kein aktives Gerät bei K, um das Gerät des Nutzers zu widerrufen oder einen direkten Check-in zu senden. Ein späterer Check-in sperrt neue Anträge der Stufe 2, nimmt aber weder einen bereits von K freigegebenen Anteil B noch einen bereits bei H befindlichen Wurzelschlüssel zurück. Mit Anteil A derselben Schlüsselgeneration liefert ein solcher Anteil B weiterhin den Wurzelschlüssel, sobald Anteil A offen ist. Kein Check-in ändert die Schlüsselgeneration. Daher öffnet dieser Wurzelschlüssel das unter ihm geschützte Material. Eine Rotation des Wurzelschlüssels schützt danach umhülltes Material, nicht vorher erfasstes. Das Modell beschreibt den Zugriff zum jeweiligen Zeitpunkt, nicht den fortdauernden Besitz des Angreifers. Beispiel mit einem Intervall von 30 Tagen, einem spätestens an Tag 30 offenen Anteil A (oder unter Q), ohne späteren Term von $\mathit{base}_K$ und mit einem Check-in an Tag 10: Der Wurzelschlüssel ist ab Tag 40 erreichbar. Ein an Tag 50 erfasster direkter Check-in sperrt neue Anträge und verschiebt ohne weitere Änderungen die früheste Öffnung von G von Tag 56 auf Tag 96 ($50 + 30 + 16$). Von den sechs Erinnerungen L kommen zwei vor Tag 40 (\lean{wait_reminders_before}). Dies ist eine ausgewiesene Grenze, kein zu behebender Fehler.
+
+\subsection{Kleinere Restfälle}\label{sec:7.5}
+\begin{itemize}
+  \item Ein verlorenes Gerät bleibt bei K aktiv, bis es dort von einem anderen aktiven Gerät des Inhabers aus oder durch Verlustmeldung bei einer Stufe 2 widerrufen wird. Das Beenden der Anmeldesitzungen des Inhabers verhindert seine Check-ins nicht, da D keine benötigt. Wer das Gerät besitzt und das Passwort kennt, kann die Anwesenheit des Inhabers aufrechterhalten und eine Freigabe verzögern. Mit einem entsperrten Gerät mit Tresormaterial und aktiver, per Passwort authentifizierter Sitzung kann außerdem jemand, der die E-Mail des Inhabers kontrolliert und gegebenenfalls die Anforderung zum zweiten Faktor erfüllt, über Stufe 1 ein neues Passwort setzen. Das ausführende Gerät meldet sich nach der Änderung ab. Nach erneuter Anmeldung mit neuem Passwort und unter Verwendung der aktuellen Generation kann der Besitzer einchecken und eine Freigabe verzögern. Dieser Weg ändert die Hüllengeneration. Eine bloße Änderung des Anmeldepassworts lässt die Hülle unverändert (P06). Vor der freiwilligen Abmeldung warnt die App einen Inhaber im Testzeitraum mit ungeprüfter Identität vor dem Verlust dieses Wiederherstellungswegs. Andere beim Commit einer Passwortänderung oder eines Schlüsselwechsels der Stufe 1 aktive Geräte können beim nächsten zugelassenen Zugriff einen Hinweis lesen. Ohne zweites aktives Gerät kann der Inhaber bei K keinen gewöhnlichen Widerruf vornehmen (\leanq{PresenceRules}{single_device_cannot_revoke}). Ein Versuch der Stufe 2, bei dem dieses Gerät als verloren gemeldet wird, widerruft das Gerät, wenn der Versuch seinen Commit erreicht (P08).
+  \item Ein vor einem Versuch der Stufe 2 verlorenes und darin nicht als verloren gemeldetes Gerät bleibt nach diesem Commit bei K und H aktiv (\lean{declared_keeps_kept}). Sein Besitzer kann es für jede Aktion nutzen, deren Voraussetzungen es erfüllt, etwa einen direkten Check-in, sobald es die neue Autoritätsgeneration verwendet (\lean{undeclared_keeps_d}, P08). Dies gilt, solange die Bindung aktiv bleibt, also bis zum gewöhnlichen Widerruf von einem anderen aktiven Gerät aus oder bis zu einer späteren Stufe 2, bei der dieses Gerät als verloren gemeldet wird.
+  \item Nach einer auf einem anderen Gerät abgeschlossenen Passwortänderung oder Stufe 2 ist der lokale Schlüssel eines Geräts veraltet. Sein Check-in wird nicht erfasst. Dies bleibt so, bis das Gerät das neue Passwort einmal über H verifiziert hat, was ein kompromittiertes H verweigern kann. Nahm der Inhaber die Änderung selbst vor, ist das ausführende Gerät aktuell. Für Stufe 2 über ein kompromittiertes H gilt Grenze 7.4. Nur die Verfügbarkeit ist betroffen.
+  \item Wer den Tresorspeicher eines Geräts extrahiert, kann offline mit dem Aufwand für Argon2id Passwörter gegen $v$ testen. Derselbe Speicher enthält bereits $K_{\mathrm{owner}}$, sodass nur das Passwort selbst gefährdet ist. Unter Android und bei Apple ist der Speicher mit einem nicht exportierbaren Schlüssel umhüllt. Die Extraktion erfordert laufenden Zugriff als Benutzer. Unter Windows ist er mit einem nicht exportierbaren Schlüssel im TPM umhüllt, sofern eines vorhanden ist, sonst mit einem von Windows für den Benutzer geschützten Softwareschlüssel. Jeder unter dem Benutzerkonto laufende Prozess liest den Speicher. Ohne nutzbares TPM genügen Datenträger und Windows-Zugangsdaten des Benutzers offline. Beide Fälle fallen unter die Obhut des Inhabers über diesen Rechner (Abschnitt 3.2).
+  \item Wer den Signaturschlüssel eines Geräts extrahiert oder außerhalb der App mit laufendem Gerätezugriff als Benutzer einsetzt, erfasst entgegen der Annahme aus Abschnitt 3.3 bis zum Widerruf bei K Check-ins ohne Passwort (\leanq{CheckInGate}{extracted_key_records}). Unter Windows kann dies ein unter dem Benutzerkonto des Inhabers laufender Prozess, was in die Obhut des Inhabers fällt (Abschnitt 3.3). Jeder solche Check-in verschiebt die Freigaben und hält die Wartesperre der Stufe 2 ein Intervall lang aufrecht, auch für die eigene Wiederherstellung des Inhabers (\lean{recorded_d_closes_level2}). Dies betrifft die Verfügbarkeit, nicht die Geheimhaltung. D verschiebt nur den Zeiteintrag bei K.
+  \item Ein sauberer Start und ausschließlich hybride Registrierung schließen in \HV{} das Umstiegsfenster von klassisch auf hybrid aus (P11, \lean{clean_start_no_upgrade_window}). Bei Beibehaltung eines klassischen Geräts bliebe dessen Umstieg von diesem Schlüssel abhängig (\leanq{DeviceLifecycle}{upgrade_window}).
+  \item Für Inhaber, die schon vor der Fristregel existieren und nie eine aktualisierte App ausführen, verwendet K den Standardwert von 30 Tagen. Beim sauberen Start von \HV{} fällt anfangs kein Inhaber in diese Kategorie.
+  \item Ab dem Schwellenwert öffnen gemeinsam handelnde drand-Betreiber Time-Locks wie Q vorzeitig. In \HV{} hält G dem für Inhaber der nativen App stand. Die Freigabeergebnisse gelten bei lauter offenen Time-Locks (\lean{baseline_release_native} mit Q).
+\end{itemize}
+
+\subsection{Dauerhafter Stillstand von drand}\label{sec:7.6}
+Wenn drand dauerhaft stoppt und h die erste unveröffentlichte Runde ist, öffnet sich ein für Runde h oder später versiegelter Anteil A ohne Q oder eine kolludierende Gruppe ab dem Schwellenwert nie (\leanq{Availability}{drand_halt_holds}, \leanq{DrandFallback}{b_halt_never}). Freigaben an Begünstigte bleiben dann für alle Inhaber gesperrt, deren aktuelles Freigabesiegel auf Runde h oder später zielt. Ein Siegel für eine frühere Runde ist nutzbar, sobald diese Runde veröffentlicht und aufbewahrt ist, sofern H seinen Dienst erbringt, K verfügbar ist und G die Freigabe erlaubt. H führt einen Beacon-Speicher mit den verifizierten Beacons vergangener Runden, auf die Chiffretexte zielen, mit fest hinterlegtem Schlüssel und Ketten-Hash von Quicknet. Das sind Runde M jeder Schlüsselgeneration und die Runde jedes fällig gewordenen Freigabesiegels. Jede Zeile bleibt, solange ein Chiffretext auf ihre Runde zielt. Für Stufe 2 genügt der gespeicherte Beacon nach Ablauf von M, wenn M vor h liegt, H seinen Dienst erbringt, K verfügbar ist und seine Schranke der Stufe 2 den Antrag zulässt (\lean{b_passed_round_store}, \lean{b_level2_store}). Bei M ab h bleibt Stufe 2 gesperrt. Das Modell beruht auf der Annahme, dass die gespeicherten Beacons authentisch sind und aufbewahrt werden. Es prüft keinen realen Speicher. Stufe 1 auf einem registrierten Gerät verwendet keinen Beacon. Keine Aussage über Safety-Eigenschaften hängt vom Betrieb von drand ab. Die Alternativen, eine zweite Sperre von Anteil A mit Anteil B als Schlüssel bei einigen oder allen Siegeln, wurden modelliert und verworfen. Jede änderte entweder P02 für einige Siegel oder überließ nach einem Stillstand den Freigabezeitpunkt allein der Uhr von K (\leanmod{DrandFallback}).
+
+\subsection{Ein Quantencomputer zusammen mit einem Gitterbruch}\label{sec:7.7}
+Der Post-Quanten-Schutz von \HV{} beruht auf Modulgitterverfahren: ML-KEM-1024 und ML-DSA-87, jeweils neben einem Verfahren mit elliptischen Kurven. Angenommen, beide sind gebrochen: Q mit LB (Abschnitt 8.6). Dann benötigt ein Angreifer mit der Kopie von H und aufgezeichnetem Datenverkehr keinen gefälschten Vorgang. Er erhält die Schlüssel der Begünstigten aus deren Gewährungssiegeln und den Wurzelschlüssel des Inhabers aus dem Siegel von $F_g$ für das Gerät des Inhabers und dem offenen Anteil A (\lean{current_three}, \lean{both_passive_owner_root}). Aufgezeichnete Gewährungs- und Gerätesiegel für den Zielschlüssel genügen mit dem passenden Material bei H. Für den Wurzelschlüssel des Inhabers muss sich zudem der passende Anteil A öffnen. Das Modell stellt weder Erfassungszeit noch verstrichene Rechenzeit dar. Ein kompromittiertes H oder ein Außenstehender mit Pfadkontrolle kann außerdem jeden signierten Vorgang fälschen. Der passive Weg benötigt nur den Bruch beider KEM-Hälften. Selbst bei lauter authentischen Vorgängen öffnet sich der Tresor (\lean{both_third_halves}). Unter Q allein entfällt eine Garantie, aber der Tresor bleibt zu: Der Time-Lock öffnet vorzeitig (Abschnitt 8.4). Hier öffnet sich der Tresor. AEAD und KDF sind nicht gebrochen. Die Schlüssel stammen aus den aufgezeichneten Siegeln und Anteil A, nicht aus einem Bruch der gespeicherten Chiffretexte.
+
+\HVc{} behält seinen Entwurf ohne Änderungen an Hüllen, KEMs, drand oder XChaCha20-Poly1305. Es gibt weder ein drittes KEM noch eine SLH-DSA-Signatur, auch nicht im Pilotbetrieb. Eine dritte Komponente erhält nur das, was sie abdeckt (Abschnitt 8.6). Die bei K gemessenen Signaturkosten für die kompakten SLH-DSA-Parametersätze von 1.5 bis 3.1 Sekunden sind beträchtlich. Vorrang hat ein gitterunabhängiges KEM, HQC, als neue Suite ohne Nutzereingriff, sobald sein Standard vorliegt. Die Grenze wird bei jedem der folgenden Ereignisse neu geprüft:
+\begin{itemize}
+  \item FIPS 207 (HQC) erscheint als Entwurf.
+  \item Für Module-LWE oder Module-SIS mit den Parametern von ML-KEM-1024 oder ML-DSA-87 erscheint eine konkrete Kostenschätzung unterhalb der galaktischen Größenordnung oder eine beliebige klassische Verbesserung.
+  \item NIST veröffentlicht Leitlinien, die hashbasierte Signaturen für Online-Protokolle aufnehmen.
+\end{itemize}
+
+\section{Abhängigkeit von den Algorithmen}\label{sec:8}
+
+Die Modelle der Abschnitte 5 und 6 verwenden ein Kennzeichen Q, das drei klassische Annahmen zusammen aufhebt: den Time-Lock, die klassische Hälfte jeder Signatur und die klassische Hälfte des KEM. Dieser Abschnitt zerlegt Q in die Verträge der einzelnen Primitive und gibt an, welche Verträge jedes Ergebnis benötigt (\leanmod{AlgorithmAgility}). Dies ist eine Übersicht der Abhängigkeiten im Modell, kein Beweis, dass ein Algorithmus seinen Vertrag erfüllt.
+
+\subsection{Positionen und Verträge}\label{sec:8.1}
+
+Jedes Primitiv besetzt eine Position. Ein Szenario ist die Menge der Positionen, deren Vertrag ausfällt. Eine ausgefallene Position gibt das von ihr Geschützte ohne jeden Schlüssel preis. Tabelle~\ref{tab:slots} nennt die Positionen. \textbf{Bewiesen} bezeichnet ein Theorem des symbolischen Modells, \textbf{extern} ein zitiertes Ergebnis unter dessen eigenem Modell und \textbf{Annahme} keines von beiden.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Positionen, ihre Verträge im Modell und ihr Status.}\label{tab:slots}
+\begin{tabularx}{\linewidth}{@{}L{0.17\linewidth}L{0.21\linewidth}Y L{0.25\linewidth}@{}}
+\toprule
+\textbf{Position} & \textbf{\HVc{}} & \textbf{Vertrag im Modell} & \textbf{Status} \\
+\midrule
+KEM, klassische Hälfte & P-256 ECDH & Gemeinsames Geheimnis eines Siegels nur mit dem privaten Empfängerschlüssel & Annahme, fällt unter Q \\
+KEM, Post-Quanten-Hälfte & ML-KEM-1024 & Ebenso & Extern: IND-CCA2, Kategorie 5~\cite{FIPS203} \\
+KEM-Kombinator & HKDF-SHA256 über beide gemeinsamen Geheimnisse und den Kontext & Der Siegelungsschlüssel benötigt beide gemeinsamen Geheimnisse & Bewiesen (symbolisch), IND-CCA extern, Hash als Zufallsorakel~\cite{SP800227,GHP18} \\
+Signatur, klassische Hälfte & Ed25519, ES256 & Keine Signatur für eine vom Schlüsselinhaber nicht signierte Nachricht & Annahme, fällt unter Q \\
+Signatur, Post-Quanten-Hälfte & ML-DSA-87 & Ebenso & Extern: SUF-CMA, Kategorie 5~\cite{FIPS204} \\
+Signaturkombinator & Beide erforderlich, an dieselbe Nachricht gebunden & Eine Fälschung benötigt beide Hälften & Bewiesen (symbolisch), extern~\cite{BHMS17} \\
+AEAD & XChaCha20-Poly1305, AES-256-GCM & Klartext nur mit Schlüssel & Annahme, keine zweite Hälfte \\
+KDF & HKDF-SHA256 & Ausgabe nur aus allen geheimen Eingaben & Annahme, keine zweite Hälfte \\
+Passwort-Hash & Argon2id & Ein Passwort außerhalb des Wörterbuchs bleibt unbekannt & Annahme \\
+Time-Lock & drand quicknet & Anteil A öffnet sich erst nach seiner Runde & Annahme, fällt unter Q oder bei Erreichen der Schwelle der drand-Betreiber \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Die XOR-Aufteilung ist strukturell: Ein Anteil allein liefert nichts. Beim Schlüssel eines Begünstigten sind beide Anteile gleichverteilt, sodass dies informationstheoretisch gilt. Bei Anteil B der Stufe 2, per HKDF aus $F_g$ abgeleitet, beruht es auf der KDF. Hashfunktionen für Commitments und Prüfsummen liegen außerhalb des Modells, ebenso der Transport. Pfadkontrolle ist in jedem Fall gegeben. Die Parametersätze kommen im Modell nirgends vor. Sie bestimmen nur die rechnerische Stärke, Kategorie 3 oder 5.
+
+\subsection{Welche Ergebnisse welche Verträge benötigen}\label{sec:8.2}
+
+Vier Verträge tragen die These: eine Hälfte des hybriden KEM, eine Hälfte jeder hybriden Signatur, die AEAD und die KDF. Für jedes Szenario, in dem sie Bestand haben, gelten die Ergebnisse für ruhende Daten und den einzigen Ausgang (\lean{rest_residual}) und für die Burg bei nicht kompromittiertem K (\lean{castle_residual}) gemeinsam (\lean{thesis_of_residual}), mit erratenem Passwort, gebrochenem Passwort-Hash, sämtlichen abgelaufenen Runden und gebrochenem Time-Lock. Jeder der vier Verträge ist notwendig. Bei Bruch beider KEM-Hälften ergibt sich der Schlüssel des Begünstigten direkt aus seinem Gewährungssiegel (\lean{needs_one_kem_half}). Eine gebrochene AEAD öffnet die Hülle des Inhabers (\lean{needs_aead}), eine gebrochene KDF liefert den Hüllenschlüssel (\lean{needs_kdf}). Bei Bruch beider Signaturhälften erreicht ein kompromittiertes H ein Ziel (\lean{needs_one_sig_half}). Time-Lock und Passwort-Hash sind nicht erforderlich (\lean{tlock_pwh_not_needed}). Für diese Ergebnisse zählt der Passwort-Hash nur im ausgewiesenen Restfall eines kompromittierten K (7.1). Abschnitt 7.5 behandelt gesondert die Kosten des Passwortratens anhand des Geräteprüfwerts. Die Authentizität akzeptierter Nachrichten in P09 benötigt eine Signaturhälfte (\lean{replay_residual}). Eindeutigkeit der Nonce, Anfragebindung und Ablehnung einer wiederholten Zustellung benötigen kein Primitiv. Für P05 bis P08 bietet das Modell keine vollständige Analyse nach Positionen. In P06 bestimmt der Time-Lock klassisch den Öffnungszeitpunkt von Anteil A (Abschnitt 8.4).
+
+Im Szenario Q liefert das aufgeteilte Modell in den aufgeführten Fällen ohne zusätzliches Anfangswissen dieselben Urteile wie die früheren Modelle (\lean{rest_bridge_baseline}, \lean{rest_bridge_missing}, \lean{castle_bridge}, \lean{replay_bridge}). Kein früheres Ergebnis ändert sich.
+
+\subsection{Hybride Kombinatoren}\label{sec:8.3}
+
+\paragraph{KEM.} Bei intakter AEAD und KDF, ohne abgelaufene Runde, erratenes Passwort oder Kopie der Datenbank von K gilt: Ohne die privaten Geräteschlüssel lässt sich der Siegelungsschlüssel genau dann ableiten, wenn beide KEM-Hälften gebrochen sind (\lean{kem_combiner_and}). Mit dem klassischen privaten Schlüssel öffnet sich das Siegel genau dann, wenn die Post-Quanten-Hälfte gebrochen ist, und umgekehrt (\lean{kem_each_half}). Die früheren Modelle behandelten nie den Fall einer gebrochenen Post-Quanten-Hälfte bei intakter klassischer Hälfte. Das symbolische Modell kann Kombinatoren nicht danach unterscheiden, welche Daten sie hashen. Genau darin unterscheidet sich ihre rechnerische Sicherheit. Ein allein aus den beiden gemeinsamen Geheimnissen abgeleiteter Schlüssel erhält die IND-CCA-Sicherheit unabhängig von der KDF nicht. Das Hashen beider Chiffretexte und beider öffentlicher Schlüssel zusammen mit den Geheimnissen erhält sie, mit der Hashfunktion als Zufallsorakel~\cite{SP800227,GHP18}. Der Chiffretext von ML-KEM darf entfallen, der von X25519 nicht~\cite{XWing}. In der Gewährungssuite von \HV{} erhält HKDF-SHA256 die gemeinsamen Geheimnisse von ML-KEM-1024 und P-256 als Eingabe. Die Info-Zeichenfolge bindet die Hashwerte des ML-KEM-Chiffretexts, des flüchtigen öffentlichen P-256-Schlüssels und beider öffentlicher Empfängerschlüssel. Sie bindet auch Zweck, Inhaber, Empfänger, Generation, Schlüsselreferenz, Challenge und Ablaufzeit. AES-256-GCM authentifiziert diesen Kontext und die Hashwerte der Empfängerschlüssel. Die rechnerische Aussage behandelt den Kombinator als Zufallsorakel und setzt wirksame Hashwertbindungen voraus.
+
+\paragraph{Signaturen.} Sind im Modell beide Signaturen erforderlich und an dieselbe Nachricht gebunden, wird eine Nachricht genau dann akzeptiert, wenn sie echt ist oder beide Hälften gebrochen sind (\lean{sig_both_and}). Solange eine Hälfte hält, kann der Angreifer durch keine Beigabe die Annahme einer gefälschten Nachricht bewirken (\lean{sig_no_downgrade}). Bei gebrochener klassischer Hälfte sind beide Bedingungen notwendig. Eine optionale Post-Quanten-Signatur wird entfernt (\lean{sig_strip}), eine Signatur, die auch andere Bytes abdecken darf, aus einer echten Nachricht kopiert (\lean{sig_split}). Das Modell prüft Authentizität. Es abstrahiert von Hashwertbindung, Kodierung und Vorhandensein beider Signaturen. Es gilt die Annahme, dass die Prüfinstanz beide Schlüssel fest vorgibt und beide Signaturen an denselben Vorgang bindet. Kandidatenbelege etwa verwenden zwei Signaturen über dieselbe Nachricht. Beim Commit einer Gewährung bindet die ML-DSA-87-Signatur den verifizierten Beleg-Hashwert und einen Hashwert seiner ES256-Signatur. Beide Formate erfordern zur Zulassung beide Prüfungen. Die Hybridregeln von \HV{} verlangen dasselbe für Rückrufe, Geräteschlüssel, Hinterlegungen und Ansprüche. Verkettete Signaturen sind fälschungssicher, wenn eine der Komponenten es ist~\cite{BHMS17}. NIST verlangt die erfolgreiche Prüfung jeder Komponente einer dualen Signatur~\cite{NISTIR8547}.
+
+\subsection{Ein vorzeitig öffnender Time-Lock}\label{sec:8.4}
+
+Ein Quantencomputer oder eine den Schwellenwert erreichende Gruppe von drand-Betreibern öffnet jeden Anteil A sofort. Bei gebrochenem Time-Lock und jeder sonstigen Szenarienwahl, die eine Hälfte jeder hybriden Signatur erhält, erreicht niemand außerhalb von K ein Ziel auf einem aktiven Weg des Modells, über die Burg oder die Freigabe der Stufe 2, solange ein von K erfasster direkter Check-in innerhalb der bei K geltenden Frist liegt (\lean{tlock_open_vault_closed}). Dieses Ergebnis erfasst nur die aktiven Wege. Die Ableitungen aus aufgezeichneten Siegeln, also die Ergebnisse für ruhende Daten, benötigen auch eine Hälfte jedes KEM, die AEAD und die KDF. Unter Q und LB erhält eine intakte dritte Signatur die Authentizität und erfüllt die obige Voraussetzung, doch der Wurzelschlüssel lässt sich aus den Siegeln ableiten (\lean{both_passive_owner_root}). Gegen einen schweigenden oder blockierenden Server bleibt die Freigabe an einen Begünstigten gesperrt, wenn der Inhaber der nativen App wie in P04 auf eine Erinnerung reagiert oder häufiger eincheckt, als es seine Frist verlangt (\lean{tlock_open_release_holds}). Die Zeitregeln G und L2W bei K sichern die Fristen. Ohne sie führt ein gebrochener Time-Lock zur sofortigen Freigabe (\lean{tlock_open_needs_time_rule}). P03 beruht unter Q auf G. Der Time-Lock ergänzt nur die klassische Verzögerung. Ist Anteil A von Anfang an offen, ob wegen eines gebrochenen oder fehlenden Time-Locks, erreicht ein kompromittiertes H den Wurzelschlüssel über Stufe 2 genau ab $T_K$, unabhängig von der Fälligkeit M. Ein Außenstehender mit der Kopie von H und Pfadkontrolle erreicht über diese aktiven Wege nichts (\lean{shareA_at_once}). Gegenüber einem funktionierenden Time-Lock ist der Weg nur zwischen $T_K$ und einer späteren Fälligkeit M früher offen (\lean{shareA_at_once_cost}).
+
+\subsection{Profile}\label{sec:8.5}
+
+Ein Profil besetzt die Positionen. Eine leere Position gilt als gebrochen. Es gibt drei Szenarien: Q, LB (klassischer Bruch der Modulgitterannahme, also von ML-KEM und ML-DSA) und Q mit LB. Wir unterscheiden drei Eigenschaften. C, Vertraulichkeit der Gewährung: Der Schlüssel des Begünstigten lässt sich in keinem Fall des Modells aus der Kopie von H und dem aufgezeichneten Datenverkehr ableiten. A, Authentizität jedes signierten Vorgangs: Ein vom ehrlichen Unterzeichner nicht signierter hybrider Vorgang wird abgelehnt. V, der Tresor bleibt verschlossen: Die Ergebnisse für ruhende Daten und die Burg halten, sodass keine aufgeführte Kompromittierung außerhalb von K auf diesen Wegen ein Ziel erreicht. V deckt den Weg über Stufe 2 nicht ab. Über diesen erreicht ein kompromittiertes H den Wurzelschlüssel ab $T_K = \mathit{base}_K + W_2$, wobei $\mathit{base}_K$ der späteste der drei Einträge aus P06 ist, klassisch erst bei geöffnetem Anteil A ab M (A8, Grenze 7.4, \lean{baseline_owner_root}, \lean{root_iff}). Tabelle~\ref{tab:profiles} nennt für jedes Profil die geltenden Eigenschaften (\lean{current_three}, \lean{nist_pq_three}, \lean{national_pq_three}, \lean{national_only_three}). Ihre ersten vier Zeilen stimmen mit den Urteilen zu den verbleibenden Verträgen überein (\lean{profile_table}, \lean{current_lattice_holds}, \lean{nist_pq_lattice_falls}, \lean{national_pq_q_holds}, \lean{national_only_q_falls}). Die letzten drei ergänzen das aktuelle Profil um dritte Komponenten (Abschnitt 8.6, \lean{third_halves_single}, \lean{both_third_halves}).
+
+\begin{table}[tbp]
+\centering\small
+\caption{Profile in drei Szenarien: geltende Eigenschaften. C Vertraulichkeit der Gewährung, A Authentizität jedes signierten Vorgangs, V der Tresor bleibt verschlossen. \emph{Keine}: Alle drei entfallen. Die letzten drei Zeilen gehören nicht zu \HV{} (Grenze 7.7).}\label{tab:profiles}
+\begin{tabularx}{\linewidth}{@{}Y L{0.11\linewidth}L{0.11\linewidth}L{0.11\linewidth}@{}}
+\toprule
+\textbf{Profil} & \textbf{Q} & \textbf{LB} & \textbf{Q und LB} \\
+\midrule
+Aktuell (\HV{}) & C, A, V & C, A, V & keine \\
+Nur NIST-Post-Quanten-Verfahren (ML-KEM-1024, ML-DSA-87, AES-256-GCM, HKDF-SHA256) & C, A, V & keine & keine \\
+National mit Post-Quanten-Hälfte (SM2 neben ML-KEM-1024 und ML-DSA-87, SM4-GCM, HMAC-SM3) & C, A, V & C, A, V & keine \\
+Nur national (SM2, SM3, SM4) & keine & C, A, V & keine \\
+\midrule
+Aktuell, mit SLH-DSA als dritter Signatur für jeden Vorgang & C, A, V & C, A, V & A \\
+Aktuell, mit HQC als dritter Eingabe des KEM-Kombinators & C, A, V & C, A, V & C \\
+Aktuell, mit beiden dritten Komponenten & C, A, V & C, A, V & C, A, V \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Das nationale Profil mit einer Post-Quanten-Hälfte erhält die Ergebnisse der These mit denselben Beweisen. Außerhalb des Modells sind drei seiner Positionen neu zu begründen. SM4 hat einen Schlüssel von 128 Bit~\cite{RFC8998}, Kategorie 1 gegenüber 5 bei AES-256. NIST zählt symmetrische Primitive mit mindestens 128 Bit klassischer Sicherheit zur Kategorie 1~\cite{NISTIR8547}. HMAC-SM3 besetzt die KDF- und Kombinatorposition, für die das zitierte Ergebnis die Hashfunktion als Zufallsorakel behandelt. SM2 spezifiziert Schlüsselaustausch, Signatur und Verschlüsselung, kein KEM~\cite{RFC8998}. Als KEM-Hälfte muss es mit Chiffretext und öffentlichem Schlüssel in den Kombinator eingehen. Bis 2026-12-04 war kein chinesischer Post-Quanten-Standard veröffentlicht. Die Einreichungsfrist einer nationalen Ausschreibung für Public-Key-Algorithmen endete am 2026-06-30~\cite{ICCS25}. Nationale Algorithmen allein tragen die Quantengarantie nicht, da SM2 unter Q fällt. Nur die Post-Quanten-Verfahren von NIST einzusetzen erhält die Garantie gegen Q und kostet die Absicherung gegen einen Gitterbruch.
+
+\subsection{Q und ein Gitterbruch zusammen}\label{sec:8.6}
+
+\paragraph{Das veröffentlichte Ergebnis.} Am 2026-11-30 erschien ein Quantenalgorithmus für Modulgitterprobleme mit einer Lean-Formalisierung seiner Beweise~\cite{GQPL26}. Er löst die Suchvariante von Module-LWE für jeden festen Rang in quasipolynomieller Zeit. Seine Schranken sind asymptotisch. Die Autoren bezeichnen ihn für die Parametersätze von ML-KEM und ML-DSA als nicht praktikabel. Noch am selben Tag bewertete ihn eine Gruppe zur Vorfallprüfung~\cite{CIRG1}. Bei den Parametern von ML-KEM und ML-DSA erfordert er weit mehr Rechenaufwand als die besten zuvor bekannten Angriffe, die bereits weit außerhalb praktischer Reichweite lagen. Die Autoren berichteten von keiner Verbesserung klassischer Angriffe. Die Gruppe empfiehlt die höchste von der jeweiligen Anwendung unterstützte Sicherheitsstufe, hybride Verfahren auf unterschiedlichen mathematischen Grundlagen und Entwürfe mit schnell austauschbaren Verfahren. \HVc{} erfüllt die ersten beiden Empfehlungen: Kategorie 5 für beide Post-Quanten-Hälften (die zuvor verwendete Suite liegt bei Kategorie 3), jeweils neben Hälften auf Basis elliptischer Kurven.
+
+Der Algorithmus ist ein Quantenalgorithmus. Würde er oder eine Verbesserung davon praktikabel, würde der ausführende Rechner auch die klassischen Hälften brechen. Dies entspricht dem Szenario Q mit LB in Tabelle~\ref{tab:profiles}, nicht LB. Dabei verliert das aktuelle Profil alle drei Eigenschaften (\lean{current_three}). Beide KEM-Hälften fallen, sodass der Schlüssel des Begünstigten aus seinem Gewährungssiegel hervorgeht (\lean{needs_one_kem_half}). Beide Signaturhälften fallen, sodass jeder Vorgang fälschbar ist (\lean{sig_both_and}). Der Tresor öffnet sich auf zwei Wegen. Der passive Weg benötigt keinen gefälschten Vorgang. Mit der Kopie von H und dem aufgezeichneten Datenverkehr ergibt sich $F_g$ aus dem Siegel für das Gerät des Inhabers, Anteil B der Stufe 2 aus $F_g$ und Anteil A aus dem gebrochenen Time-Lock. Das liefert den Wurzelschlüssel des Inhabers ohne Passwort und ohne Runde (\lean{both_passive_owner_root}). Auf dem aktiven Weg fälscht ein kompromittiertes H oder ein Außenstehender mit der Kopie von H und Pfadkontrolle die von der Burg gelesenen Vorgänge (\lean{slh_one_act_castle_open}). Die Struktur kann den Tresor hier nicht verschlossen halten. Jedes zwischen den Parteien übertragene Geheimnis steht unter einem Public-Key-Siegel, und jeder von der Burg geprüfte Berechtigungsnachweis ist eine Signatur.
+
+\paragraph{Der Verlust einer Garantie öffnet noch keinen Tresor.} Unter Q allein fallen der Time-Lock (Abschnitt 8.4) und die klassischen Hälften, unter LB allein die Post-Quanten-Hälften. In keinem der Fälle öffnet sich der Tresor. Bei Q mit LB erhält eine dritte Komponente auf anderer Grundlage genau das, was sie abdeckt (\lean{both_third_halves}). Eine dritte Signatur für jeden Vorgang erhält die Authentizität, aber die aufgezeichneten Siegel öffnen weiterhin den Tresor. Eine dritte KEM-Eingabe erhält die Vertraulichkeit der Gewährung, aber gefälschte Vorgänge öffnen den Tresor. Zusammen erhalten beide dritten Komponenten alle drei Eigenschaften. Drei Signaturen über dieselben Bytes verhalten sich wie zwei, deren zweite Hälfte erst bei Bruch ihrer beiden Algorithmen fällt (\lean{sig_triple_merge}). Beim KEM gilt dies für einen Kombinator über drei gemeinsame Geheimnisse gemäß dem KDF-Vertrag, den das Modell als Annahme übernimmt und nicht herleitet. Kandidaten auf anderen Grundlagen sind das hashbasierte SLH-DSA~\cite{FIPS205} und das codebasierte, zur Standardisierung ausgewählte HQC~\cite{NISTIR8545}.
+
+\paragraph{Eine dritte Signatur für einen Vorgang.} Sind klassische, gitterbasierte und hashbasierte Signaturen über dieselben Bytes alle erforderlich, wird ein gefälschter Vorgang nur bei Bruch aller drei Komponenten akzeptiert (\lean{sig_triple_and}). Ein Vorgang, dessen Prüfinstanz die SLH-DSA-Signatur verlangt, bleibt daher in allen drei Szenarien authentisch (\lean{slh_act_authentic}). Darin besteht der gesamte Gewinn. Unter Q allein oder LB allein weisen bereits die beiden Hälften jeden gefälschten Vorgang zurück (\lean{slh_no_gain_single}). Die dritte Signatur erhöht die Geheimhaltung nicht. Bei Q mit LB öffnet sich der Tresor weiterhin über die Siegel und über die von der dritten Signatur nicht erfassten Vorgänge. Das Gegenbeispiel: Der Unterzeichner hält alle drei Schlüssel, doch bei Q mit LB wird ein Vorgang gefälscht, dessen Prüfinstanz nur die klassische und die gitterbasierte Signatur verlangt (\lean{slh_counterexample}). Ein dritter Schlüssel schützt nur die Vorgänge, deren Prüfinstanz seine Signatur verlangt. Diese muss daher die Anforderung für jede Vorgangsart festlegen, wie es die Hybridregeln für das Paar tun (Abschnitt 8.3). Mit der dritten Signatur für jeden von der Burg gelesenen Vorgang (Rücklesedaten, Gerätenachweis und Check-in-Eintrag) bleibt die Burg in allen drei Szenarien geschlossen (\lean{slh_castle_acts_closed}). Der passive Weg bleibt bestehen. SLH-DSA beruht auf Eigenschaften von Hashfunktionen, also jener Familie, auf der bereits die KDF-Position beruht. Es fügt keine zahlentheoretische oder Gitterannahme hinzu. Es nützt einem Vorgang, dessen Herkunft noch lange nach der Signatur überprüfbar bleiben muss, nicht dem Tresor. \HVc{} übernimmt weder eine dritte Signatur noch ein drittes KEM. Grenze 7.7 nennt die Folge und die Bedingungen für eine erneute Prüfung.
+
+\subsection{Aussagekraft der Ergebnisse}\label{sec:8.7}
+
+Unter den verbleibenden Verträgen des Profils (je eine Hälfte jedes hybriden KEM und jeder hybriden Signatur, AEAD und KDF) schließt das Modell die Ableitung des Tresorschlüssels aus gespeicherten Kopien einschließlich einer Kopie der Datenbank von K aus. Das Ergebnis für die Burg setzt voraus, dass K selbst nicht kompromittiert wird (Grenze 7.1). Für Stufe 2 bleibt A8 bestehen (Grenze 7.4). Dies ist eine symbolische Aussage. Sie nennt die für jede Garantie nötigen Verträge, ohne deren Erfüllung durch einen Algorithmus nachzuweisen. Das Umbenennen einer Annahme ist keine Reduktion. Eine Aussage über einen vernachlässigbaren Vorteil gilt nur dort, wo ein zitiertes Ergebnis sie liefert, unter dessen Modell. Bei Q mit LB schützt das aktuelle Profil den Tresor nicht: Grenze 7.7. Tabelle~\ref{tab:profiles} gibt an, welche dritte Komponente welche Eigenschaft erhalten würde. Kein veröffentlichtes Ergebnis liefert einen praktikablen Angriff in diesem Szenario. Bei den Parametern von ML-KEM und ML-DSA liegt der veröffentlichte Quantenalgorithmus im galaktischen Bereich~\cite{GQPL26,CIRG1}.
+
+\section{Was diese Analyse nicht abdeckt}\label{sec:9}
+
+\begin{itemize}
+  \item \textbf{Übereinstimmung mit der Implementierung.} Die Modelle beschreiben den Entwurf. Wir verglichen die relevanten Quellcodepfade mit den Annahmen der Modelle (Abschnitt~\ref{sec:9.1}). Die Beweise belegen weder Äquivalenz mit der Implementierung noch die Identität der in Produktion laufenden Software.
+  \item \textbf{Rechnerische Sicherheit.} Die Primitive sind ideal. Eine Reduktion auf ML-KEM, ML-DSA, Argon2id oder die AEAD-Verfahren wird nicht gegeben. Die hybriden Kombinatoren sind symbolisch bewiesen (Abschnitt 8.3). Ihre rechnerische Sicherheit wird durch Literaturverweis belegt, hier aber nicht bewiesen. P-256 + ML-KEM-1024 zählt nicht zu den in der Literatur untersuchten festen Kombinationen (Abschnitt 10). Der generische IND-CCA-Kombinator aus SP 800-227 deckt die Kombination mit der Hashfunktion als Zufallsorakel ab, sofern die Ableitung beide Chiffretexte und beide öffentlichen Schlüssel hasht, wie es die aktuelle Gewährungssuite tut (Abschnitt 8.3).
+  \item \textbf{Ableitungsbezeichnungen.} Wir arbeiten unter der Annahme unterschiedlicher Bezeichnungen für die Verwendungen von HKDF und HMAC. Die Prüfung der beiden Passwortbezeichnungen deckt nicht jede Verwendung ab.
+  \item \textbf{Modellierungsentscheidungen, die die Aussagen begrenzen.} Rechtzeitige Erfassung von D bei K allein anhand des Gerätenachweises. Bindung des Geräteschlüssels an die App unter Android und bei Apple und an den Benutzer unter Windows, in der Obhut des Inhabers (Abschnitt 3.3). Die in der angemeldeten Sitzung des Inhabers offene App in seiner Obhut (Abschnitt 3.2). Die Betriebsbedingungen OP1 und OP2 aus P02. Die zusammengesetzte Erreichbarkeit von \HV{} als Vereinigung der Wege der Burg und des Weges über Stufe 2. Eine Freigabe je Abwesenheit des Inhabers. Serielle Reihenfolge bei K für relevante Operationen eines Inhabers (A6). Die drei Terme von $\mathit{base}_K$ und die getrennte Fälligkeit M von Anteil A aus P06. Die Reaktion des Inhabers auf den Verzögerungshinweis. Eine Freigabeübergabe in \leanmod{ReleaseCoverage} ohne Rotation, Gerätewiderruf oder endgültige Löschung sowie aufeinanderfolgende Übergaben in \leanmod{ReleasePublication} mit aktueller Antwort von H für das Ergebnis zum Zurückziehen. PSWE modelliert für den Heritage-Client und einen Versuch.
+  \item \textbf{Seitenkanäle, Wiederverwendung von Nonces, Fehler der Zufallserzeugung und Dienstverweigerung} auf der Ebene von Bytes und Zeitverhalten.
+  \item \textbf{Betriebssicherheit der externen Beteiligten}: Hosting-Anbieter, Arbeitsplatzrechner des Inhabers, Repository-Host, drand-Betreiber. Abschnitt 3.1 gibt an, was sie jeweils erreichen würden. Ob sie handeln, beweist das Modell nicht.
+  \item \textbf{Identität des Begünstigten.} Ein Anspruch entspricht einer Zustellung an die benannte Adresse. Wer diese Adresse liest, liegt außerhalb des Modells und ist der Grund für Grenze 7.3.
+  \item \textbf{Migration von früheren Versionen.} P11 deckt einen sauberen Start und ausschließlich hybride Registrierung ab. Die Beibehaltung früherer Konten oder Geräte ist nicht erfasst.
+\end{itemize}
+
+\subsection{Umfang der Implementierungsprüfung und Annahmen}\label{sec:9.1}
+\HVc{} startet mit null Konten (P11). Für jedes neue Konto leitet der Client getrennte Beiträge für Anmeldung und Hülle mit verschiedenen HKDF-Bezeichnungen ab. Vor der Anmeldung fragt er Salt und Profil des Kontos ab. Eine unbekannte Adresse erhält ein synthetisches Salt und dasselbe Profil. Dieser Vergleich erfasst nur die Antwortfelder. Eine Änderung der E-Mail-Adresse erhält das gespeicherte Salt. Wer beide Adressen kennt, kann sie daher verknüpfen, wenn die alte Adresse das passende synthetische Salt liefert.
+
+Bei der Reservierung versiegelt K für jeden Zweck $F_g$ für einen hybriden Empfänger. K verifiziert beide Signaturen auf den Entscheidungsantworten von H. Belegleser verlangen bei der Zulassung beide Signaturen. Spätere Schritte dürfen ein zuvor verifiziertes Ergebnis nutzen. Neue Vorgänge für Geräte, Hinterlegungen, Schlüsselwechsel und Ansprüche erfordern hybride Nachweise.
+
+Auf Stufe 2 bindet das positive Ergebnis den Nachweis des Geräts des Versuchs an eine frische Passwortanmeldesitzung. Der Schluss, dass es sich um das neue Passwort handelt, beruht auf der lokalen Prüfung durch den Client und auf ehrlichen Antworten von H und dem Authentifizierungsdienst. Sobald K die Aktivierung erfasst hat, kann ein Hintergrundprozess ohne dieses Gerät fortfahren (P06 bis P08).
+
+Der Speicherschlüssel von K muss außerhalb seiner Datenbank bleiben (Tabelle~\ref{tab:keys}, P01, P11). Ein Betreiber beobachtete eine externe Schlüsselquelle und ein Schema mit Chiffretext, Schlüsselkennungen und Nonces. Diese Beobachtung belegt weder die fortdauernde Trennung noch die Wiederherstellung aus einer Sicherungskopie. Der Zugriff auf die laufende Datenbank mit den Befugnissen von K fällt unter Grenze 7.1.
+
+\section{Verwandte Arbeiten}\label{sec:10}
+
+\begin{itemize}
+  \item \textbf{Zeitgesteuerte Freigabe.} Time-Lock-Rätsel und Verschlüsselung mit zeitgesteuerter Freigabe gehen auf Rivest, Shamir und Wagner~\cite{RSW96} zurück. \Hn{} verwendet tlock~\cite{GMR23} mit dem Schwellenwert-BLS-Beacon von drand quicknet~\cite{drandTlock}. Die Autoren von tlock geben an, dass ein Quantencomputer alle seine Chiffretexte öffnet. Die Schwellenwert-IBE-Komponente eines gitterbasierten Schwellenwert-KEM~\cite{LP25} ist ein möglicher Post-Quanten-Weg zu einem Beacon. Der NIST-Aufruf zu Schwellenwertverfahren~\cite{NISTIR8214C} ist keine Auswahlentscheidung.
+  \item \textbf{Freigabe bei ausbleibender Erneuerung.} Dead Man's Switch Cryptography~\cite{BBHR26} bietet die erste UC-Behandlung von Freigabe oder Löschung bei Ausbleiben eines Lebenszeichens, mit wechselnden Gremien, ehrlicher Mehrheit und ohne persönliche Wiederherstellung oder Post-Quanten-Aussage. CryptoWills~\cite{SST20} verwendet eine TEE oder Time-Locks auf einer Blockchain mit informellen Beweisen. \Hnc{} beansprucht das Primitiv nicht für sich. Der Beitrag besteht in der Kombination mit persönlicher Wiederherstellung unter zwei festen Betreiberbereichen und einem Beacon sowie einer maschinell geprüften Übersicht, welche Eigenschaften welchen Kompromittierungen standhalten.
+  \item \textbf{Eingesetzte Vererbungssysteme.} Notfallzugriff in Passwortmanagern~\cite{BitwardenEA}, Apple Legacy Contact~\cite{AppleLegacy} und Google Inactive Account Manager~\cite{GoogleIAM} setzen die Zeit über einen Servertimer oder eine Zertifikatsprüfung durch, nicht kryptografisch. Inheritor~\cite{Inheritor} hält die Check-in-Frist auf einer öffentlichen Blockchain und steuert die Entschlüsselung durch eine attestierte App, die den Schlüssel des Begünstigten einschließt. Hybride Post-Quanten-KEMs verschlüsseln die Inhalte. Eine formale Analyse fehlt. Der portable Weg benötigt vorab exportierte Schlüssel der Begünstigten und einen Freigabedienst. Er dient dem Begünstigten, nicht der Wiederherstellung durch den Inhaber.
+  \item \textbf{Verschlüsselte Wiederherstellung.} Signal SVR3~\cite{SVR3}, verschlüsselte WhatsApp-Sicherungen~\cite{WAbackup}, Schlüsseltresore von Apple und Google \cite{AppleKeychainEscrow,GoogleCKV}, PPSS und TOPPSS~\cite{PPSS,TOPPSS}, SafetyPin~\cite{SafetyPin} und Juicebox~\cite{Juicebox} begrenzen Rateversuche durch HSMs, TEEs oder Schwellenwerte. Ihre Analysen erfolgen auf Papier oder beruhen auf der Annahme eines nicht kompromittierbaren HSM. \Hnc{} begrenzt das Offline-Raten dagegen durch Argon2id und hält den Faktor bei einem zweiten Anbieter.
+  \item \textbf{Formale Analyse hybrider Verfahren.} PQXDH~\cite{PQXDH} wurde in ProVerif und CryptoVerif analysiert. KEM-Kombinatoren~\cite{GHP18} und X-Wing~\cite{XWing} legen die Bedingungen für hybride KEMs fest. Hybride Signaturen erhalten die Fälschungssicherheit durch Verkettung~\cite{BHMS17}. Diese Arbeit ergänzt sie um maschinell geprüfte Zustands- und Schlüsselflusseigenschaften, nicht um rechnerische Beweise.
+\end{itemize}
+
+\section{Reproduktion der Ergebnisse}\label{sec:11}
+
+Voraussetzungen: Lean 4 v4.36.0 über \code{elan}, keine weiteren Abhängigkeiten. Build und Prüfung:
+
+\begin{verbatim}
+cd formal
+lake build --wfail
+lake env lean SmokeCheck.lean
+lake env lean AxiomCheck.lean
+lake env leanchecker HeritageFormalSecurity
+\end{verbatim}
+
+Der Build behandelt Warnungen als Fehler. Die Axiomprüfung lässt nur \code{propext}, \code{Classical.choice} und \code{Quot.sound} zu und gibt die Anzahl geprüfter Konstanten aus. Anhang~\ref{app:index} nennt jedes hier zitierte Theorem mit seinem Modul. Der Autor bewahrt die Entwurfsdokumente und verwendeten Codestände mit zeilengenauen Verweisen auf.
+
+\paragraph{Beweisartefakt.} Verwenden Sie \code{formal/} von Zenodo (DOI~\href{https://doi.org/10.5281/zenodo.25481404}{\mbox{10.5281/zenodo.25481404}}). Die obigen Befehle prüfen die Theoreme in Anhang~\ref{app:index}. Die kontinuierliche Integration des Entwicklungsrepositorys führt jeden Auftrag bei Änderungen an den jeweils erfassten Dateien aus. Bei Änderungen an den Lean-Quellen wiederholt sie den Build und die Axiomprüfung und prüft die Bibliothek erneut mit allen mitgelieferten Kernen (\code{lake check --paranoid}). Bei Änderungen an der Arbeit prüft sie, ob jedes hier zitierte Theorem in seinem Modul existiert und im Verzeichnis steht, und kompiliert die Arbeit.
+
+\bibliographystyle{alphaurl}
+\bibliography{references}
+
+\appendix
+\section{Glossar}\label{app:glossary}
+
+Wichtigste Begriffe und Symbole in alphabetischer Reihenfolge des englischen Originals. Tabelle~\ref{tab:notation} erläutert die zentrale Notation.
+
+{\small
+\begin{xltabular}{\linewidth}{@{}L{0.22\linewidth}Y@{}}
+\toprule
+\textbf{Begriff} & \textbf{Bedeutung} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Begriff} & \textbf{Bedeutung} \\
+\midrule
+\endhead
+A1 bis A8 & Als Annahmen übernommene Entwurfsmerkmale (Tabelle~\ref{tab:assumptions}). \\
+A & In Abschnitt 8: Authentizität jedes signierten Vorgangs. Ein vom ehrlichen Unterzeichner nicht signierter hybrider Vorgang wird abgelehnt. \\
+Aktivierung & Commit einer neuen Schlüsselgeneration durch K, erster Commit-Punkt einer Rotation. \\
+Aktives Gerät & Gerät mit aktiver Bindung bei K, also registriert und nicht widerrufen. Der Widerruf beendet die Bindung, nicht die Installation. Das Ziel eines offenen Versuchs der Stufe 2 ist kein aktives Gerät. Es bleibt bis zum Commit der Rotation durch K vorläufig (P08). Ein im Versuch der Stufe 2 als verloren gemeldetes Gerät ist ab dessen Commit nicht mehr aktiv. \\
+AEAD & Authentifizierte Verschlüsselung mit assoziierten Daten: XChaCha20-Poly1305 oder AES-256-GCM. \\
+Argon2id & Speicherintensiver Passwort-Hash der Hülle~\cite{RFC9106}. \\
+Auth-Schritt & Schritt des Generationszyklus bei K zur Änderung des Anmeldepassworts auf beiden Stufen (PSWE). \\
+\code{AUTH_COMMITTED} & Eintrag bei K über die wirksame Änderung des Anmeldepassworts, nur bei nachgewiesenem positivem Ergebnis geschrieben. \\
+Autoritätsgeneration $g$ & Generation des Passworts des Inhabers und des aktiven Faktors $F_g$ bei K. Jede Änderung des Hüllenpassworts erzeugt eine neue Generation. \\
+Beacon-Speicher & Speicher von H für verifizierte drand-Beacons vergangener Runden, auf die Chiffretexte zielen (Grenze 7.6). \\
+$\mathit{base}_K$ & Spätester Zeitpunkt aus letztem D, letztem Generations-Commit und letzter Aktivierung einer Schlüsselgeneration des Inhabers, auch bei späterer Rücknahme, jeweils nach Erfassung bei K. \\
+C & In Abschnitt 8: Vertraulichkeit der Gewährung. Der Schlüssel des Begünstigten lässt sich nicht aus der Kopie von H und aufgezeichnetem Datenverkehr ableiten. \\
+Kandidat & Neue Schlüsselgeneration, die eine Rotation oder ein Versuch der Stufe 2 vor Aktivierung vorbereitet. \\
+Burg & Entwurfsprinzip: Keine Barriere ist allein unüberwindbar. Jeder Weg zum Wurzelschlüssel des Inhabers oder zum Schlüssel eines Begünstigten vor fälliger Freigabe erfordert mehrere Kompromittierungen zusammen. \\
+Check-in & Anwesenheitsbestätigung des Inhabers: Geste, dann D an K, dann der Teil bei H. Eine Tresoränderung in der App, die in der Sitzung des Inhabers geöffnet ist, sendet auch D und gegebenenfalls einen Check-in über H, ohne Geste (Abschnitt 2.2). K zählt die Anwesenheit beim Commit der Freigabegeneration. Ein D allein verschiebt nur den Zeiteintrag bei K. \\
+Sauberer Start & \HVc{} beginnt ohne Konten, Zeilen oder Kopien aus einer früheren Version. \\
+CopyH & Jedes Byte, das H speichert oder gespeichert hat (Datenbank, Sicherungskopien, Speicher, Protokolle), nur lesbar. \\
+D & Direkter Check-in, vom nativen Gerät des Inhabers signiert und ohne Umweg über H an K gesendet. K akzeptiert ihn allein aufgrund dieser Signatur. \\
+Datenbankumstellung & Übernahme der neuen Schlüsselgeneration durch die Datenbank von H, zweiter Commit-Punkt einer Rotation. Sie verbraucht den Beleg von K. \\
+Verzögerungshinweis & Meldung der App, wenn H einen Check-in akzeptiert und K kein D erfasst hat. \\
+drand quicknet & Öffentlicher Schwellenwert-BLS-Beacon, dessen Runden die Time-Locks öffnen~\cite{drandTlock}. \\
+E & Eine Grenze von P10: frühere Inhaber, die schon vor der Fristregel existieren. \\
+Hülle & Versiegelung von $K_{\mathrm{owner}}$ bei H: Argon2id des Passworts und $F_g$ über HKDF-SHA256 unter XChaCha20-Poly1305. \\
+$F_g$ & Aktiver Faktor der Autoritätsgeneration $g$, von K gehalten und den Geräten des Inhabers per Lease überlassen. \\
+G & Freigabeschranke von K: keine Zugangsgewährung an Begünstigte vor $t_0 + P + L_K$ nach der Uhr von K. \\
+Gewährung & Freigabe von Anteil B eines Begünstigten durch K, für den an die Anspruchssitzung gebundenen Empfängerschlüssel versiegelt. Im Modell liefert das Empfängersiegel direkt den Schlüssel des Begünstigten. Bei Bruch beider KEM-Hälften des Siegels wird daher der Schlüssel erreicht (Abschnitt 8.3). \\
+H & Der Heritage-Dienst: Anwendungsserver, Datenbank, Speicher und Ursprung der PWA. \\
+HKDF & HMAC-basierte Schlüsselableitungsfunktion~\cite{RFC5869}. \\
+Halteregeln & Wie eine aus Sicherheitsgründen angehaltene Rotation in \HV{} endet: beim Entsperren eines registrierten Geräts oder durch K bei Stufe 2, einer Schlüsseloperation oder einer fälligen Gewährung (P07). \\
+HQC & Zur Standardisierung ausgewähltes codebasiertes KEM~\cite{NISTIR8545}. \\
+Hybrid & KEM oder Signatur mit klassischer und Post-Quanten-Hälfte, beide erforderlich. \\
+IND-CCA & Ununterscheidbarkeit bei Angriffen mit gewählten Chiffretexten. \\
+Journalmarkierung & Eintrag des Geräts vor dem Anmeldeaufruf, dass ein PSWE-Versuch den Auth-Schritt erreicht hat. \\
+K & Die Key Authority, ein eigener Anbieter, der $F_g$ und jeden Anteil B hält, kein Schlüsselgenerator im Sinne der identitätsbasierten Verschlüsselung (Abschnitt~\ref{sec:1}). \\
+$K_{\mathrm{owner}}$ & Wurzelschlüssel des Inhabers, Schlüssel zu seinem Tresor. \\
+$K_{\mathrm{pack}}$ & Paketschlüssel. \\
+KDF, KEM & Schlüsselableitungsfunktion, Schlüsselkapselungsmechanismus. \\
+L & Lokale Erinnerungen, die native Geräte des Inhabers vor Fälligkeit und an den Tagen der Erinnerungsfolge einplanen. \\
+$L_K$ & Erinnerungsfolge, 16 Tage: Puffer von G nach Fälligkeit $t_0 + P$. \\
+L2W & Wartezeit der Stufe 2 bei K: kein Anteil B der Stufe 2 vor $T_K$. \\
+LB & In Abschnitt 8: klassischer Bruch der Modulgitterannahme, also von ML-KEM und ML-DSA. \\
+Stufe 1 & Wiederherstellung durch den Inhaber auf einem aktiven registrierten Gerät mit Passwort oder mit Sitzung und Bestätigungen aus Abschnitt 2. \\
+Stufe 2 & Wiederherstellung durch den Inhaber auf einem Ersatzgerät mit Anteil A der Stufe 2 und dem von K freigegebenen Anteil B der Stufe 2. \\
+M & Fälligkeit des Anteils A der Stufe 2: Öffnungszeitpunkt seiner drand-Runde. \\
+ML-KEM, ML-DSA & Post-Quanten-KEM und -Signatur von NIST~\cite{FIPS203,FIPS204} in Kategorie 5 (ML-KEM-1024, ML-DSA-87). \\
+Native App & App des Inhabers auf Android, iOS, macOS oder Windows, vom Herausgeber über die Stores signiert. \\
+OP1, OP2 & Betriebsbedingungen von P02. OP1: Außerhalb eines gezielten Eingriffs besitzt keine Partei außerhalb der Plattform Zugangsdaten zu H und K zugleich. OP2: Die auf dem Server von H verwahrten Dienstschlüssel erlauben keinen Zugriff auf Laufzeitumgebung, Bereitstellung oder Geheimnisse von K. \\
+$P$ & Check-in-Frist des Inhabers: 15, 30, 60 oder 90 Tage, vom Gerät des Inhabers signiert und bei K hinterlegt. 30 Tage, solange K keine Frist vorliegt. \\
+P01 bis P12 & Die zwölf Eigenschaften (Tabelle~\ref{tab:status}). \\
+Profil & Zuordnung von Algorithmen zu Positionen (Abschnitt 8.5). \\
+PSWE & Passwortaustausch im Auth-Schritt bei K auf beiden Wiederherstellungswegen, nach Kandidatenvorbereitung und vor Aktivierung. Stufe 2 erfordert zudem eine vorherige Freigabe. \\
+PWA & Progressive Web-App, der Webclient, dessen Code H liefert. \\
+Q & Ein kryptografisch relevanter Quantencomputer in der Hand des Angreifers. \\
+Beleg & Signierter Eintrag bei K (ES256 und ML-DSA-87, beide erforderlich) über einen Schritt, hier die Datenbankumstellung. \\
+Beleganforderung & Der Client fordert von K den Beleg an, sobald der Kandidat seinen Anteil A hält. \\
+Freigabegeneration & Anteile der Begünstigten aus einem Check-in über H. K veröffentlicht eine vollständige Generation nach Auswahl durch H. \\
+RLB & Rücksetzregel: K nimmt eine Schlüsselrotation nur vor Eingang des Belegs für die Datenbankumstellung zurück. \\
+Rotation & Schlüsselrotation des Inhabers (Schlüsselwechsel): Kandidat, Aktivierung durch K, Datenbankumstellung. \\
+S & Eine Grenze von P10: ein einziges registriertes Gerät geht an eine Person mit Passwortkenntnis verloren. \\
+$S_K$ & Speicherschlüssel von K außerhalb der Datenbank von K. Er schützt $F_g$ und jeden Anteil B im Ruhezustand. \\
+Sicherheitshalt & Ein von H gesetzter Rotationszustand (\code{SAFETY_HOLD}). Im Code vor Heritage 1.0 verweigert H bis zu dessen Ende Stufe 2, Schlüsseloperationen und Check-ins. In \HV{} beenden die Halteregeln ihn ohne das Gerät der Rotation (P07). \\
+Anteil A, Anteil B & Die beiden Anteile am Schlüssel eines Begünstigten oder der Stufe 2. Anteil A unterliegt einem Time-Lock bis zu einer drand-Runde, Anteil B liegt bei K. \\
+Position & Rolle eines Primitivs. Sein Vertrag beschreibt die Annahmen des Modells darüber (Abschnitt 8.1). \\
+SLH-DSA & Hashbasierter Signaturstandard~\cite{FIPS205}. \\
+SUF-CMA & Starke Fälschungssicherheit bei Angriffen mit gewählten Nachrichten. \\
+$T_K$ & $\mathit{base}_K + W_2$: frühester Zeitpunkt, zu dem K Anteil B der Stufe 2 freigibt. \\
+$t_0$ & Der spätere Zeitpunkt aus letztem Generations-Commit und letztem D gemäß Erfassung bei K. \\
+Time-Lock & Verschlüsselung für eine künftige drand-Runde (tlock~\cite{GMR23}). \\
+$v$ & Passwortprüfwert des Geräts. Er verlässt das Gerät nie. \\
+V & In Abschnitt 8: Der Tresor bleibt verschlossen. Über die Wege für ruhende Daten und die Burg erreicht keine aufgeführte Kompromittierung außerhalb von K ein Ziel. Für Stufe 2 bleibt die Bedingung A8 bestehen (Grenze 7.4). \\
+$W_2$ & Wartezeit der Stufe 2: Intervall des Inhabers, 15 bis 90 Tage. \\
+\bottomrule
+\end{xltabular}}
+
+\section{Theoremverzeichnis}\label{app:index}
+
+Alle in dieser Arbeit zitierten Theoreme mit ihrem Modul. Das Modul \code{Name} entspricht der Datei \code{formal/HeritageFormalSecurity/Name.lean} des Beweisartefakts. Jeder Name im Text verweist hierher.
+
+\begin{multicols}{2}\TrIndexFont
+\leanrow{accepted_bound}{ReplayFresh}
+\leanrow{activateFixed_usable}{RekeyInterruption}
+\leanrow{activation_counts}{Level2TargetBinding}
+\leanrow{adopt_never_back}{PresenceRules}
+\leanrow{adopt_old_ignored}{PresenceRules}
+\leanrow{after_revoke_nothing}{DeviceLifecycle}
+\leanrow{all_commit_only_target}{Level2OtherDevices}
+\leanrow{all_retires_kept}{Level2OtherDevices}
+\leanrow{always_no_release_while_checking_in}{HoldGrant}
+\leanrow{amr_reverse_split}{PsweClosure}
+\leanrow{app_bound_needs_password}{CheckInGate}
+\leanrow{architecture_claim1}{ApprovedArchitecture}
+\leanrow{asWritten_unbounded_hold}{PsweClosure}
+\leanrow{asWritten_unbounded_positive}{PsweClosure}
+\leanrow{atPublish_covered}{ReleaseCoverage}
+\leanrow{atPublish_old_retired}{ReleaseCoverage}
+\leanrow{authDone_no_end}{Level2Machine}
+\leanrow{b_halt_never}{DrandFallback}
+\leanrow{b_level2_store}{DrandFallback}
+\leanrow{b_passed_round_store}{DrandFallback}
+\leanrow{baseline_castle}{Baseline}
+\leanrow{baseline_h_only_level2}{Baseline}
+\leanrow{baseline_k_limit}{Baseline}
+\leanrow{baseline_level2_late_limit}{Baseline}
+\leanrow{baseline_no_refusal}{Baseline}
+\leanrow{baseline_owner_root}{Baseline}
+\leanrow{baseline_pwa_limit}{Baseline}
+\leanrow{baseline_reach_iff}{MinimalSets}
+\leanrow{baseline_release_native}{Baseline}
+\leanrow{baseline_rest_and_exit}{Baseline}
+\leanrow{baseline_spontaneous_iff}{Baseline}
+\leanrow{before_round_nothing}{Level2Generations}
+\leanrow{ben_key_scope}{RestAndExit}
+\leanrow{binding_needs_active_verifier}{PresenceRecording}
+\leanrow{both_passive_owner_root}{AlgorithmAgility}
+\leanrow{both_third_halves}{AlgorithmAgility}
+\leanrow{bound_no_reverse_split}{PsweClosure}
+\leanrow{candidate_needs_both}{Level2Machine}
+\leanrow{castle_bridge}{AlgorithmAgility}
+\leanrow{castle_residual}{AlgorithmAgility}
+\leanrow{checkin_between_refuses_commit}{PresenceRecording}
+\leanrow{checkin_cases}{Liveness}
+\leanrow{checkin_supersedes}{AuthorityState}
+\leanrow{checkin_time_only}{HoldGrant}
+\leanrow{claim_retry_completes}{AuthorityState}
+\leanrow{claim_retry_keeps_claim}{AuthorityState}
+\leanrow{claim_retry_window}{AuthorityState}
+\leanrow{classical_only_genuine}{ReplayFresh}
+\leanrow{classical_suite_harvest}{RestAndExit}
+\leanrow{clean_slate_all_hybrid}{CleanSlate}
+\leanrow{clean_slate_no_forged_proof}{CleanSlate}
+\leanrow{clean_start_no_upgrade_window}{CleanSlate}
+\leanrow{clock_below_mark}{PresenceRecording}
+\leanrow{close_before_activation}{Level2Machine}
+\leanrow{closed_attempt_moves_nothing}{Level2TargetBinding}
+\leanrow{closed_never_activated}{Level2Machine}
+\leanrow{closed_recoverable}{PsweClosure}
+\leanrow{closure_no_release}{PsweClosure}
+\leanrow{code_hold_permanent}{RekeyHold}
+\leanrow{commit_retired_final}{Level2OtherDevices}
+\leanrow{constant_window_breaks_d}{ReleaseRules}
+\leanrow{credential_deny_releases}{CheckInGate}
+\leanrow{current_lattice_holds}{AlgorithmAgility}
+\leanrow{current_three}{AlgorithmAgility}
+\leanrow{current_v_records}{Liveness}
+\leanrow{cut_rollback_keeps_target}{Level2TargetBinding}
+\leanrow{cut_target_acts_before_commit}{Level2TargetBinding}
+\leanrow{decide_then_cas}{HoldGrant}
+\leanrow{decided_bound_both_directions}{PsweClosure}
+\leanrow{decided_closes_after_positive}{PsweClosure}
+\leanrow{decided_due_ends_block}{PsweClosure}
+\leanrow{decided_hold_closes}{PsweClosure}
+\leanrow{decided_intake_ends_block}{PsweClosure}
+\leanrow{decided_late_restart}{PsweClosure}
+\leanrow{decided_negative_before_pos}{PsweClosure}
+\leanrow{declared_everything_is_all}{Level2OtherDevices}
+\leanrow{declared_keeps_kept}{Level2OtherDevices}
+\leanrow{default_delay_bounded}{PresenceRecording}
+\leanrow{default_delays_15}{PresenceRecording}
+\leanrow{default_not_earlier}{PresenceRecording}
+\leanrow{deliv_after_due}{PsweClosure}
+\leanrow{deliv_after_g_compromised}{PsweClosure}
+\leanrow{delivered}{BeneficiaryIsolation}
+\leanrow{device_abort_ends}{HoldGrant}
+\leanrow{device_abort_safe}{HoldGrant}
+\leanrow{device_only_deny_is_block}{CheckInGate}
+\leanrow{device_only_release_native}{CheckInGate}
+\leanrow{device_only_root_closed}{CheckInGate}
+\leanrow{diversion_scope}{BeneficiaryIsolation}
+\leanrow{drand_collusion_plus_single}{Availability}
+\leanrow{drand_halt_holds}{Availability}
+\leanrow{early_events_inert}{PsweClosure}
+\leanrow{ended_not_split}{Level2Machine}
+\leanrow{enrolled_hybrid}{DeviceLifecycle}
+\leanrow{every_reminder_in_time}{PresenceRules}
+\leanrow{extracted_key_records}{CheckInGate}
+\leanrow{fg_alone}{RestAndExit}
+\leanrow{first_period_default_until_change}{FirstPeriod}
+\leanrow{first_period_first_wins}{FirstPeriod}
+\leanrow{first_period_inactive_cannot_set}{FirstPeriod}
+\leanrow{first_period_needs_admission}{FirstPeriod}
+\leanrow{first_period_owner_change}{FirstPeriod}
+\leanrow{first_period_presence_recorded}{FirstPeriod}
+\leanrow{first_period_server_cannot_set}{FirstPeriod}
+\leanrow{fresh_rekey_current_recovery}{Level2Generations}
+\leanrow{fresh_rekey_old_data_misses_current_root}{Level2Generations}
+\leanrow{full_presence_usable}{HoldGrant}
+\leanrow{g_holds_with_open_timelock}{Availability}
+\leanrow{g_no_delay}{PresenceRules}
+\leanrow{g_outage_bounded}{PresenceRules}
+\leanrow{gateG_live_owner}{ReleaseGate}
+\leanrow{grant_bound_to_current_key}{GrantSuite}
+\leanrow{grant_never_classical}{GrantSuite}
+\leanrow{grant_no_share_b}{HoldGrant}
+\leanrow{grant_scope_every_grant}{AuthorityState}
+\leanrow{grant_scope_owner_not_gated}{AuthorityState}
+\leanrow{grant_trigger_delivers}{HoldGrant}
+\leanrow{h_alone}{MinimalSets}
+\leanrow{h_forces_absence}{ReleaseGate}
+\leanrow{h_reaches_root}{Level2Route}
+\leanrow{h_reaches_root_q}{Level2Route}
+\leanrow{h_root_reaches_pwa_owners}{CredentialPlacement}
+\leanrow{harvest_gives_nothing}{QuantumCastle}
+\leanrow{hold_needs_h}{RekeyHold}
+\leanrow{hold_usable}{HoldGrant}
+\leanrow{hybrid_only_genuine}{ReplayFresh}
+\leanrow{inactive_owner_refused}{AuthorityState}
+\leanrow{isolation}{BeneficiaryIsolation}
+\leanrow{k_alone}{MinimalSets}
+\leanrow{k_back_first_d_closes}{Availability}
+\leanrow{k_down_holds}{Availability}
+\leanrow{k_gate_blocks_live}{Level2Route}
+\leanrow{k_gate_honest_after_window}{Level2Route}
+\leanrow{k_outage_opens_g}{Availability}
+\leanrow{kem_combiner_and}{AlgorithmAgility}
+\leanrow{kem_each_half}{AlgorithmAgility}
+\leanrow{keyop_ends}{HoldGrant}
+\leanrow{later_d_never_opens}{Level2Wait}
+\leanrow{level2_ends_rotation}{RekeyCommit}
+\leanrow{level2_trigger_ends}{HoldGrant}
+\leanrow{limit_earlier_owners}{Liveness}
+\leanrow{limit_single_device}{Liveness}
+\leanrow{local_check_no_h}{PresenceRecording}
+\leanrow{lost_d_gap_wait}{Level2Wait}
+\leanrow{m_no_extra_wait}{Level2Wait}
+\leanrow{national_only_q_falls}{AlgorithmAgility}
+\leanrow{national_only_three}{AlgorithmAgility}
+\leanrow{national_pq_q_holds}{AlgorithmAgility}
+\leanrow{national_pq_three}{AlgorithmAgility}
+\leanrow{needs_aead}{AlgorithmAgility}
+\leanrow{needs_kdf}{AlgorithmAgility}
+\leanrow{needs_one_kem_half}{AlgorithmAgility}
+\leanrow{needs_one_sig_half}{AlgorithmAgility}
+\leanrow{new_password_needs_h_once}{PresenceRecording}
+\leanrow{nist_pq_lattice_falls}{AlgorithmAgility}
+\leanrow{nist_pq_three}{AlgorithmAgility}
+\leanrow{no_early_release}{ReleaseCoverage}
+\leanrow{no_gesture_no_d}{PresenceRecording}
+\leanrow{no_period_wait}{Level2Wait}
+\leanrow{no_realign_vault_closed}{PsweOrder}
+\leanrow{no_rollback_after_receipt}{RekeyCommit}
+\leanrow{no_single_compromise}{MinimalSets}
+\leanrow{no_single_provider}{DecryptionCapabilities}
+\leanrow{no_v_h_silent}{PresenceRecording}
+\leanrow{nonce_once}{ReplayFresh}
+\leanrow{old_generation_never_read}{BeneficiaryIsolation}
+\leanrow{old_password_after_change}{PresenceRecording}
+\leanrow{one_challenge_once}{DeviceLifecycle}
+\leanrow{open_after_m}{Level2Machine}
+\leanrow{ordered_checkin_recorded}{PresenceRecording}
+\leanrow{other_device_moves}{Level2TargetBinding}
+\leanrow{other_device_rules}{HoldGrant}
+\leanrow{other_status_kept}{Level2TargetBinding}
+\leanrow{outside_split}{PsweOrder}
+\leanrow{owner_root_fg_shareA}{RestAndExit}
+\leanrow{owner_root_fg_v}{RestAndExit}
+\leanrow{p10_baseline}{Liveness}
+\leanrow{pair_copy_k}{MinimalSets}
+\leanrow{pair_host_k}{MinimalSets}
+\leanrow{pair_needs_more}{MinimalSets}
+\leanrow{pairs_minimal}{MinimalSets}
+\leanrow{password_alone}{RestAndExit}
+\leanrow{presence_accepts_served}{HoldGrant}
+\leanrow{presence_same}{ReleaseCoverage}
+\leanrow{presence_stale_after_end}{HoldGrant}
+\leanrow{profile_table}{AlgorithmAgility}
+\leanrow{prompted_no_reminder}{SilentServer}
+\leanrow{provisional_no_general_action}{Level2TargetBinding}
+\leanrow{provisional_rollback_revokes}{Level2TargetBinding}
+\leanrow{pswe_after_auth}{PsweOrder}
+\leanrow{pswe_end_before_auth}{PsweOrder}
+\leanrow{pswe_level1}{PsweOrder}
+\leanrow{pswe_no_split}{PsweOrder}
+\leanrow{pswe_owner_opens}{PsweOrder}
+\leanrow{pswe_tail_device_free}{PsweClosure}
+\leanrow{pswe_tail_rollback_race}{PsweClosure}
+\leanrow{pswe_tail_stops_after_rollback}{PsweClosure}
+\leanrow{pwa_gate_irrelevant}{CheckInGate}
+\leanrow{q_after_hybrid_keys_cannot_enroll}{DeviceLifecycle}
+\leanrow{q_before_hybrid_keys_enrolls}{DeviceLifecycle}
+\leanrow{q_copy_net}{QuantumCastle}
+\leanrow{q_h_host_beneficiary}{QuantumCastle}
+\leanrow{q_h_host_owner}{QuantumCastle}
+\leanrow{q_k_platform_alone}{QuantumCastle}
+\leanrow{q_outsider}{QuantumCastle}
+\leanrow{q_today_open}{ReleaseGate}
+\leanrow{race_checkin_revoke}{DeviceLifecycle}
+\leanrow{reaches_iff}{CredentialPlacement}
+\leanrow{read_before_prompt_loses}{PresenceRecording}
+\leanrow{recorded_d_closes_level2}{CheckInGate}
+\leanrow{recover_shareA}{Level2Generations}
+\leanrow{refused_no_change}{AuthorityState}
+\leanrow{rekey_commit_agree}{RekeyCommit}
+\leanrow{rekey_commit_level2}{RekeyCommit}
+\leanrow{rekey_commit_usable}{RekeyCommit}
+\leanrow{rekey_escrow_root}{PackageEscrows}
+\leanrow{rekey_old_root_opens_nothing}{PackageEscrows}
+\leanrow{rekey_receipt_retry}{RekeyCommit}
+\leanrow{release_after_tk}{Level2Machine}
+\leanrow{release_native}{PresenceRules}
+\leanrow{reminders_in_hours}{PresenceRules}
+\leanrow{reminders_need_ten}{PresenceRules}
+\leanrow{replay_bridge}{AlgorithmAgility}
+\leanrow{replay_refused}{ReplayFresh}
+\leanrow{replay_residual}{AlgorithmAgility}
+\leanrow{rest_and_exit}{RestAndExit}
+\leanrow{rest_bridge_baseline}{AlgorithmAgility}
+\leanrow{rest_bridge_missing}{AlgorithmAgility}
+\leanrow{rest_residual}{AlgorithmAgility}
+\leanrow{retired_below_pub}{ReleasePublication}
+\leanrow{revoke_keeps_signer}{AuthorityState}
+\leanrow{revoked_cannot_sign}{DeviceLifecycle}
+\leanrow{revoked_final}{Level2TargetBinding}
+\leanrow{revoked_refused}{AuthorityState}
+\leanrow{rollback_needs_receipt_check}{RekeyCommit}
+\leanrow{root_iff}{Level2Wait}
+\leanrow{root_q_iff}{Level2Wait}
+\leanrow{runFixed_prefix_usable}{RekeyInterruption}
+\leanrow{runFixed_usable}{RekeyInterruption}
+\leanrow{self_revoke_noop}{AuthorityState}
+\leanrow{seq_monotone}{PresenceRules}
+\leanrow{server_cannot_change}{PresenceRules}
+\leanrow{server_cannot_enroll}{DeviceLifecycle}
+\leanrow{server_cannot_revoke}{PresenceRules}
+\leanrow{server_never_records}{CheckInGate}
+\leanrow{server_revoke_noop}{AuthorityState}
+\leanrow{session_k_keeps_after_commit}{Level2OtherDevices}
+\leanrow{session_retires_before_commit}{Level2OtherDevices}
+\leanrow{share_b_ben}{RestAndExit}
+\leanrow{shareA_at_once}{AlgorithmAgility}
+\leanrow{shareA_at_once_cost}{AlgorithmAgility}
+\leanrow{shareA_closed_before_maturity}{Level2Wait}
+\leanrow{sig_both_and}{AlgorithmAgility}
+\leanrow{sig_no_downgrade}{AlgorithmAgility}
+\leanrow{sig_split}{AlgorithmAgility}
+\leanrow{sig_strip}{AlgorithmAgility}
+\leanrow{sig_triple_and}{AlgorithmAgility}
+\leanrow{sig_triple_merge}{AlgorithmAgility}
+\leanrow{silent_defeats_o1}{SilentServer}
+\leanrow{single_device_cannot_revoke}{PresenceRules}
+\leanrow{slh_act_authentic}{AlgorithmAgility}
+\leanrow{slh_castle_acts_closed}{AlgorithmAgility}
+\leanrow{slh_counterexample}{AlgorithmAgility}
+\leanrow{slh_no_gain_single}{AlgorithmAgility}
+\leanrow{slh_one_act_castle_open}{AlgorithmAgility}
+\leanrow{split_only_authDone}{Level2Machine}
+\leanrow{stale_after_new_authority}{AuthorityState}
+\leanrow{stale_change_refused}{PresenceRules}
+\leanrow{stale_generation_refused}{PresenceRecording}
+\leanrow{stop_keeps_h}{Level2OtherDevices}
+\leanrow{stop_keeps_k}{Level2OtherDevices}
+\leanrow{stop_refused_after_release}{Level2Machine}
+\leanrow{storage_key_needed}{RestAndExit}
+\leanrow{stored_key_realign_opens}{PsweOrder}
+\leanrow{thesis_of_residual}{AlgorithmAgility}
+\leanrow{third_halves_single}{AlgorithmAgility}
+\leanrow{tlock_open_needs_time_rule}{AlgorithmAgility}
+\leanrow{tlock_open_release_holds}{AlgorithmAgility}
+\leanrow{tlock_open_vault_closed}{AlgorithmAgility}
+\leanrow{tlock_pwh_not_needed}{AlgorithmAgility}
+\leanrow{today_after_lock}{Level2Wait}
+\leanrow{today_closed_attempt_moves_bases}{Level2TargetBinding}
+\leanrow{today_q}{Level2Wait}
+\leanrow{today_split}{PsweOrder}
+\leanrow{today_target_deletes}{Level2TargetBinding}
+\leanrow{undeclared_keeps_d}{Level2OtherDevices}
+\leanrow{unreleased_never_read}{BeneficiaryIsolation}
+\leanrow{upgrade_window}{DeviceLifecycle}
+\leanrow{var_late_owner_safe}{Level2Wait}
+\leanrow{var_same_as_g}{Level2Wait}
+\leanrow{wait_after_activation_closes}{Level2Wait}
+\leanrow{wait_late_owner_exposed}{Level2Wait}
+\leanrow{wait_punctual}{Level2Wait}
+\leanrow{wait_reachable_after}{Level2Wait}
+\leanrow{wait_reachable_after_q}{Level2Wait}
+\leanrow{wait_recent_d_closes}{Level2Wait}
+\leanrow{wait_reminders_before}{Level2Wait}
+\leanrow{withdrawn_never_released}{ReleasePublication}
+\leanrow{wrong_password_no_d}{PresenceRecording}
+\end{multicols}
+
+\end{document}
