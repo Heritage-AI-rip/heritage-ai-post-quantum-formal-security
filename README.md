@@ -113,7 +113,7 @@ A compromised Key Authority with a copy of Heritage's database reaches targets o
 
 Alessio Lidozzi · 21 December 2026
 
-The English text is authoritative. Each of the ten reading editions identifies the English source revision and links to the English PDF. The English PDF carries the AI-use designation on page one. The Zenodo edition shares its technical content and the disclosure in Section 4.
+The English text is authoritative. Each of the ten reading editions identifies the English source revision and links to the English PDF. The English PDF prepared for IACR ePrint carries the AI-use designation on page one. The Zenodo edition shares its technical content and the disclosure in Section 4.
 
 ## Properties
 
