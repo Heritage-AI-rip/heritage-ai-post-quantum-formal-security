@@ -1,4 +1,6 @@
-# Building the English paper
+# Building the paper
+
+## English edition
 
 The checked-in [English PDF](pdf/heritage-1.0-en.pdf) was produced with pdfLaTeX and BibTeX. The figures are drawn in TikZ. On Ubuntu, the build uses `latexmk`, `lmodern`, `texlive-latex-recommended`, `texlive-latex-extra`, `texlive-pictures`, `texlive-plain-generic` and `texlive-bibtex-extra`.
 
@@ -18,3 +20,32 @@ TEXINPUTS=".:$PWD/build:" latexmk -pdf -interaction=nonstopmode -halt-on-error -
 ```
 
 The output is `build/heritage-1.0-eprint.pdf`. Different TeX distributions, fonts and creation timestamps can change PDF digests. The SHA-256 digest of the distributed English PDF is `d2c40cc2891b37b8208934cd26f877f53c278cc7b88a215acc67bee44cdaf05a`.
+
+## Translations
+
+The ten translations use LuaLaTeX, BibTeX, the `alphaurl` bibliography style, the article class and the fonts specified in [heritage-translation.sty](translations/heritage-translation.sty). The language codes are `ar`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `ru` and `zh`. Each edition uses the same [bibliography](references.bib) and [Lean reference macros](macros.tex) as the English original.
+
+On Ubuntu 24.04, add the following packages to those listed for the English build.
+
+```text
+texlive-luatex fonts-noto-core fonts-noto-mono fonts-noto-cjk
+texlive-lang-arabic texlive-lang-cyrillic texlive-lang-french
+texlive-lang-german texlive-lang-italian texlive-lang-portuguese texlive-lang-spanish
+```
+
+From this directory, choose a language and run the commands below in Bash. For example, `it` produces `build/translations/heritage-1.0-it.pdf`. Each language has its own `content.tex`, so the working directory comes first in the search path.
+
+```bash
+set -e
+paper="$PWD"
+lang=it
+mkdir -p "$paper/build/translations"
+(
+  cd "translations/$lang"
+  export TEXINPUTS=".:$paper/translations:$paper:$paper/build:"
+  export BIBINPUTS="$paper:"
+  latexmk -lualatex -interaction=nonstopmode -halt-on-error -outdir="$paper/build/translations" "heritage-1.0-$lang.tex"
+)
+```
+
+The [edition record](translations/edition.tex) identifies the English original. The English text prevails if a translation differs. The paper and the translations are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

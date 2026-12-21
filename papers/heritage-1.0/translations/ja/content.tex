@@ -1,0 +1,1024 @@
+\TrSource{Heritage 1.0}{4741971fbf7f239d3e179fbd2605367440f15a02}{2026-12-21}
+\TrScope{full}
+\TrTitle{Heritage 1.0：分割管理型継承プロトコルの耐量子安全性の機械検証}
+\TrSubtitle{単一の侵害では金庫は開かない}
+\TrNotice{本稿は \TrVersion{} の日本語訳である。原文のコミットは \TrCommit{}、日付は \TrDate{}。相違がある場合は英語原文（\TrOriginal{}）を優先する。}
+\renewcommand{\StProvedName}{証明済み}
+\renewcommand{\StPartialName}{部分的}
+\begin{document}
+\TrMakeTitle
+\noindent\textbf{AI 利用区分} 主として AI により生成された著作物。詳細は第~\ref{sec:4} 節を参照。
+\begin{abstract}
+\textbf{平易に言えば。}次のことは数学的に検証済みである。Heritage のネイティブアプリからの定期確認が Key Authority（K）で適用中の期間の満了前に K に届き、改変されたウェブアプリのロックを一度も解除しない限り、量子敵対者による侵害であっても、単一の侵害ではあなたの金庫は開かない。K はあなたが選んだ期間を記録するまで 30 日を用いる。「検証済み」とは、理想的なプリミティブを前提に、\HtheV{} の設計のモデル上で Lean 4 による機械検証を行ったという意味である。例外は第 7 節に明示する。
+
+\textbf{同じ主張の厳密な表現。}K が所有者のネイティブアプリからの定期確認を期限内に記録し、所有者が H によって改変された PWA のロックを一度も解除しないと仮定する。所有者のルート鍵についてはさらに、K に記録された直接の定期確認がそこで適用中の期間内にあり、H が現世代のルート鍵も、その世代について以前リリースされたレベル 2 のシェア B も保持していないと仮定する（A8）。これらの条件と第 3 節の運用上の仮定の下で、次の主体は所有者のルート鍵にも金庫の内容にも到達できない。
+
+\begin{itemize}
+\item \textbf{Heritage サーバー H}（ホストとデータベース）がネットワークも支配する場合。古典計算でも Q の下でも、所有者のルート鍵には到達できず（\leanq{Baseline}{baseline_owner_root}）、リリース期日前に受益者鍵は得られず（\leanq{Baseline}{baseline_castle}）、所有者が定期確認を続ける限りリリースはない（\leanq{Baseline}{baseline_release_native}）。
+\item \textbf{Key Authority K 単独}、すなわち H のデータを除く K 側の全体。Q の下でも所有者のルート鍵も受益者鍵も得られない（\leanq{QuantumCastle}{q_k_platform_alone}）。設計上、K は $F_g$ とすべてのシェア B を保持する。
+\item \textbf{ネットワーク}に Q を加えても、所有者のルート鍵も受益者鍵も得られない（\leanq{QuantumCastle}{q_outsider}）。
+\item \textbf{保存された複製。}$S_K$ を含まない両データベースの複製、ネットワーク、推測に成功したパスワード、すべてのタイムロックのラウンド経過、Q を合わせても、どの目標も導出できない（\leanq{Baseline}{baseline_rest_and_exit}）。
+\item \textbf{量子敵対者}はすべてのタイムロックを即座に開けるが（\leanq{ReleaseGate}{q_today_open}）、ネイティブアプリを使う所有者の定期確認を K が期限内に記録する限り、K の時間規則 G がすべてのリリースを阻止する（Q を加えた \lean{baseline_release_native}）。
+\end{itemize}
+
+これは城にたとえられる。どの障壁も単独では無敵ではなく、所有者のルート鍵に至る経路も、期日前に受益者鍵に至る経路も、複数の侵害の組合せを要する。侵害された K が H のデータベースの複製を持つ場合、タイムロックのラウンドが過ぎるかパスワードの推測に成功すると目標に到達し、Q の下では即座に到達する（\leanq{Baseline}{baseline_k_limit}）。
+
+\textbf{アルゴリズム}（第 8 節）。保存時の結果と K が侵害されていない場合の城の結果には、ハイブリッド KEM と署名の各一方、AEAD、KDF という四つの契約があればよく、タイムロックもパスワードハッシュも不要である。各国独自のアルゴリズムを耐量子方式と併用しても結果は保たれるが、独自方式だけでは量子計算に対する保証はない。格子に関する仮定も破る量子計算機に対し、現行のプロファイルでは付与の秘匿性、署名された行為の真正性、金庫の閉鎖性が失われる。別の基盤に立つ第三の構成要素で保てるのは、その対象だけである。
+
+\textbf{明示された限界}（第 7 節）。侵害された K と H のデータの組合せ（7.1）、PWA のみの定期確認と H が改変した PWA のロック解除（7.2）、実際の不在後に期日を迎えたリリースの転送先変更（7.3）、レベル 2 の待機時間を最短にした設計の帰結として、K に記録された起算事象のうち最後のものから定期確認の間隔が一つ経過すると所有者のルート鍵に到達できること（7.4）、小さな残存事項（7.5）、drand の恒久停止（7.6）、量子計算機と格子に関する仮定の破綻が重なり、記録された通信から金庫が開く場合（7.7）である。
+
+\textbf{状況。}全十二の性質は第 5.1 節に示す範囲で証明済みである（P10 は命題に二つの限界を含む）。全結果がモデル上で機械検証済みである。分析の対象外は第 9 節に列挙する。
+\end{abstract}
+
+\paragraph{本版の基礎。}\HVc{} の設計を対象とする。承認されたアーキテクチャ、暗号方式の一覧、コールバック・端末鍵・エスクロー・請求のハイブリッド署名と封印、リリースの構成要素 G、D、L、K でのレベル 2 の待機（L2W）、両リカバリー経路のパスワード交換（PSWE）、鍵ローテーション中のレベル 2 とロールバック規則（RLB）である。Apple と Windows での端末鍵管理は設計に含むがモデルの対象外とする。証明は Lean 4 v4.36.0、対応するソーススナップショットの \code{formal/} にある（第~\ref{sec:11} 節）。記法は表~\ref{tab:notation}、用語は付録~\ref{app:glossary} を参照。
+
+\setcounter{tocdepth}{2}
+\tableofcontents
+
+\section{はじめに}\label{sec:1}
+
+\Hnc{} は所有者の暗号化された資料を二つの目的で保管する。所有者自身によるリカバリーと、所有者が定期確認をやめた後の指定受益者へのリリースである。この二つは相反する。所有者が端末を紛失してもリカバリーが可能でなければならず、所有者の生存中は事業者が望んでもリリースが起きてはならない。
+
+設計では Heritage サービス H と Key Authority K の二事業者に管理を分け、公開タイムロックビーコンを加える。K は所有者の現用要素 $F_g$ とすべてのシェア B を保持し、時間規則に従い付与の際に限って受益者にシェア B をリリースする。この管理の役割は、Boneh と Franklin の ID ベース暗号~\cite{BF03}の秘密鍵生成者や、Bethencourt、Sahai、Waters の暗号文ポリシー属性ベース暗号~\cite{BSW07}の権限主体とは異なる。いずれもマスター秘密を保持し、任意の ID または属性集合の復号鍵をそこから計算するため、誰宛ての暗号文でも復号できる。Boneh と Franklin は ID ベース暗号には鍵エスクローが内在すると指摘する~\cite{BF03}。K 単独、つまり H のデータを除く K 側全体では、Q の下でも所有者のルート鍵にも受益者鍵にも到達できない（\leanq{QuantumCastle}{q_k_platform_alone}）。K と H のデータの組合せは限界 7.1 に当たる。\HVc{} は耐量子鍵配送と署名、リリースの三要素である K の時間規則（G）、K に直接送る定期確認（D）、所有者の端末上のローカルリマインダー（L）、さらに所有者のレベル 2 のリカバリーに対する K の時間規則であるレベル 2 の待機（L2W）を加える。
+
+\textbf{目標。}H が改変した PWA のロックを一度も解除しない所有者について、単独の事業者では所有者のルート鍵にも金庫の内容にも到達できない。所有者のルート鍵については、所有者の直接の定期確認が K で適用中の期間内に K に届く限りとする（A8、第 3.4 節）。また、ネイティブアプリから期間より短い周期で自発的に、またはリマインダーが届いたときに定期確認を行い、K が期限内にそれを記録する所有者について、侵害された H は古典計算でも量子計算機を使っても所有者の生存中にリリースを起こせない。
+
+\textbf{範囲。}\HtheVc{} の設計を対象とし、実装は扱わない。第~\ref{sec:9} 節に対象外の事項を列挙する。
+
+\textbf{貢献。}
+
+\begin{itemize}
+\item 二つの運用主体の管理領域とビーコンの下で、個人のリカバリーと更新がなければリリースする仕組みを合成したとき、どの性質がどの侵害に耐えるかを古典計算と量子敵対者の双方について Lean 4 で機械検証した。
+\item \HV{} の各構成要素の根拠となる否定的結果を示した。旧設計では侵害された H が所有者を不在にできる（\lean{h_forces_absence}）。直接の定期確認だけでは沈黙する H に対処できない（\lean{silent_defeats_o1}）。リリースまでの猶予を 15 日に固定すると、期間が 30 日で 20 日ごとに定期確認する所有者について直接の定期確認が機能しない（具体例 \lean{constant_window_breaks_d}）。
+\item 量子敵対者がすべてのタイムロックを即座に開ける場合にも残る時間条件は D と L を伴う K の時間規則（G）であると証明した（\lean{baseline_release_native}）。
+\end{itemize}
+
+\textbf{限界。}更新がなければリリースするプリミティブ自体は本稿独自のものではない（第 10 節）。結果は理想的なプリミティブを前提にしたモデルに関するものである。第~\ref{sec:7} 節に限界を明示し、敵対者が何をいつから取得できるかを個別に示す。
+
+\section{システム}\label{sec:2}
+
+本節では暗号方式の一覧とリリース設計に記載された \HtheV{} の設計を述べる。これはモデルへの入力であり、結果ではない。モデルの前提となる事実は 3.4 に列挙する。表~\ref{tab:notation} に記法を、図~\ref{fig:architecture} に当事者と各自の保持するものを示す。付録~\ref{app:glossary} で主な用語と記号を説明する。
+
+\begin{table}[!htbp]
+\centering\small
+\caption{記法。用語集全体は付録~\ref{app:glossary} を参照。}\label{tab:notation}
+\begin{tabularx}{\linewidth}{@{}L{0.2\linewidth}Y@{}}
+\toprule
+\textbf{記号} & \textbf{意味} \\
+\midrule
+H & Heritage サービス。アプリケーションサーバー、データベース、ストレージ、PWA の配信元。\\
+K & Key Authority。$F_g$ とすべてのシェア B を保持する別の事業者。ID ベース暗号でいう鍵生成者ではない（第~\ref{sec:1} 節）。\\
+Q & 敵対者が使える、暗号に影響を及ぼす規模の量子計算機。\\
+CopyH & H が現在または過去に保存した全バイトへの読み取り専用アクセス。\\
+G & K のリリースゲート。K の時計で $t_0 + P + L_K$ より前は受益者に付与しない。\\
+D & 直接の定期確認。所有者のネイティブ端末が署名し、H を介さず K に送る。K はその署名だけで受理する。\\
+L & 所有者のネイティブ端末が設定するローカルリマインダー。\\
+$P$ & 所有者の定期確認期間。15、30、60、90 日のいずれか。\\
+$L_K$ & 段階的リマインダーの 16 日間。期限 $t_0 + P$ 後に G が設ける猶予。\\
+$t_0$ & K が記録した最後の世代コミットと最後の D の遅い方。\\
+$K_{\mathrm{owner}}$ & 所有者のルート鍵。所有者の金庫の鍵。\\
+$F_g$ & K が保持する権限世代 $g$ の現用要素。パスワードとともに $K_{\mathrm{owner}}$ のエンベロープを開く。\\
+$S_K$ & K のデータベース外で管理する K の保存鍵。保存時の $F_g$ とすべてのシェア B を保護する。\\
+$K_{\mathrm{pack}}$ & パッケージ鍵。\\
+$v$ & 端末のパスワード検査値。端末外には出ない。\\
+シェア A、シェア B & 受益者鍵またはレベル 2 鍵の二つの分散片。A は drand のラウンドにタイムロックされ、B は K にある。\\
+M & レベル 2 のシェア A の満期。対応する drand ラウンドが開く時刻。\\
+$\mathit{base}_K$ & K が記録した最後の D、最後の世代コミット、所有者の鍵世代の最後の有効化（後にロールバックされたものを含む）のうち最も遅いもの。\\
+$W_2$ & レベル 2 の待機時間。所有者の定期確認の間隔で 15 日から 90 日。\\
+$T_K$ & $\mathit{base}_K + W_2$。K がレベル 2 のシェア B をリリースする最早時刻。\\
+L2W & K でのレベル 2 の待機。$T_K$ より前にレベル 2 のシェア B は得られない。\\
+PSWE & レベル 1 とレベル 2 で有効化前の K の Auth 段階で行うパスワード交換。\\
+RLB & ロールバック規則。K はデータベース切替の受領証発行前に限り鍵ローテーションをロールバックする。\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\TrCanvas
+\begin{tikzpicture}[TrArchitecture,
+  font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=left, inner sep=3pt, text width=#1},
+  dom/.style={draw, dashed, rounded corners=4pt, inner sep=3pt},
+  arr/.style={-{Stealth[length=1.6mm]}, semithick},
+  lbl/.style={font=\scriptsize, align=center, inner sep=1pt}
+]
+\node[box=2.5cm] (pwa) at (0,0) {\textbf{PWA}\\ H の配信コードを実行};
+\node[box=2.5cm] (dev) at (0,-3.6) {\textbf{所有者のネイティブ端末}\\ 金庫内：$K_{\mathrm{owner}}$、$v$。鍵は Ed25519 + ML-DSA-87};
+\node[box=3.3cm] (H) at (5.5,0) {\textbf{H}、Heritage サービス\\ $K_{\mathrm{owner}}$ のエンベロープ、各リリース世代とレベル 2 のシェア A、パッケージのラップ、請求状態};
+\node[box=3.3cm] (K) at (5.5,-3.6) {\textbf{K}、Key Authority\\ $F_g$ と全シェア B を DB 外の $S_K$ で保護。自らの時計で時間規則 G と L2W を適用};
+\node[box=2.1cm] (drand) at (10.4,0) {\textbf{drand quicknet}\\ 公開ビーコン};
+\node[box=2.1cm] (ben) at (10.4,-3.6) {\textbf{受益者}\\ 請求画面};
+\node[dom, fit=(H), label={[font=\scriptsize]above:事業者 1}] {};
+\node[dom, fit=(K), label={[font=\scriptsize]below:事業者 2}] {};
+\draw[arr, dashed] (H.west) -- node[lbl, above] {コード配信} (pwa.east);
+\draw[arr, <->] (dev.north east) -- node[lbl, sloped, above] {定期確認の H 担当分} (H.south west);
+\draw[arr, very thick] ($(dev.east)+(0,0.2)$) -- node[lbl, above] {D：署名付き\\ 定期確認} ($(K.west)+(0,0.2)$);
+\draw[arr] ($(K.west)+(0,-0.2)$) -- node[lbl, below] {リースで\\ $F_g$} ($(dev.east)+(0,-0.2)$);
+\draw[arr, <->] (H.south) -- node[lbl, left, align=right] {読戻し、\\ コールバック、\\ ハイブリッド署名} (K.north);
+\draw[arr, dashed] (drand.west) -- node[lbl, above] {ラウンドで\\ A を開く} (H.east);
+\draw[arr, <->] (ben.north west) -- node[lbl, sloped, above] {請求、シェア A} (H.south east);
+\draw[arr] (K.east) -- node[lbl, above] {G 許可時\\ のみ付与} node[lbl, below] {混成封印} (ben.west);
+\end{tikzpicture}
+\TrEndCanvas
+\caption{\HtheVc{} の構成（第~\ref{sec:2} 節）。H と K は別の事業者である。所有者のルート鍵 $K_{\mathrm{owner}}$ を得るには、パスワード経路ではパスワード、H のエンベロープ、K の現用要素 $F_g$ が、リカバリー経路ではレベル 2 の両シェアが必要となる。受益者鍵には drand のラウンドで開くシェア A と、K が時間規則 G の許可時にのみリリースするシェア B が必要である。直接の定期確認 D は所有者のネイティブ端末から H を経由せず K に届く。K との双方向の鍵配送はハイブリッド方式（P-256 + ML-KEM-1024）である。}
+\label{fig:architecture}
+\end{figure}
+\FloatBarrier
+
+
+\subsection{鍵とプリミティブ}\label{sec:2.1}
+
+表~\ref{tab:keys} に各鍵とその保持者、保護手段を示す。
+
+{\small
+\begin{xltabular}{\linewidth}{@{}L{0.25\linewidth}L{0.17\linewidth}Y@{}}
+\caption{\HV{} の鍵とプリミティブ。}\label{tab:keys}\\
+\toprule
+\textbf{項目} & \textbf{保持者} & \textbf{保護手段} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{項目} & \textbf{保持者} & \textbf{保護手段} \\
+\midrule
+\endhead
+$K_{\mathrm{owner}}$、所有者のルート鍵 & 所有者の端末（金庫領域） & H のエンベロープに封印。パスワードの Argon2id（新規アカウントでは 46 MiB、t = 1、p = 1）、HKDF-SHA256、XChaCha20-Poly1305 と K の現用要素 $F_g$ を使う。HKDF はサインイン用とエンベロープ用の値を別々に導出する（第~\ref{sec:9.1} 節）。\\
+$F_g$、権限世代 $g$ の現用要素 & K & 保存時は K のデータベース外で管理する $S_K$。転送時はハイブリッド P-256 + ML-KEM-1024。\\
+パッケージ鍵 $K_{\mathrm{pack}}$ & H（ラップ済み） & $K_{\mathrm{owner}}$ または受益者鍵による XChaCha20-Poly1305 または AES-256-GCM。\\
+各リリース世代のシェア A & H と請求者 & drand quicknet タイムロック（BLS12-381、古典方式）。\\
+権限世代ごとのレベル 2 のシェア A & H & 権限世代ごとに一度書き込み、定期確認の間隔ほぼ一つ分先までタイムロック（drand quicknet）。対応するレベル 2 のシェア B は K にある。\\
+各リリース世代でパッケージを受益者に割り当てるごとのシェア B & K & $F_g$ と同じ。\\
+端末鍵 & 各端末 & Ed25519 + ML-DSA-87。\\
+K の受領証 & K & ES256 + ML-DSA-87 の両方が必須。\\
+H から K への現用権限の読戻し & H & ES256 + ML-DSA-87。\\
+受益者への付与 & K が封印 & ハイブリッドスイートのみ。現行の受信者鍵に結合。\\
+$v$、端末のパスワード検査値 & 各ネイティブ端末 & $\mathrm{HMAC\text{-}SHA256}(K_{\mathrm{owner}},\ \mathit{label} \parallel g \parallel \mathrm{Argon2id}(\mathit{password}, s))$。端末外には出ない。\\
+\bottomrule
+\end{xltabular}}
+
+\subsection{処理の流れ}\label{sec:2.2}
+
+図~\ref{fig:timelines} に K の二つの時間規則を示す。
+
+\begin{figure}[!htbp]
+\centering
+\TrCanvas
+\begin{tikzpicture}[TrTimeline,font=\scriptsize,
+  tick/.style={draw, semithick},
+  lbl/.style={font=\tiny, align=center}]
+\node[anchor=west, font=\footnotesize\bfseries] at (0,1.35) {リリース（G と L）};
+\draw[-{Stealth[length=1.6mm]}, thick] (0,0) -- (13.2,0);
+\draw[tick] (0,-0.12) -- (0,0.12) node[above, lbl] {$t_0$};
+\draw[tick] (5.0,-0.12) -- (5.0,0.12) node[above, lbl] {期限 $= t_0 + P$};
+\foreach \x in {4.2,4.6} \fill (\x,0) circle (1.2pt);
+\foreach \x in {5.5,6.0,6.5,7.0} \fill (\x,0) circle (1.2pt);
+\node[below, lbl] at (4.4,-0.12) {L：期限$-3$\\ と期限$-1$};
+\node[below, lbl] at (6.25,-0.12) {L：段階的な\\ 通知日};
+\draw[tick] (8.2,-0.12) -- (8.2,0.12) node[above, lbl] {G が開く時刻\\ $t_0 + P + L_K$};
+\draw[decorate, decoration={brace, amplitude=3pt, mirror}] (0,-0.75) -- (8.2,-0.75) node[midway, below=3pt, lbl] {ここで K が D を記録すると $t_0$ が移動し、全リリースを阻止};
+\node[lbl, anchor=north west, text width=4.4cm, align=left] at (8.6,-0.15) {開いたシェア A、有効な請求、受入検査も必要};
+\begin{scope}[yshift=-3.2cm]
+\node[anchor=west, font=\footnotesize\bfseries] at (0,1.35) {レベル 2（L2W と PSWE）};
+\draw[-{Stealth[length=1.6mm]}, thick] (0,0) -- (13.2,0);
+\draw[tick] (0,-0.12) -- (0,0.12) node[above, lbl] {$\mathit{base}_K$};
+\draw[tick] (5.0,-0.12) -- (5.0,0.12) node[above, lbl] {$T_K = \mathit{base}_K + W_2$};
+\draw[tick] (7.0,-0.12) -- (7.0,0.12) node[above, lbl] {K が B を\\ リリース};
+\draw[tick, dashed] (8.6,-0.12) -- (8.6,0.12) node[above, lbl] {クライアントが\\ A を開く（$\geq$ M）};
+\draw[tick] (10.4,-0.12) -- (10.4,0.12) node[above, lbl] {Auth 段階\\ サインイン\\ パスワード};
+\draw[tick] (12.3,-0.12) -- (12.3,0.12) node[above, lbl] {有効化\\ 新世代};
+\draw[decorate, decoration={brace, amplitude=3pt, mirror}] (0,-0.3) -- (5.0,-0.3) node[midway, below=3pt, lbl] {ここで K が D を記録すると $\mathit{base}_K$ が移動};
+\node[lbl, anchor=north west, text width=7.0cm, align=left] at (5.6,-0.25) {K は M を読まず $T_K$ 以降にシェア B をリリースする。古典計算ではクライアントは M 以降にのみシェア A を開ける。サインインパスワードはリリース後、有効化前に変更される。};
+\end{scope}
+\end{tikzpicture}
+\TrEndCanvas
+\caption{K の二つの時間規則の模式図（縮尺は任意。第~\ref{sec:2.2} 節と第~\ref{sec:5.2} 節）。上はリマインダー L を伴うリリース規則 G、下はレベル 2 の待機 L2W とパスワード交換 PSWE の下でのレベル 2 のリカバリー。横軸は K の時計。$t_0$ は K が記録した最後の世代コミットと最後の D の遅い方、$\mathit{base}_K$ は K が記録した最後の D、最後の世代コミット、所有者の鍵世代の有効化のうち最も遅いもの。}
+\label{fig:timelines}
+\end{figure}
+\FloatBarrier
+
+
+\begin{itemize}
+\item \textbf{所有者のアクセス。}端末はパスワードとリースにより K から取得した $F_g$ でエンベロープを開く。
+\item \textbf{定期確認。}所有者はタップとパスワード入力で在席を示し、端末が $v$ と照合する。端末は署名付き定期確認を直接 K に送信し（D）、次に H の担当分を実行する。K は登録済みの有効な端末の証明だけで D とそのチャレンジを受理し、サインイントークンも H のセッションも求めない。K での他の所有者操作には引き続きサインイントークンが必要である。K は自らの時計で D を記録する。H 経由の定期確認で新しいリリース世代が始まり、K はコミット時に在席を計上する。公開済みの世代があれば、H が完全な後継世代を選び K がそれを公開するまで、K は既存世代のシェア B を保持する。そこで初めて旧シェア A は対を失う。D だけを記録した場合、K の記録時刻は移動するが世代は変わらない。H が定期確認を承認しても K に D の記録がなければ、アプリは専用メッセージを表示し、リマインダーは K の期限を維持する（遅延通知）。H の承認だけでは K の記録は一切動かない。次の二つの送信には在席操作が不要である。所有者がサインイン中のセッションで開いているアプリから金庫を変更すると、端末は同じ D を即座に送る。その時点でリリース集合が最新でなければ、アプリはパスワードなしで H 経由の定期確認を試み（サイレント封印）、同じ引継ぎを開始する。アプリ起動時やバックグラウンド同期時にはどちらも送らない。いずれも所有者のセッションで開いているアプリが開始し、そこでサインイントークンを要するため H が阻止できる。どの主張もこれらには依存しない。K はどの D も端末証明だけで検査する。その開いたアプリを使う者は誰でも所有者として行動する（第 3.2 節）。
+\item \textbf{リリース。}受益者は H 経由で請求する。K は受益者のシェア A が開き、自らの時間規則 G が許す場合に限り付与を開始、コミットする。すなわち K の時刻が、最後の世代コミットと最後の直接の定期確認の遅い方に所有者の期間と $L_K$ を加えた時刻以上であることを要する。
+\item \textbf{リマインダー。}端末は期限の三日前と一日前、さらに段階的な通知日（L）にローカルで所有者に知らせ、K が定期確認を記録するたびに予定を組み直す。
+\item \textbf{所有者のリカバリー。}レベル 1 では登録済みの有効な端末を使う。現在のパスワードがあれば金庫を開ける。なくても、端末がロック解除済みで金庫の資料を持ち、パスワード認証済みの有効なセッションを保持していれば、新たなパスワードを設定できる。この鍵更新にはメールのコードを要する。第二要素が登録・検証済みなら、セッションも第二認証保証レベルを満たす必要がある。メールだけでは終了したセッションを再開できない。レベル 2 では H が課す待機期間後、代替端末で開封済みの所有者のレベル 2 のシェア A と K がリリースしたレベル 2 のシェア B を使う。最後の直接の定期確認、最後の世代コミット、所有者の鍵世代の有効化について、K の記録で最も遅い $\mathit{base}_K$ から所有者の定期確認の間隔が経過して初めて K がこれをリリースする（L2W）。どちらの経路でも K の世代ライフサイクルで候補準備後、有効化前の Auth 段階にサインインパスワードが変わる（PSWE）。事前にシェア B のリリースを要するのはレベル 2 だけである。
+\item \textbf{パスワード変更。}エンベロープのパスワード変更は K に新しい権限世代を作る。旧世代用に書かれた端末の $v$ では、端末が一度新パスワードを検証するまで定期確認ができなくなる。
+\end{itemize}
+
+\section{脅威モデルと仮定}\label{sec:3}
+
+\subsection{当事者と管理領域}\label{sec:3.1}
+
+\begin{itemize}
+\item \textbf{H} は Heritage サービス。アプリケーションサーバー、データベース、ストレージ、PWA の配信元を一事業者が担う。
+\item \textbf{K} は Key Authority。別の事業者であり、所有者の現用要素 $F_g$ と受益者のシェア B をデータベース外の鍵（K の保存鍵 $S_K$）でラップして保持する。
+\item \textbf{所有者の端末}では Android、iOS、macOS、Windows のネイティブアプリまたは H 配信の PWA を使う。
+\item \textbf{受益者の請求画面}でリリースされた鍵を受け取る。
+\item \textbf{外部の当事者}は明示した仮定としてのみ登場する。H のホスティング事業者、K の事業者、所有者のワークステーション、リポジトリのホスト、drand ネットワークの運用者である。モデルはこれらについて何も証明しない。各者が \Hn{} に敵対した場合に何に到達するかを記述する（第 7 節の \leanmod{CredentialPlacement}、drand 運用者については \leanmod{Availability}）。
+\end{itemize}
+
+\subsection{敵対者の能力}\label{sec:3.2}
+
+敵対者は場合に応じて次の能力を組み合わせる。
+
+\begin{itemize}
+\item \textbf{CopyH}。H が現在または過去に保存した全バイト（データベース、バックアップ、ストレージ、ログ）の読取りのみ。
+\item \textbf{侵害された管理領域}。H または K が敵対者の選んだコードを実行し、選んだ鍵を保持する。二者のうち高々一方とする。
+\item \textbf{ネットワーク}。メッセージを観測、遅延、破棄、再送でき、任意の経路に介在できる。
+\item \textbf{Q}。暗号に影響を及ぼす規模の量子計算機。公開鍵が見える古典方式の秘密鍵をすべて復元し、古典署名と WebPKI 証明書をすべて偽造し、drand のタイムロックをすべて即座に開く。
+\item \textbf{パスワード推測。}エンベロープに対する推測一回につき、記録された Argon2id プロファイルでの導出一回分のコストを要する。新規アカウントは 46 MiB、t = 1、p = 1 を使う。端末がこのメモリを確保できなければ導出に失敗する。読取り側は 19 MiB、t = 2、p = 1 の旧エンベロープも受理する。推測成功を仮定する行にはその旨を記す。
+\end{itemize}
+
+所有者のロック解除済み端末、パスワード、セッションをすべて支配する敵対者はモデルの対象外である。その敵対者は所有者そのものである。端末ロックの選択と同様に、所有者がサインイン中のセッションで開いているアプリも所有者の管理下にある。Heritage は画面の前に誰がいるかを判別できず、そのアプリを使う者は誰でも所有者として行動する。その者の変更はリリース集合に入り、第 2.2 節の送信で所有者の在席が記録され、リリースが延期されてレベル 2 の待機が続く。Windows では所有者の Windows ユーザーとして動くものすべてが同様であり、金庫領域を読み、所有者のセッションを持ち、他の所有者端末の失効を含め K で所有者端末として行動する（第 3.3 節）。
+
+\subsection{維持する仮定}\label{sec:3.3}
+
+\begin{itemize}
+\item \textbf{プリミティブ。}XChaCha20-Poly1305~\cite{XChaCha,RFC8439}、AES-256-GCM~\cite{SP80038D}、HKDF-SHA256~\cite{RFC5869}、Argon2id~\cite{RFC9106}、HMAC-SHA256 は安全である。ML-KEM-1024~\cite{FIPS203} と ML-DSA-87~\cite{FIPS204} は Q に対し安全である。ハイブリッド構成（P-256~\cite{FIPS1865} と ML-KEM-1024、ES256~\cite{RFC7518} または Ed25519~\cite{RFC8032} と ML-DSA-87 の両署名必須）は強い方の構成要素と同等に強い。モデルではプリミティブを理想的とし、標準的な仮定への帰着は行わない。第 8 節で各結果に必要な契約を示す。
+\item \textbf{クライアントコード。}ネイティブアプリは配布元が署名しストアを通じて配布したコードを実行する。PWA は H が配信するコードを実行するため、侵害された H が支配する（第 7 節）。
+\item \textbf{端末鍵。}Android と Apple では各ネイティブ端末の署名鍵はエクスポートできず、アプリに結合される。Windows ではアプリが金庫領域に保存し、エクスポート不能な鍵でラップする。この鍵は TPM があれば TPM が、なければ Windows がユーザーのために保持する。鍵はアプリではなく Windows ユーザーに結合され、所有者のコンピューターでそのユーザーとして動くものはすべて所有者の管理下にある（第 3.2 節）。所有者のサインイン中のセッションでアプリを開いている場合を除き、アプリは在席操作と $v$ によるパスワード検査の後にしか鍵を使わない。そのセッション内では所有者の管理下で（第 3.2 節）、金庫変更に続く D にも署名する（第 2.2 節）。K は有効な端末の証明を所有者の在席とみなす（第 2.2 節）。このため紛失端末を持つ者もパスワードを要する（\leanq{CheckInGate}{app_bound_needs_password}）。抽出した鍵ならパスワードなしで定期確認を記録できる（\lean{extracted_key_records}、第 7.5 節）。
+\item \textbf{時間。}K は自らのデータベースの時計を使う。drand quicknet はラウンドを公開する~\cite{drandTlock}。閾値に達する運用者の共同行動または Q により、どのラウンドも早期に開く。
+\item \textbf{パラメータ。}定期確認期間 $P$ は 15、30、60、90 日のいずれかで、所有者端末が署名し、H が受理し、K がシーケンス番号とともに保持する。K が未保持の間は 30 日である。H で適用中の段階的リマインダーは $L_K$ = 16 日。L は期限 $-$ 3 日、期限 $-$ 1 日と各段階の通知日の現地時刻 10:00 に通知する。
+\end{itemize}
+
+\subsection{仮定として扱う設計上の事実}\label{sec:3.4}
+
+いずれもモデルが所与とする設計またはコードに関する記述である（表~\ref{tab:assumptions}）。
+
+{\small
+\begin{xltabular}{\linewidth}{@{}L{0.04\linewidth}Y L{0.17\linewidth}Y@{}}
+\caption{仮定として扱う設計上の事実。}\label{tab:assumptions}\\
+\toprule
+\textbf{ID} & \textbf{仮定} & \textbf{根拠} & \textbf{状況} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{仮定} & \textbf{根拠} & \textbf{状況} \\
+\midrule
+\endhead
+A1 & H が完全な後継世代を選び K がそれを公開すると、K は旧受益者シェア B を削除する。一方、レベル 2 のシェア A は権限世代に従う。 & 暗号方式一覧 & コードで確認 \\
+A2 & H を経由する既存のパスワード検証器は K の有効な権限世代のパスワードのみ受理する。 & リリース設計、検査 8 & コードで確認。K は有効世代にのみ現用要素をリリースし、エンベロープ鍵にはその要素とパスワードが必要。鍵更新の候補予約は新候補世代の要素も返すが、置換済み世代の要素は返さない \\
+A3 & エンベロープパスワードの変更（パスワード変更、レベル 1 鍵更新、レベル 2 のリカバリー）は必ず K の有効な権限世代を進める。 & リリース設計、検査 9 & コード読解で確認。リリース試験ではない。レベル 2 の試行がパスワード段階後、鍵段階前に終了する場合には、サインインパスワードのみが変わる。世代、エンベロープとそのパスワードは変わらず $v$ は正確なままである。A3 は現行の鍵設計で成立する。パスワードでラップした金庫鍵を新世代なしで再ラップする旧経路は拒否される \\
+A4 & 受益者への付与は必ず G を経由する。 & リリース設計、付与範囲（指定先・既定メールボックスを問わず全受益者付与）、検査 1 & コードで確認。各付与をコミットするトランザクション内で所有者ロック下に G を実行 \\
+A5 & G で拒否されても請求と期限は維持される。再試行は同じ開始可能時刻と有効な請求を仮定する。期限が有限なら最後の期限検査は失効前でなければならない（\lean{claim_retry_window}）。 & リリース設計、請求の再試行、検査 2 & K は時間枠と期限を別々に検査する。クライアントが開始可能時刻を表示し、請求者がいつ再試行するかを選ぶ。\\
+A6 & K では同じ所有者の関連操作が直列に進む。定期確認はそれを記録するトランザクション内でチャレンジを消費する。 & リリース設計、定期確認チャレンジ & 所有者ロック下の定期確認について確認 \\
+A7 & H は期日を迎えたリリースの請求セッションを指定アドレスの受益者に結合する。 & サービスの挙動 & H が正直な場合のみ。それ以外は限界 7.3 \\
+A8 & K は H 単独では生成できない入力に限りレベル 2 のシェア B をリリースする。\HV{} では H が動かせない K 自身の記録に照らした K の時刻である（L2W）。K が記録した直接の定期確認から K で適用中の期間が満了していない間は成立する（$\mathit{base}_K$ は K が記録した最後の直接の定期確認、最後のリリース世代コミット、最後の鍵世代有効化のうち最も遅いもの。後にロールバックされた有効化も含む）。結果は H がその鍵世代のルート鍵も、以前 K がその世代にリリースしたレベル 2 のシェア B も持たないと仮定する。後の定期確認が止めるのは新規リリースだけで、実行済みのものには及ばない（限界 7.4）。 & レベル 2 の待機（L2W）。Heritage 1.0 より前は不成立（第 5 節、P06） & K の待機はコードで確認。期間外は限界 7.4 \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{目標}\label{sec:3.5}
+
+$K_{\mathrm{owner}}$（所有者のルート鍵）、リリース期日前の受益者鍵、パッケージ鍵 $K_{\mathrm{pack}}$、およびそれらを開く中間秘密である $F_g$ とすべてのシェア B。
+
+\section{方法}\label{sec:4}
+
+全結果は \code{formal/} にある Lean 4~\cite{Lean4} の定理である。次の四系統のモデルを用いる。
+
+\begin{itemize}
+\item \textbf{能力モデル。}各当事者は能力の集合であり、その集合が所定の条件を満たせば目標に到達する。事業者の分離と認証情報の配置に用いる（\leanmod{ApprovedArchitecture}、\leanmod{CredentialPlacement}、\leanmod{QuantumCastle}、\leanmod{AdversaryCases}）。
+\item \textbf{記号的閉包。}保存・転送時の形態を原子とし、当事者が導出できるものをホーン規則で与える。閉包の計算回数に上限を設けるが、不動点に達したことを検査するので取りこぼしはない（\leanmod{RestAndExit}）。
+\item \textbf{時間・状態モデル。}時間は日数（明記した場合は時間数）を表す自然数とする。リリースゲート、期間の記録、失効、各処理の手順、権限世代への結合、K での所有者状態、端末登録、K でのレベル 2 のリリース、レベル 2 のパスワード処理順を小さな状態機械またはブール条件で表す（\leanmod{ReleaseGate}、\leanmod{PresenceRules}、\leanmod{PresenceRecording}、\leanmod{RekeyInterruption}、\leanmod{Level2Generations}、\leanmod{AuthorityState}、\leanmod{DeviceLifecycle}、\leanmod{BeneficiaryIsolation}、\leanmod{Level2Route}、\leanmod{Level2Wait}、\leanmod{PsweOrder}、\leanmod{Level2Machine}）。
+\item \textbf{周期モデル。}沈黙または妨害するサーバーに対する所有者の行動（自発的、リマインダーに応答、PWA のみ）を定期確認の各周期にわたって実行する（\leanmod{SilentServer}、\leanmod{ReleaseRules}）。
+\end{itemize}
+
+定理の意味。第 3 節の仮定の下でのモデルの性質を述べる。デプロイ済みのコードについては何も述べず、プリミティブは理想的とするので計算量的な主張もない。
+
+非空虚性。具体的な各行は \code{decide} で証明済みであり、一部のモジュールには具体的なトレースを示す非空虚性の節がある。主な結果については同じモデルで仮説を一つ外すか設計要素を一つ除いた偽の変種を取り、その否定または具体的反例を記述し証明済みである（\leanmod{NonVacuity}）。これが示すのは当該例でその要素が重要なことで、仮説が一般に必要ということではない。正確な境界が重要な場合は同値として証明済みである。自発的に定期確認をする所有者が受益者へのリリースを阻止できる必要十分条件は、間隔が $P + L_K$ 未満であること（\leanq{Baseline}{baseline_spontaneous_iff}）。所有者のルート鍵には A8 のより厳しい条件が必要である。日単位のモデルでは六つのリマインダーが間に合う必要十分条件は猶予が 10 日以上であること（\leanq{PresenceRules}{reminders_need_ten}）。
+
+公理検査。\code{AxiomCheck.lean} は \code{HeritageFormalSecurity} 配下のモジュールで定義された定数を、Lean 内部の補助名を除きすべて走査する。公理依存の推移閉包に \code{propext}、\code{Classical.choice}、\code{Quot.sound} 以外の公理がある定数や、ルートモジュールがインポートしないライブラリソースファイルを拒否する。\code{sorry} は認めない。
+
+\paragraph{AI ツールの使用。}本稿で分析するプロトコルのアーキテクチャと論理は著者の設計による。分析は著者の指揮下で生成 AI エージェントが行った。Lean 4 のモデル、命題、証明、試験、内部レビュー、本文、表と図、文献調査を含む。エージェントは設計の論理を試験し、その性質を Lean 4 で証明した。これは著者単独ではできなかった。著者は研究課題と範囲を設定し、設計とモデル化について判断し、本稿で主張する内容を決定し、本文を承認した。内容に全面的な責任を負う。機械検証された結果は AI ツールへの信頼に依存しない。Lean 4 のカーネルが全証明を検査し、ビルドは \code{propext}、\code{Classical.choice}、\code{Quot.sound} 以外の公理を許さず、独立のカーネルがビルドを再検査する（第~\ref{sec:11} 節）。各 Lean 命題が英文と同じことを述べているか、モデルが設計に対応するかを検査するカーネルはない。この対応は AI エージェントがレビューしており、読者が検査すべき部分でもある。各参考文献は一次資料で確認した。
+
+\section{性質と結果}\label{sec:5}
+
+状況の読み方。\textbf{証明済み}は第 3 節の仮定の下でモデル上で機械検証済みという意味である。\textbf{部分的}は性質の一部が証明済みで残りを明記したこと、\textbf{未モデル化}はまだモデル化していないことを示す。どの表示もデプロイ済みのコードに関する主張ではない。
+
+\subsection{概要}\label{sec:5.1}
+
+表~\ref{tab:status} に各性質の状況を示す。
+
+\begin{table}[tbp]
+\centering\small
+\caption{十二の性質とその状況。各識別子から第~\ref{sec:5.2} 節の該当結果に移動できる。}\label{tab:status}
+\begin{tabularx}{\linewidth}{@{}L{0.05\linewidth}L{0.27\linewidth}Y@{}}
+\toprule
+\textbf{ID} & \textbf{性質} & \textbf{状況} \\
+\midrule
+\hyperref[res:P01]{P01} & 内容の機密性 & \stproved{}（記号的） \\
+\hyperref[res:P02]{P02} & 分割管理における分離 & \stproved{}。所有者のルート鍵は直接の定期確認が K で適用中の期間内にある限り（A8、限界 7.4） \\
+\hyperref[res:P03]{P03} & 暗号による時間への結合 & \stproved{}。Q の下での時間条件は K の G（A4） \\
+\hyperref[res:P04]{P04} & リリースの認可 & \stproved{}。直接の定期確認を K が期限内に記録する所有者が対象 \\
+\hyperref[res:P05]{P05} & 受益者間の分離 & \stproved{}。請求の結合が正直な場合。それ以外は限界 7.3 \\
+\hyperref[res:P06]{P06} & 所有者のリカバリー & \stproved{}。L2W と PSWE を伴う場合（L2W がなければ反例あり）。所有者のルート鍵は P02 と同じ（限界 7.4） \\
+\hyperref[res:P07]{P07} & 不可分な鍵更新 & \stproved{}。ロールバック規則 RLB と保留規則の下、再試行用の受領証を伴う場合 \\
+\hyperref[res:P08]{P08} & 更新と失効 & \stproved{} \\
+\hyperref[res:P09]{P09} & リプレイ・ダウングレード耐性 & \stproved{} \\
+\hyperref[res:P10]{P10} & 活性と可用性 & \stproved{}。命題に二つの限界を含む。E は期間規則以前からの既存所有者、S はパスワードを知る者の手に唯一の端末が渡る紛失。drand の恒久停止は限界 7.6 \\
+\hyperref[res:P11]{P11} & \HV{} の耐量子安全性 & \stproved{}。所有者のルート鍵は P02 と同じ \\
+\hyperref[res:P12]{P12} & アルゴリズムへの依存 & \stproved{}（記号的）。保存時の結果と K が侵害されていない場合の城の結果は残存契約を満たす全アルゴリズムで成立する（第 8 節）。契約充足は文献を引用または仮定する。Q と格子仮定の破綻の組合せは限界 7.7 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{性質別の結果}\label{sec:5.2}
+
+\paragraph{P01、内容の機密性。}\phantomsection\label{res:P01}
+CopyH、ネットワーク、$S_K$ を含まない K のデータベースの複製、パスワード推測の成功、全タイムロックのラウンド経過、Q がそろっても、敵対者はどの目標も、$F_g$ も、受益者用・レベル 2 用いずれのシェア B も導出できない（\leanq{RestAndExit}{rest_and_exit} による \leanq{Baseline}{baseline_rest_and_exit}。四つのブール条件の 16 通り。受信者ゲートが機能し、$S_K$ は漏えいせず、古典方式のみの封印は使わない）。閉包は設計から書き起こした導出規則で計算する。設計に照らした規則の完全性はモデル化上の判断である。\leanmod{RestAndExit} の原子 \code{v} はパスワード由来のエンベロープ用の値で、端末の検査値 $v$ とは異なる。$F_g$ があれば、この値か開いたレベル 2 のシェア A のどちらかで所有者のルート鍵を得られる（\lean{owner_root_fg_v}、\lean{owner_root_fg_shareA}）。受益者のシェア B と開いたシェア A があれば受益者鍵を介してパッケージ鍵を得られる。ラウンド前はそのシェア B だけでは受益者鍵を得られない（\lean{share_b_ben}）。これらは十分な組合せと具体的な否定例（\lean{fg_alone}、\lean{password_alone}）であり、全極小侵害集合の分類ではない。パッケージ一つのモデルでは受益者鍵はその受益者のパッケージを開くが所有者のものは何も開かない（\lean{ben_key_scope}。受益者間の分離は P05）。上記の場合、$S_K$ のない K のデータベースの複製では所有者のルート鍵を得られない（\lean{storage_key_needed}）。
+標準的な仮定への帰着と全導出ラベルの検査は未解決である。パスワードの二つのラベルは第~\ref{sec:9.1} 節で確認した。
+
+\paragraph{P02、分割管理における分離。}\phantomsection\label{res:P02}
+事業者がコードを変更できないネイティブクライアントでは、モデル化したサーバー経路で単独の事業者が所有者のルート鍵に到達することはない（\leanq{ApprovedArchitecture}{architecture_claim1}、\leanq{DecryptionCapabilities}{no_single_provider}）。定理の運用条件は旧形式の行なし、運用者の保管領域なし、H は K の実行環境を持たず、認証情報が OP1 と OP2 に従い分離されることである。内容と受益者鍵は P01、P05 が扱う。ある場所からルート鍵に到達できるのは、クライアントコードを変更できるか、H の行とともに K の実行環境または K の SQL と秘密を持つ場合だけである（\leanq{CredentialPlacement}{reaches_iff}）。侵害された H と CopyH に対し、H が改変した PWA のロックを一度も解除しないネイティブアプリの所有者について、K の侵害がない全場合に古典計算でも Q の下でも成立する（\leanq{Baseline}{baseline_castle}）。城には K のレベル 2 のリリースを含めない。\HV{} の合成した到達関係では侵害された H の経路としてこれを加える（\leandef{Baseline.reachBaseline}）。H が以前のルート鍵もリリース済みのレベル 2 のシェア B も持たず、直接の定期確認が K で適用中の期間内にあることを含む A8 の下では、古典計算でも Q の下でも、モデルのどの経路も所有者のルート鍵にも期日前の受益者鍵にも到達しない（\leanq{Baseline}{baseline_owner_root}）。城の外で H に残る経路はレベル 2 だけである（\lean{baseline_h_only_level2}）。モデルの経路が設計の全経路を尽くすかはモデル化上の判断である。期間外については限界 7.4 を参照。
+極小侵害集合を明示する（\leanmod{MinimalSets}）。ネイティブアプリから定期確認を行う生存中の所有者について、H のホスト、H のデータベースの複製、K 側、経路支配、Q、パスワード推測の成功、シェア A のラウンド経過の全組合せを考える。所有者のルート鍵または期日前の受益者鍵に到達する必要十分条件は、敵対者が H のデータ（ホストまたは複製）と K 側を持ち、さらに推測成功、Q、ラウンド経過のいずれかがあることである（\leanq{MinimalSets}{baseline_reach_iff}）。設計上 K は $F_g$ とすべてのシェア B を持つ。単一の侵害ではどちらにも到達しない（\lean{no_single_compromise}、\lean{k_alone}、\lean{h_alone}）。極小集合は \{H のホスト、K\} と \{H のデータベースの複製、K\} で（\lean{pair_host_k}、\lean{pair_copy_k}、\lean{pairs_minimal}）、それでも推測成功、Q、時間のいずれかが要る（\lean{pair_needs_more}）。7.4 のレベル 2 経路と限界 7.2、7.3 はこのモデルの対象外である。
+
+\paragraph{P03、暗号による時間への結合。}\phantomsection\label{res:P03}
+古典計算ではシェア A は対応ラウンドまで開かない。Q の下では全ラウンドが即座に開く（\leanq{ReleaseGate}{q_today_open}）。閾値に達する drand 運用者にも同じことができる（後述の \leanmod{Availability}）。\HV{} で Q の下でも成立する時間条件はタイムロックではなく K の G である。K が記録済みの定期確認が時間枠内にある限りリリースはない（\leanq{ReleaseGate}{gateG_live_owner}、時間枠は $P + L_K$、\leandef{PresenceRules.gOpen} による）。これは A4 に依存する。
+drand の閾値を形式的に述べる。閾値に達する共謀者は Q と同じく全シェア A のラウンドを開けるが、経路は増えない。生存中の所有者がネイティブアプリから定期確認を続ける限り、さらに単一の侵害を加えても、レベル 2 を除く \leanmod{MinimalSets} の経路では所有者のルート鍵にも期日前の受益者鍵にも到達しない（\leanq{Availability}{drand_collusion_plus_single}）。所有者のルート鍵については P02 と同様にレベル 2 で直接の定期確認に関する A8 の条件が加わり、タイムロックがすべて開いても G が成立する（\lean{g_holds_with_open_timelock}）。drand の停止は可用性の問題である（P10）。
+
+\paragraph{P04、リリースの認可。}\phantomsection\label{res:P04}
+侵害された H が沈黙する場合も定期確認を拒否する場合も、ネイティブアプリの所有者が期間より短い周期で自発的に定期確認を行うかリマインダーに応じれば、古典計算でも Q の下でもリリースを阻止できる（\leanq{Baseline}{baseline_release_native}、\leanq{PresenceRules}{release_native}）。ただし K が期限内に D を記録することを要する。ネットワークが D を破棄することがあり、遅延通知は所有者に知らせるだけである。それ以外に H が D を阻止することはできない。K は端末証明だけで D を受理するため、所有者のサインインも拒否する H は定期確認を拒否する H に相当する（\leanq{CheckInGate}{device_only_deny_is_block}、\lean{device_only_release_native}）。端末鍵を持たない H は K に D を記録させられない（\lean{server_never_records}）。自発的に行う所有者がリリースを阻止する厳密な条件は間隔が $P + L_K$ 未満であること（\lean{baseline_spontaneous_iff}）。所有者のルート鍵には A8 により 記録から $P$ が経過していない直接の定期確認が必要である（P06）。周期モデルは一人の所有者について最初の周期と、H が妨害しても所有者が阻止できた場合は D のみを基準とする次の周期を検査する。$P$ が 15 以上なら、段階的通知日も含め L の各リマインダーは K が開く前に来る。時間単位でも、受領時刻が任意で時差が固定、遅延が非負で 120 時間未満、いずれも整数時間なら同様である（\lean{every_reminder_in_time}、\lean{reminders_in_hours}）。日単位のモデルでは必要な公称猶予は 10 日（\lean{reminders_need_ten}、P10）。時間単位の証明では H の段階的通知に基づく現行の 16 日を使う。電源が切れた端末での予定設定、時間帯の変更、通知の配信、所有者の反応は証明の対象外である。H は期間を変更できず、古い変更は拒否され、端末が古い期間を採用することはない（\lean{server_cannot_change}、\lean{stale_change_refused}、\lean{seq_monotone}、\lean{adopt_never_back}）。H が応答を引き延ばしても直接の定期確認は記録される。毎回、在席操作、D、H の担当分の順に進むためであり（\leanq{PresenceRecording}{ordered_checkin_recorded}）、H の読取りが先の旧順序では失われる（\lean{read_before_prompt_loses}）。G のリリース時間枠の下で開始とコミットの間に K が定期確認を記録し、新しい時間枠内にコミットが来るとコミットは拒否される（\lean{checkin_between_refuses_commit}）。K の時計が記録した最新時刻を下回る間は両方とも拒否される（\lean{clock_below_mark}）。K に期間がない場合、既定の 30 日でのリリース開始は 30 日以下の期間の場合より早まらない（\lean{default_not_earlier}）。これらの要素が必要な理由は、なければ H が所有者を不在にでき（\leanq{ReleaseGate}{h_forces_absence}）、直接の定期確認だけでは沈黙する H に対処できないためである（\leanq{SilentServer}{silent_defeats_o1}）。D に H が支配するサービスのサインイン認証情報が必要なら、それを拒否する H は所有者が定期確認をしていても時間枠終了時に資産を得る（\leanq{CheckInGate}{credential_deny_releases}）。
+G は指定先、既定メールボックスを問わず受益者への全付与に適用し、所有者のリース、レベル 2 のリカバリー、所有者自身の操作には適用しない（\leanq{AuthorityState}{grant_scope_every_grant}、\lean{grant_scope_owner_not_gated}）。拒否されても請求は維持される（\lean{claim_retry_keeps_claim}）。開始可能時刻 $e$ が変わらず期限以下なら、$e$ での再試行は G 単独の検査に通る（\lean{claim_retry_completes}）。有限の期限 $d$ を持つ有効な請求について、ゲート検査時刻を $t$、最後の期限検査時刻を $u\geq t$ とする。両方の時間検査を通る必要十分条件は $e\leq t\leq u<d$ である（\lean{claim_retry_window}）。$u=d$ では期限検査に失敗する。
+
+表~\ref{tab:assumptions} はこれらの検査と請求者の再試行の判断を区別している。期間記録（\leanmod{FirstPeriod}）について、D が記録するのは在席だけで、期間は書き込まない（\lean{first_period_presence_recorded}）。期間が K に届くのは、登録済みの有効な端末が K の現行シーケンス番号で署名し、H が受理した所有者による期間変更を通じてのみである。空の K ではこれが初回の期間となる（\lean{first_period_owner_change}）。H の受理がなければ初回を含め何も書き込まれず（\lean{first_period_needs_admission}）、H にも登録済みかつ有効という条件を満たさない端末にも期間は書き込めない（\lean{first_period_server_cannot_set}、\lean{first_period_inactive_cannot_set}）。二端末の初回変更が競合すると K は先着分を保持し、番号が古くなった後着分を拒否する（\lean{first_period_first_wins}）。変更が受理されるまで K に期間はなく、両時間枠とも既定の 30 日を使う（\lean{first_period_default_until_change}）。H は受理を拒否でき、その場合 K の保持値または既定値が維持され、アプリは K の値を示す。H は期間を書き込めない。
+
+\paragraph{P05、受益者間の分離。}\phantomsection\label{res:P05}
+パッケージの各割当てにはリリース世代ごとに新しい受益者鍵を用いる。ここで現世代とは付与に選択した世代を指す。引継ぎ中は K が公開済み集合と後継集合を併せ持つことがある（A1）。K は公開するとその世代より古いシェア B を一切保持しない（\leanq{ReleasePublication}{retired_below_pub}）。付与コミット時に H の現行認可を改めて検査すれば、撤回済みパッケージは引き続き留保される（\lean{withdrawn_never_released}）。K は各付与を請求セッションに結合された受信者鍵宛てに封印する（\leanq{GrantSuite}{grant_bound_to_current_key}）。結合が正直なら、受益者が読むパッケージはすべてその受益者に割り当てられ、現世代に属し、リリース済みであり（\leanq{BeneficiaryIsolation}{isolation}）、この条件を満たすすべてのパッケージがその受益者の読むものに含まれる（\lean{delivered}）。実際の配信と暗号文はさらに先の段階であり、付与規則はスイートと現行鍵への結合を検査する。結合にかかわらず未リリースのパッケージや旧世代のラップは読まれない（\lean{unreleased_never_read}、\lean{old_generation_never_read}）。侵害された H が期日を迎えたすべての請求を自身の鍵に結合すると、現世代のリリース済みパッケージだけをすべて読める（\lean{diversion_scope}）。これが限界 7.3 で、時間的には G の制約を受ける。
+未解決事項は A7 以外にない。これは明示された限界 7.3 であって証明義務ではない。モデルは所有者の不在ごとに一度のリリースを扱い、パッケージ単位の部分的なリリースはモデル化しない。
+
+\paragraph{P06、所有者のリカバリー。}\phantomsection\label{res:P06}
+新しいルート鍵を使った鍵更新後もレベル 2 のシェアは復元可能である（\leanq{Level2Generations}{fresh_rekey_current_recovery}、\lean{recover_shareA}）。ラウンド前はモデルの古典的タイムロックから何も得られない（\lean{before_round_nothing}）。
+A8 がない場合の反例。Heritage 1.0 より前の設計では K は所有者のアクセストークン、H の読戻し、対象鍵自身による証明でレベル 2 のシェア B をリリースし、独自の時間条件、登録端末チケット、拒否権を持たない。G はレベル 2 に適用しない。このトークンで侵害された H の能力に限界を設けることはできない。現用状態の読戻しのたびに K 自身が所有者のベアラートークンを H に転送するためである。レベル 2 のシェア A は鍵世代ごとに一度書き込まれ、定期確認の間隔ほぼ一つ分先までタイムロックされるため、H は最後の鍵変更から一間隔後に開ける。モデルでは H が常にトークンを持つとする。これはコードからの推論で、試験ではない。すると侵害された H は所有者の定期確認にかかわらず、古典計算では最後の鍵変更から一間隔後に、Q の下では即座に所有者のルート鍵に到達する（\leanq{Level2Route}{h_reaches_root}、\lean{h_reaches_root_q}。時間を含めると \leanq{Level2Wait}{today_after_lock}、\lean{today_q}）。この所見はコードで確認し、これを理由に \HV{} に L2W を加えた。付与に G が課すような時間条件を K に置くと、直接の定期確認が K に届く所有者についてはこれを阻止できる（\lean{k_gate_blocks_live}）が、全端末を紛失した所有者には待機が必要となる（\lean{k_gate_honest_after_window}）。
+
+\HV{} のレベル 2 の待機（L2W）。K は自らの時刻が $T_K = \mathit{base}_K + W_2$ に達するまでレベル 2 を拒否する。$\mathit{base}_K$ は K 自身が記録した三時刻、すなわち最後の直接の定期確認、最後のリリース世代コミット（G の時刻源でもある）、所有者の最後の鍵世代有効化のうち最も遅いものとする。後にロールバックされた有効化も含めるため、ロールバックで $T_K$ が早まることはない（\leandef{Level2Wait.baseK} は設計上の一つの式。モデルはこの時刻をパラメータとし、ローテーションのトレースとの対応はローテーションモデルの対象外とする）。$W_2$ は K で適用中の期間である。受理された変更を K が記録した後は所有者の間隔である 15、30、60、90 日のいずれか、未保持の間は 30 日とする（\lean{no_period_wait}、\leanq{PresenceRecording}{default_not_earlier}、\leanq{FirstPeriod}{first_period_default_until_change}）。レベル 2 のシェア A の満期 M は別の日付であり、アプリが鍵世代の準備時に固定し、定期確認では書き換えず、K は読まない。侵害された H がルート鍵に到達するのは古典計算では M と $T_K$ の遅い方以降、Q の下では $T_K$ 以降に限り、かつそのとき必ず到達する（\lean{root_iff}、\lean{root_q_iff}）。有効化の項により $T_K$ は有効化時刻 + $W_2$ 以降となるので、例えば所有者が期間を短縮した後など、M がそれを超える場合にのみ待機が増える（\lean{m_no_extra_wait}）。まだ端末から定期確認していない所有者も、有効化後 $W_2$ は経路が閉じる（\lean{wait_after_activation_closes}）。記録から $W_2$ が経過していない直接の定期確認は古典計算でも Q の下でも経路を閉じ（\leanq{Level2Wait}{wait_recent_d_closes}、\lean{wait_punctual}）、K は端末証明のみで D を受理するので H は K への到達を阻止できない（\leanq{CheckInGate}{device_only_root_closed}）。M より前という条件でシェア A により経路が閉じるのは古典計算だけである（\lean{shareA_closed_before_maturity}）。より遅い記録はハイブリッド端末鍵がなく Q の下で偽造されたものでも開くのを遅らせるだけである（\lean{later_d_never_opens}）。最後の直接の定期確認だけでなく $\mathit{base}_K$ 全体を基準に算出した $T_K$ に K の時刻が達すると、侵害された H は古典計算ではシェア A も開き次第、Q の下では直ちにルート鍵に到達する（\lean{wait_reachable_after}、\lean{wait_reachable_after_q}）。城との合成は \leanq{Baseline}{baseline_owner_root}。設計は最短の待機を採る。従って定期確認が遅れてもまだ段階的通知期間内の所有者は、G が閉じたままでも通知期間中の $T_K$ 以降、古典計算ではシェア A も開いた後に限り、リスクにさらされる。直接の定期確認より遅い $\mathit{base}_K$ の項がなくシェア A が期限までに開く場合、該当期間は期限から遅れた定期確認までである（\lean{wait_late_owner_exposed}、\leanq{Baseline}{baseline_level2_late_limit}）。これが限界 7.4 である。この間も閉じるよう段階的通知期間を加える変種（\lean{var_same_as_g}、\lean{var_late_owner_safe}）は採用しなかった。H の承認だけでは K の記録は一切動かない。K が新しい D、リリース世代コミット、有効化、期間のいずれも記録しなければ従前の $T_K$ が維持される。別の期間を記録すると $T_K$ を同じ $\mathit{base}_K$ と新期間から再計算する。K がリリース世代コミットを記録すると D がなくても $\mathit{base}_K$ が移動する。K が D を記録しない場合、アプリは専用メッセージ（遅延通知）を表示し、K の受領証を基準に動く L のリマインダーは K の期限を維持する。二つは記録された定期確認から数えた期限前に来て、より遅い $\mathit{base}_K$ の項で $T_K$ が動くとその前にさらに通知が来ることもある（\lean{wait_reminders_before}）。より遅い $\mathit{base}_K$ の項がなくシェア A が期限までに開くと、後の定期確認を H だけが承認した所有者は、レベル 2 が開いているのに間に合っていると思う（\lean{lost_d_gap_wait}）。
+
+\HV{} のパスワード交換（PSWE）。レベル 2 では K の世代ライフサイクルの Auth 段階、すなわちシェア B のリリースと候補世代の準備の後、有効化の前にサインインパスワードを変更する。その前に終わる試行ではサインインパスワードは変わらない。サインインだけが受理するパスワードで保存済みの $K_{\mathrm{owner}}$ を再ラップするクライアントはない。モデル（\leanmod{PsweOrder}）はサインインパスワードと有効世代のエンベロープパスワードを扱い、両者が異なるとき所有者は分断状態にあるとする。旧順序ではサインイン変更と有効化の間で終わると分断が起きる（\lean{today_split}）。PSWE の順序で、サインイン呼出し前にジャーナルに印を付け、再開時に結果を検査し、\code{AUTH_COMMITTED} 後にのみ有効化するとする。閉鎖に先立って必ず再開するモデル上の列では、どこで中断しても、サインイン呼出しの結果によらず分断は残らない（\lean{pswe_no_split}）。記印前の終了ではどちらのパスワードも変わらず（\lean{pswe_end_before_auth}）、記印以降なら新パスワードで有効化されるか両方不変で終了する（\lean{pswe_after_auth}）。いずれの場合も所有者自身のパスワードで金庫が開く（\lean{pswe_owner_opens}）。受理されたレベル 1 の鍵更新は候補から始まり、レベル 2 のリリースを省く。同じジャーナル規則と再開規則の下では、各接頭列から再開したときのパスワード状態は一段階長い対応するレベル 2 の接頭列と同じである。パスワードは一致し、所有者のパスワードで金庫が開く（\lean{pswe_level1}）。モデルは再開に必要な端末とセッションが利用可能と仮定する。
+
+再整合がなくても所有者のメールを支配する者は規定順序外でサインインパスワードを設定して分断を起こせる（\lean{outside_split}、サインインサービスの明示された残存事項）。しかしこの変更だけでは登録済み端末でも金庫は閉じたままで（\lean{no_realign_vault_closed}）、保存鍵から再整合していれば開いていた（\lean{stored_key_realign_opens}）。モデルは一試行について規定順序に従う Heritage クライアントを扱う。レベル 2 モデルでは失敗したサインイン呼出しを期限後に繰り返さない。
+
+レベル 2 の PSWE の閉鎖。試行期限後に候補が開いたままでいられるのは K の有効化までである。有効化前なら K は候補が開いていても安全保留中でも、次のうち最初の事象で所有者ロック下に確定的に閉鎖する。G が受理する受益者への付与、L2W が受理するレベル 2、所有者の鍵操作、または K が \code{AUTH_COMMITTED} を未記録の間に試行端末から届いた証明済みの否定結果である。有効化前の確定閉鎖では K は世代を変えず有効な先頭状態に戻す。期限後は元の結合に一致し有効世代が変わっていなければ所有者の鍵操作がこの閉鎖を起こせる。K が \code{AUTH_COMMITTED} を記録するのは証明済みの肯定結果がある場合だけである。試行端末で一つの入力パスワードが試行のローカル検証器を通り、続いて新パスワードのサインインセッションが得られる。肯定結果と有効化はそのセッションに結合される。K は肯定結果と有効化を一トランザクションで記録する。K の有効化受領証を基に H は試行端末なしで、各段階で K に問い合わせつつ候補を完了し、K がロールバックしていれば停止する。モデルは有効化後 K がデータベース切替を記録するまでロールバックを許す（P07）。実装では H が切り替える前に K が受理しコミットした別のレベル 2 要求がこのロールバックを起こし得る。その場合 K は暫定対象端末を失効させる（P08）。記印前なら試行は期限で終わり両パスワードは変わらない。モデル（\leanmod{PsweClosure}）では新規受付以外の閉鎖事象（試行端末が署名した拒否、鍵操作、期日到来済みの配分）はリリース済みレベル 2 シェア B のリストを変えない（\lean{closure_no_release}）。期限と $T_K$ の両方に達した後の新規受付は旧候補を閉鎖し独自のリリースを受ける（\lean{decided_intake_ends_block}）。正直な H がリカバリー要求による在席を K で有効にする場合、各配信はその在席を数えて G が期日到来と判断する時刻に行われる（\lean{deliv_after_due}）。G 自体には在席の項がないため、侵害された H に対する境界は候補がない場合と同じく G だけである（\lean{deliv_after_g_compromised}）。\code{dueAt} 前の配分事象、$T_K$ 前の受付、期限前の拒否または鍵操作では状態は変わらない（\lean{early_events_inert}）。新たにパスワードでサインインできても肯定結果にはならない。サインイン変更が反映されなければ旧パスワードでサインインでき、それで候補が有効化されてしまう（\lean{amr_reverse_split}）。肯定結果が優先するなら、その後端末を失った試行は限界なく妨げ続ける（\lean{asWritten_unbounded_positive}）。有効化を境にすれば、期限後最初に期日を迎える配分が肯定結果の有無によらず未有効化の候補を終わらせ、$T_K$ 以降の新規レベル 2 も同様である（\lean{decided_due_ends_block}、\lean{decided_intake_ends_block}、\lean{decided_closes_after_positive}）。後続処理は端末なしで完了し、Auth とエンベロープが新パスワードになる（\lean{pswe_tail_device_free}）。先に閉鎖事象が来れば順方向の分断が残り、後続処理は何も変えない（\lean{pswe_tail_rollback_race}、\lean{pswe_tail_stops_after_rollback}）。端末を失った安全保留中の候補も限界なく妨げ続けるはずだが（\lean{asWritten_unbounded_hold}）、期限後最初に期日を迎える配分で閉鎖される（\lean{decided_hold_closes}）。K が肯定結果を保持した後は証明済みの否定結果を拒否する（\lean{decided_negative_before_pos}）。結合された肯定結果を使えばどのトレースにも逆方向の分断はない（\lean{bound_no_reverse_split}）。時間経過だけでは何も終わらない。期限と G の双方に達してから期日到来済みの配分を処理すると、候補は新パスワードで完了済みか閉鎖済みとなる（\lean{decided_bound_both_directions}）。肯定結果と有効化が自身のサインインセッションを使う所定の遅延再起動トレースでは、期限後の再起動で真の肯定結果が閉鎖に転じることはない（\lean{decided_late_restart}）。これは一トレースであり一般的結果ではない。モデルは K のロールバックを閉鎖で表し、端末不要の完了を一事象で表す。K のトランザクション境界は実装の読解による。サインイン変更が反映された後の閉鎖ではサインインが新パスワード、エンベロープが旧パスワードの順方向の分断が残る。$T_K$ から新規レベル 2 を開始できる（\lean{closed_recoverable}）。その完了が両パスワードを再設定することは、そのとき適用中の $T_K$ での新試行の PSWE 順序から期待される設計上の挙動であり、結果ではない。この補題はそれを証明しない。明示された残存事項である。
+
+二要素の合成（\leanmod{Level2Machine}）。レベル 2 経路を一つの状態機械とし、事象（本人確認の承認、K のリリース、クライアントによるシェア A の開封、候補、ジャーナル記印、サインイン呼出し、有効化、停止リンク、期限切れ、安全保留、K の閉鎖）の順序と時刻を敵対者が自由に決める。信頼するのは K と Heritage クライアントのガードだけで、閉鎖自身のガードは \leanmod{PsweClosure} のものである。この機械は記印後から有効化前までいつでも閉鎖を許す過大近似である。閉鎖のガードは正直な Auth サービスを仮定する \leanmod{PsweClosure} で検査する。全トレースについて、K は M を読まず $T_K$ 以降に限りシェア B をリリースする（\lean{release_after_tk}）。シェア A が開くのはトレース上のリリース事象後のみで、古典計算では M 以降である（\lean{open_after_m}）。ルート鍵が必要な候補は両方を持つ（\lean{candidate_needs_both}）。終了した試行では両パスワードは不変で候補は未有効化である（\lean{ended_not_split}）。所有者の分断はサインイン呼出しから有効化まで、またはサインイン変更に続く閉鎖後に限る（\lean{split_only_authDone}）。停止、期限切れ、保留のいずれもサインイン呼出しと有効化の間の状態を終了させず、有効化でパスワードが一致する（\lean{authDone_no_end}）。K が閉鎖するのは記印後かつ有効化前だけで、閉鎖された候補は決して有効化されない（\lean{close_before_activation}、\lean{closed_never_activated}）。シェア B のリリース後は停止リンクが拒否される（\lean{stop_refused_after_release}）。H の本人確認と待機期間は障壁に数えない。
+
+\paragraph{P07、不可分な鍵更新。}\phantomsection\label{res:P07}
+所有者の鍵更新の有効化段階を利用可能な保管領域に適用すると利用可能なままである（\leanq{RekeyInterruption}{activateFixed_usable}）。どの利用可能な保管領域からも、任意の順序、任意の添字の有限ステップ列を任意の点で中断しても利用可能なままである（\lean{runFixed_usable}、\lean{runFixed_prefix_usable}）。\HV{} は K の有効化とデータベース切替という二つのコミット点とロールバック規則（RLB）を持つ。K がデータベース切替を署名付き受領証とともに記録するのが一段階、その受領証を消費するデータベース切替は別段階であり、適用前に受領証が失われることがある。ローテーション中、K のレベル 2 は有効世代を受理し、K の有効化後から受領証発行前まではその有効化で置換された世代も受理する。受領証が存在すると K は置換済み世代を拒否して受領証を返す。クライアントはデータベースが現行と報告した世代を予約する。初期状態から何回ローテーションを繰り返し、交錯させ、古い世代番号や競合する世代番号を使い、どこで中断・中止しても、全トレースでレベル 2 は即時に、または K が受領証付きで拒否してデータベースを切り替えた後に利用可能である（\leanq{RekeyCommit}{rekey_commit_usable}）。ローテーション間では両保管領域の現世代は一致する（\lean{rekey_commit_agree}）。任意の到達可能状態から、モデルの中断のないレベル 2 試行はその一度以下の再試行でレベル 2 のシェア B をちょうど一回リリースし、進行中のローテーションを終了し両保管領域を同世代にする（\lean{rekey_commit_level2}、\lean{level2_ends_rotation}）。拒否はデータベースがまだ前世代を示す予約時にも、それに対する以前の予約のコミット時にも起こり得る。いずれも K はシェア B をリリースせず受領証を返す。その適用、有効世代の予約、コミットを連続して行うと一度リリースされ、両保管領域がその世代でローテーションが終了する（\lean{rekey_receipt_retry}）。K はコミット時に H の申告なしに自らの記録だけで決定する。K の有効化前はローテーションを中止し、置換済み世代で受領証がなければロールバックする（K はその世代に戻り、候補は破棄され、データベースは現世代を維持し、K はそのローテーションの受領証を発行しない）。受領証がある場合、置換済み世代なら受領証付きで拒否し、有効世代ならローテーションを完了する。受領証があればどのコミットも K を別世代に戻さない（\lean{no_rollback_after_receipt}）。レベル 2 の予約から K のコミットまでにデータベースが切り替わり、受領証発行後にロールバックするとレベル 2 が使えなくなる（\lean{rollback_needs_receipt_check}）。モデルではさらに、K では所有者ごとに同時に一つのローテーションだけを扱い、各回に次世代を一度有効化し、データベースは K の有効化後に候補を破棄も置換もしない（サガは K の受領証を伴って前進のみする）、クライアントは候補がシェア A を保持すると受領証を求める（受領証要求）ものとする。パッケージのエスクローは新ルート鍵に従う（\leanq{PackageEscrows}{rekey_escrow_root}、\lean{rekey_old_root_opens_nothing}）。
+安全保留。Heritage 1.0 より前のコードでは H はローテーションを保留（\code{SAFETY_HOLD}）にでき、保留中 H はレベル 2、新規鍵操作、H 経由の定期確認を拒否する。そのローテーションの端末しか解除できないため、端末を失うと保留が終わらない（\leanq{RekeyHold}{code_hold_permanent}）。\HV{} の保留規則は二通りの方法で終了させる。ロック解除時に当該端末は Auth 呼出し前なら中止し、ジャーナルで再開し、K の有効化後なら完了する。別の登録端末が中止できるのは Auth 呼出し前か、呼出し時に証明済みの否定結果がある場合だけである。どの端末の中止でも Auth パスワードが変更されたままにはならない（\leanq{HoldGrant}{device_abort_safe}、\lean{other_device_rules}、\lean{device_abort_ends}）。当該端末がなくても K は保留中または端末紛失後に停滞したローテーションを所有者ロック下で自らの記録から終了させる。契機は L2W が受理するレベル 2、有効端末の新規鍵操作、G が期日到来と判定する受益者への付与である。K の有効化前なら中止し、有効化後ならロールバックし、K がデータベース切替を記録した後なら完了する。H が適用するのは K の受領証だけである（\leanq{HoldGrant}{level2_trigger_ends}、\lean{keyop_ends}、\lean{grant_trigger_delivers}）。進行中のレベル 2 のサインイン変更と未決の所有者ローテーションは共存しない。レベル 2 のコミットがレベル 2 のシェア B のリリース前に L2W の下でローテーションを決着させ（\lean{level2_trigger_ends}）、サインイン変更はそのリリース後にしか始まらないため（PSWE）、閉鎖時に決定すべきローテーションはない。その間 K は新しい所有者ローテーションも受け付けない。レベル 2 の要素の予約中は所有者ごとに準備済みの事前コミットを一つに限り、候補の実体化後は先頭が有効か検査するが、候補が先頭を未決状態に保つ。これは K のコードでありモデルのステップではない。K は端末が示す世代と比較する前に決定するため、中止やロールバック後はその端末が検査を通る（\lean{decide_then_cas}）。K は先頭が未決または保留中でも所有者の直接の定期確認の時刻だけを記録する。K の有効化からローテーション終了までは、有効な端末結合からなら置換済み世代も受け入れる。従って H が提示する世代を示す端末はどの時点でも記録され（\lean{presence_accepts_served}）、定期確認はローテーションも付与も変えない（\lean{checkin_time_only}）。そのため付与が保留中のローテーションを終わらせるのは所有者が定期確認をやめた場合だけである。対象時刻直前の時間枠内に K が最後の試行を記録した所有者についてリリースはなく（\lean{always_no_release_while_checking_in}）、付与でレベル 2 のシェア B がリリースされることもない（\lean{grant_no_share_b}）。保留を含む全トレースでレベル 2 は利用可能なままである（\lean{hold_usable}、\lean{full_presence_usable}）。限界を一つ明示する。進行には誰かが再試行する契機が必要で、侵害された H はそれを差し控えられる（\leanq{RekeyHold}{hold_needs_h}）。
+
+再試行定理は世代選択に関し、要求の同一性、チャレンジ、時間検査を抽象化する。コードは新規予約または置換の際とコミット時に時間枠を再検査する。ロールバックは L2W から有効化時刻を消さない（P06）。モデルは通常の所有者ローテーションで K が有効化を通じて保持し、完了時に廃止するリリースデータも抽象化する。
+
+\paragraph{P08、更新と失効。}\phantomsection\label{res:P08}
+端末モデルでは H 経由の署名付き定期確認がリリース世代を進める（\leanq{AuthorityState}{checkin_supersedes}）。引継ぎモデルでは K が公開時に旧シェア B を廃止する（\leanq{ReleaseCoverage}{atPublish_old_retired}、A1）。K での通常の失効には所有者の別の登録済み有効端末を要し、H には失効させられない（\leanq{PresenceRules}{server_cannot_revoke}）。新しい鍵への更新後、旧データでは現行ルート鍵は得られない（\leanq{Level2Generations}{fresh_rekey_old_data_misses_current_root}）。
+エンベロープのパスワード変更は K に新しい権限世代を作る（A3）。変更後は H の稼働にかかわらず別端末で旧パスワードによる定期確認は記録されない。新パスワードには一度だけ H を要する（\leanq{PresenceRecording}{old_password_after_change}、\lean{new_password_needs_h_once}）。
+
+K ではリリース世代、権限世代、端末集合、所有者状態を一つの状態にまとめる（\leanmod{AuthorityState}）。H 経由の定期確認が受理されると世代カウンターが進み、拒否されると変わらない（\lean{checkin_supersedes}、\lean{refused_no_change}）。通常の失効後、失効端末の定期確認は拒否される。失効に署名した端末は無効化されないので所有者には有効端末が残る。H による失効と端末の自己失効は何も変えない（\lean{revoked_refused}、\lean{revoke_keeps_signer}、\lean{server_revoke_noop}、\lean{self_revoke_noop}）。ローテーション中を除き、新しい権限世代になると前世代向けに署名した定期確認はすべて拒否される（\lean{stale_after_new_authority}）。所有者のローテーションが未完了で、K が候補を有効化してからローテーションが終わるまでは、在席規則は置換済み世代の直接の定期確認も受理し、時刻のみを記録する（P07）。終了後はその時点の有効世代だけを受理する（\leanq{HoldGrant}{presence_stale_after_end}）。完了後は置換済み世代が拒否され、ロールバック後は旧世代が再び有効となる。所有者状態が停止中ならすべて拒否する（\lean{inactive_owner_refused}）。
+
+通常の登録や再結合には登録済みの有効な端末のチケットを要する。侵害された H はトークンと自らの読戻しがあっても何も登録できず、失効端末のチケットによる登録は K が拒否する（\leanq{DeviceLifecycle}{server_cannot_enroll}、\lean{revoked_cannot_sign}）。A6 の下で失効と競合する定期確認は失効前に記録されるか拒否され、失効後には記録されない（\lean{race_checkin_revoke}、\lean{after_revoke_nothing}）。
+
+レベル 2 の試行に用いる対象端末は、試行の完了から K がローテーションをコミット済みと記録するまで K で暫定状態にあり、その操作に結合される。以後ロールバックはない。規則上、有効端末を要する K の検査はすべて暫定端末を拒否し、当該操作の手順だけが受理する。K はコミットのトランザクションでこれを有効化し、それ以前に終端決定があればその同じトランザクションで失効させる（\leanmod{Level2TargetBinding}）。モデルは二つの一般操作である直接の定期確認と削除について拒否を示し、候補の各手順の認証は行わない。有効化前に閉鎖された試行では対象端末単独で何を送っても G の起点、$\mathit{base}_K$、K の所有者データは変わらない（\lean{closed_attempt_moves_nothing}）。別の有効端末の直接の定期確認はなお計上され、両起点を進め得る（\lean{other_device_moves}、\lean{other_status_kept}）。後にロールバックされた有効化も $T_K$ に算入される（\lean{activation_counts}）。候補が開いているすべての到達可能状態で、その対象端末は直接の定期確認も K での所有者データの削除もできない（\lean{provisional_no_general_action}）。例えばロールバックなら失効しコミットなら有効となる（\lean{provisional_rollback_revokes}）。失効端末が再び有効になることはない（\lean{revoked_final}）。Heritage 1.0 より前のコードでは K での候補完了から対象端末が有効で、閉鎖された試行でも両起点が進み得て、その対象端末は K の所有者データを削除できる（\lean{today_closed_attempt_moves_bases}、\lean{today_target_deletes}）。有効化を境にするだけでは不十分である。有効化とコミットの間に対象端末は端末として行動し、ロールバック後も有効なままである（\lean{cut_target_acts_before_commit}、\lean{cut_rollback_keeps_target}）。ローテーションの安全保留はこのモデルの対象外である。
+
+レベル 2 試行で所有者の他の端末が変化するのは高々一度、コミット時だけである（\leanmod{Level2OtherDevices}）。規則上、候補準備前に所有者の他の有効端末があれば、どれを紛失したか対象端末上で尋ねる。所有者は一つも選ばなくてよい。新規インストールを使ったことからリストを推測することはなく、対象端末は決して含まず、以後リストは固定される。K はコミットのトランザクションで申告端末を失効させ、H は K の受領証を適用するとき同じ端末を廃止する。モデルは両者を一段階にまとめリストを所与とする。失効は端末アクセス（端末状態、鍵バージョン、セッション系列、K の結合、プッシュ登録）のみに作用し、モデルに含まない金庫や資産には作用しない。コミット前に停止した試行は所有者の他の有効だった端末を K からも H からも外さない（\lean{stop_keeps_k}、\lean{stop_keeps_h}）。モデルは端末を認証するサービスを含めない。別端末から所有者が K で削除する場合について、試行によるパスワードリセットが同サービス上の他端末のセッションを終わらせないことを証明せずに仮定する。D にこのセッションは不要で、残した端末の D は現世代を使って初めて計上される（後述）。コミット後、申告端末では直接の定期確認、K での削除、H 経由の定期確認ができない（\lean{commit_retired_final}）。K と H で有効で未申告の端末は有効なままで、直接の定期確認はなお計上され両起点を進め得る（\lean{declared_keeps_kept}）。試行で新たな権限世代になった後は端末がその世代を使って初めて計上され、そのためには全端末と同様に一度 H 経由で新パスワードが必要である（\lean{stale_after_new_authority}、\lean{presence_stale_after_end}、\lean{new_password_needs_h_once}）。他端末をすべて失効させると所有者の手元の端末も失効する（\lean{all_retires_kept}）。Heritage 1.0 より前のコードでは対象端末がセッションを開くと、その後試行が停止しても H は他端末をすべて廃止するが K は一つも廃止しない。試行前の紛失端末がコミット後も両起点を進め得る（\lean{session_retires_before_commit}、\lean{session_k_keeps_after_commit}）。
+
+レベル 2 のリカバリーを一つの状態機械として扱うのは P06（\leanmod{Level2Machine}）である。その有効化は新しい権限世代を作るため（A3）、上記の結果が前世代の端末に適用される。
+
+\paragraph{P09、リプレイ・ダウングレード耐性。}\phantomsection\label{res:P09}
+古典スイートで封印できる付与はなく、付与は現行の受信者鍵に結合される（\leanq{GrantSuite}{grant_never_classical}、\lean{grant_bound_to_current_key}）。古典方式のみの封印は Q の下で収集・解読される（\leanq{RestAndExit}{classical_suite_harvest}）。古い期間受領証は無視される（\leanq{PresenceRules}{adopt_old_ignored}）。ローテーション中を除き、以前の権限世代向けに署名した定期確認は拒否される（\leanq{PresenceRecording}{stale_generation_refused}、P08）。
+A6 の下では有効端末で一つの新しいチャレンジを二度使うと定期確認がちょうど一回記録される（\leanq{DeviceLifecycle}{one_challenge_once}）。所有者がハイブリッド端末を持った後は Q の下でも偽造チケットでは端末を登録できず、すべての登録でハイブリッド鍵が登録される（\lean{q_after_hybrid_keys_cannot_enroll}、\lean{enrolled_hybrid}）。旧モデルでは有効な古典端末がありハイブリッド端末はまだなく、トークンと読戻しの検査に通る場合、Q の下で偽造チケットが受理される（\lean{q_before_hybrid_keys_enrolls}）。このため \HV{} はハイブリッド端末鍵を備える。
+
+K と H 間の読戻し、K のコールバックと付与結果の受領証にはハイブリッド署名を付ける。要求ごとに新しい一回限りのノンス、要求の結合、期限に ES256 と ML-DSA-87 で署名する。敵対者がメッセージを観測、再送、偽造する全トレースで、各ノンスの受理は高々一度なので（\leanq{ReplayFresh}{nonce_once}）、再送されたメッセージは拒否される（\lean{replay_refused}）。受理されたメッセージはすべて検証者が発行した要求にその結合を伴って応答し（\lean{accepted_bound}）、古典計算では真正であり（\lean{classical_only_genuine}）、ハイブリッド署名なら Q の下でも真正である（\lean{hybrid_only_genuine}）。モデルは署名と結合を抽象化し、鍵ローテーションとピンは対象外とする。
+
+\paragraph{P10、活性と可用性。}\phantomsection\label{res:P10}
+\emph{二つの限界を含む命題。}（E）期間規則以前の既存所有者はリリース設計の移行事例である。検査値 $v$ を持たない端末は H が応答しない間は定期確認を送らず、K に期間がなければ G は既定の 30 日を使う。（S）唯一の登録端末を紛失しパスワードを知る者の手に渡った所有者。その者は所有者を在席状態に保つことができ、他に有効端末のない所有者は K の通常の失効操作ができない。D はサインインセッションを要しないため所有者のセッションを終了させても止まらない。S は第 3.3 節の端末鍵の仮定による。所有者のセッションで開いているアプリ、および Windows では所有者のユーザーとして動くものを除き、パスワードなしでは端末は何も記録しない（\leanq{CheckInGate}{app_bound_needs_password}）。E、S 以外では K に在席操作が届き、現世代の検査値があればそのパスワードと一致すると仮定する。正しい操作は H が沈黙し、かつ $v$ がないか古い場合を除いて成功する。成功すると最新の $v$ を返す。端末が最新の $v$ を保持し K が端末を受理する間、以後の正しい操作に H は不要である。誤ったパスワードでは失敗する。また別の登録済み有効端末を持つ所有者は K で紛失端末を失効させ、その後その端末の定期確認は拒否され、H には失効させられない。H の行動によらず K の二つの記録の遅い方から時間枠が過ぎれば G は開き、最新の D が世代コミットより遅くなく、段階的通知期間が $L_K$ を覆えば予定された正直な配信に遅延を加えない。所有者のレベル 2 のシェア B の段階は、ローテーションモデルの理想化した手順が実行されれば、すなわち侵害された H が差し控え得る再試行の契機（P07）により実行されれば、どのローテーショントレースのどの点からもローテーションを完了する（\leanq{Liveness}{p10_baseline}。定期確認の全場合は \lean{checkin_cases}、\lean{current_v_records}）。二つの限界はともにモデルで生じる（\lean{limit_earlier_owners}、\lean{limit_single_device}）。
+
+$L_K$ が段階的通知期間を超えず最後の直接の定期確認が最後の世代コミットより遅くなければ、G は正直な配信を遅らせない（\leanq{Baseline}{baseline_no_refusal}、\leanq{PresenceRules}{g_no_delay}）。H の停止後は最後の直接の定期確認と最後の世代コミットの遅い方から最大でも時間枠分待つ（\lean{g_outage_bounded}）。時間枠内に K に届く定期確認はすべてリリースを阻止する（\leanq{ReleaseGate}{gateG_live_owner}）。このため定期確認には所有者の在席操作を要し、それなしで送信するのは所有者の管理下（第 3.2 節）にある所有者のセッションで開いたアプリで金庫を変更した後だけである（第 2.2 節）。それ以外は画面表示、アプリ起動、同期のいずれも操作なしに送信しない（\leanq{PresenceRecording}{no_gesture_no_d}）。現世代のパスワードと整合する $v$ があれば誤ったパスワードでの定期確認は記録されず（\lean{wrong_password_no_d}）、正しいパスワードと最新の $v$ があれば H が停止中でも記録される（\lean{local_check_no_h}）。K に期間がない間の既定の 30 日によるリリース遅延は最大 $30 - P$ 日である。比較対象はそれより短い期間 $P$ とする（\lean{default_delay_bounded}、\lean{default_delays_15}）。
+リリースの連続性。公開済み世代から始めると、所有者が途中でやめても一回の定期確認を通じて引継ぎは完全な集合を維持する（\leanq{ReleaseCoverage}{atPublish_covered}）。旧集合を公開まで保持してもコミット時に廃止する場合と比べて在席時刻は変わらない（\lean{presence_same}）。付与は引き続きその在席後の時間枠を待つ（\lean{no_early_release}）。これらは網羅性と時刻の結果であり、配信の結果ではない。
+
+K または drand が利用不能の場合（\leanmod{Availability}）。drand 停止後のラウンドは Q または閾値に達する共謀がなければ開かないので、それを要するリリースは常に留保される（\lean{drand_halt_holds}）。K の停止中は何もリリースされない（\lean{k_down_holds}）。K 停止中に送った D は記録されない。復旧時も G は K が最後に記録した D と最後のリリース世代コミットの遅い方を起点とする（\lean{p10_baseline}）。その D がコミット以降で、K が時間枠の残りより長く停止すると、侵害された H に対し G が開いたままとなる（\lean{k_outage_opens_g}）。K の復旧後に所有者の最初の D が届けば時間枠全体にわたり閉じる（\lean{k_back_first_d_closes}）。これが K による D の期限内記録の問題である（第 9 節）。drand の恒久停止に備え \HV{} はビーコン保存領域を持つ（限界 7.6）。最初の未公開ラウンド以降のラウンドを使う封印は完了しない（\leanq{DrandFallback}{b_halt_never}）。停止前にラウンドが公開されたリリースは H が稼働し K が稼働して G が許す間は請求可能である。ラウンド M が停止前なら、H と K が稼働し K が要求を受理する場合、M の経過後はレベル 2 も利用できる（\lean{b_passed_round_store}、\lean{b_level2_store}）。二つの限界の詳細は、E では H の沈黙中 $v$ のない端末は定期確認を送らない（\lean{no_v_h_silent}）。\HV{} のクリーンスタートにより既存所有者を除外する。S は第 7.5 節を参照。世代への結合はコードで確認した A2 と A3 に依存する。ローテーション中に K が受理する世代は在席規則（P08）に従う。この段階での検証器、$v$、同規則の合成はモデル化しない。これらがなければ端末と旧世代のパスワードを持つ者が再び定期確認を記録し得る（\lean{binding_needs_active_verifier}）。
+
+\paragraph{P11、\HV{} の耐量子安全性。}\phantomsection\label{res:P11}
+今日の記録から後で開くものはない。モデルで表した \HV{} の資料から Q でも保護対象を導出できない（\lean{baseline_rest_and_exit}）。シェア A は設計どおり開き、この結果は理想的なプリミティブと結合器の仮定を前提とする。K が侵害されず、所有者がネイティブアプリを使い H が改変した PWA のロックを解除しない場合、Q の下での結果は受益者資産には P04 のように K が定期確認を期限内に記録するとき（\lean{baseline_release_native}）、所有者のルート鍵には適用中の期間内に記録された直接の定期確認を含む A8 の下で適用される（\lean{baseline_owner_root}）。\HV{} の構成要素がなければ Q の下でどの障壁が崩れるか、各要素はなぜ必要かについては \leanmod{QuantumCastle} と第 6 節を参照。
+\HVc{} はアカウント数ゼロ、引き継いだ行や複製なしで開始する。モデルでは各新規所有者の初期登録時に有効なハイブリッド端末が一つあり、ハイブリッドフラグが設定されている。その状態からの全登録トレースで全登録端末がハイブリッドのままなので（\leanq{CleanSlate}{clean_slate_all_hybrid}）、偽造者は Q の有無にかかわらず端末証明を受理させられない（\lean{clean_slate_no_forged_proof}）。\HV{} の開始から任意の登録トレース後にこれが成立する（\lean{clean_start_no_upgrade_window}）。従って \leanq{DeviceLifecycle}{upgrade_window} の古典方式からの移行期間は \HV{} には存在しない。古典端末を残す場合も後で受理する場合も P11 の対象外となる。
+
+\paragraph{P12、アルゴリズムへの依存。}\phantomsection\label{res:P12}
+保存時および唯一の出口での結果（\lean{baseline_rest_and_exit}）と、K が侵害されていない場合の城（\lean{baseline_castle}）は、各ハイブリッド KEM と署名の一方ずつ、AEAD、KDF が保たれる全シナリオで、タイムロックとパスワードハッシュが破られるかどうかによらず成立する（\lean{thesis_of_residual}）。四つの契約はどれも必要である。第 8 節で契約、結合器、タイムロックの場合、プロファイル、さらに現行プロファイルが付与の秘匿性、真正性、金庫の閉鎖性を失う Q と格子仮定の破綻の組合せ（\lean{current_three}）を示す。
+
+\section{量子敵対者に対する城}\label{sec:6}
+
+Q は攻撃時に使える、暗号に影響を及ぼす規模の量子計算機である（第 3.2 節）。6.1 の「Q の下で」の列は 3.3 の仮定から従う。6.2 と 6.3 の命題は定理である。
+
+\subsection{障壁}\label{sec:6.1}
+
+表~\ref{tab:barriers} に障壁を列挙する。
+
+\begin{table}[tbp]
+\centering\small
+\caption{\HV{} の各障壁と量子敵対者の影響。}\label{tab:barriers}
+\begin{tabularx}{\linewidth}{@{}Y Y L{0.3\linewidth}@{}}
+\toprule
+\textbf{障壁} & \textbf{プリミティブ} & \textbf{Q の下で} \\
+\midrule
+H の所有者エンベロープ & Argon2id、HKDF-SHA256、XChaCha20-Poly1305 & 維持 \\
+K に保存された $F_g$ とシェア B & K のデータベース外の $S_K$ & 維持 \\
+転送中の要素、シェア B、付与 & P-256 + ML-KEM-1024 & 維持（ML-KEM 側）\\
+パッケージ本体とラップ & XChaCha20-Poly1305、AES-256-GCM & 維持 \\
+K の受領証、読戻し、端末証明 & 古典方式 + ML-DSA-87、両方必須 & 維持 \\
+各シェア A のタイムロック & drand quicknet & \textbf{崩壊}。すべてのシェア A が即座に開く \\
+サインイントークン & ES256 & \textbf{崩壊} \\
+WebPKI 証明書 & ECDSA & \textbf{崩壊} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{\HV{} で維持されるもの}\label{sec:6.2}
+
+\begin{itemize}
+\item 何を記録しても後でモデルの保護対象を開くことはできない（シェア A は設計どおり開く）。保存時はすべて共通鍵方式で、鍵保持者に送るものはすべてハイブリッド方式である（\lean{baseline_rest_and_exit}、\leanq{QuantumCastle}{harvest_gives_nothing}）。
+\item 経路を支配する外部者は所有者のルート鍵にも受益者鍵にも到達できない。設計上、要素 $F_g$ と全シェア B を保持する K 側だけでも同様である（\lean{q_outsider}、\lean{q_k_platform_alone}）。
+\item K が侵害されず、K がネイティブアプリからの定期確認を期限内に記録し、所有者が H の改変した PWA のロックを一度も解除しない場合、リリース前の受益者資産について結果が成立する（\lean{baseline_release_native}）。所有者のルート鍵については K が記録した直接の定期確認から K で適用中の期間が満了せず、H がルート鍵もその世代について以前リリースされたレベル 2 のシェア B も保持していない間は成立する（\lean{baseline_castle}、\lean{baseline_owner_root}、P06、A8）。タイムロックは崩壊するが、K の G はそれに依存しない時間条件である。
+\end{itemize}
+
+\subsection{各要素が必要な理由}\label{sec:6.3}
+
+\HV{} の構成要素がなければ同じ敵対者がより多くのことを達成する（\leanmod{QuantumCastle}、\leanmod{AdversaryCases}）。
+
+\begin{itemize}
+\item ハイブリッド読戻しがなければ H の行の複製と経路支配で読戻しを偽造できる（\lean{q_copy_net}）。
+\item ハイブリッド端末鍵がなければ Q の下で H のホスト単独で所有者のルート鍵に到達する（\lean{q_h_host_owner}）。
+\item G と D がなければタイムロックが崩壊すると H のホストが単独で受益者への付与を決定でき（\lean{q_h_host_beneficiary}）、古典計算でも一期間定期確認を拒否すれば同じことができる（\lean{h_forces_absence}）。
+\item L がなければリマインダーに応じてのみ定期確認する所有者は沈黙する H に対抗できない（\leanq{SilentServer}{prompted_no_reminder}）。
+\end{itemize}
+
+\section{明示された限界}\label{sec:7}
+
+これらは実装内容に依存しない。それぞれについて敵対者が何をいつから取得できるかを述べる。
+
+\subsection{侵害された Key Authority}\label{sec:7.1}
+K は $F_g$ とすべてのシェア B を保持する。CopyH があれば侵害された K は所有者のレベル 2 のシェア A のラウンドが過ぎるかパスワードの推測に成功すると所有者のルート鍵に到達し、受益者のシェア A のラウンドが過ぎると受益者鍵に到達する。Q の下では即座に到達する（\leanq{Baseline}{baseline_k_limit}。定理は両者に一つのラウンドフラグを使い、どちらかの鍵への到達をまとめて扱う）。CopyH がなければシェア A もエンベロープもパッケージのラップも保持せず、Q の下でも所有者のルート鍵にも受益者鍵にも到達しない（\leanq{QuantumCastle}{q_k_platform_alone}）。
+
+\subsection{PWA による定期確認と金庫のロック解除}\label{sec:7.2}
+H が PWA のコードを配信するので、侵害された H は PWA のみ使う所有者の定期確認を阻止または偽装でき、D や L では防げない。PWA は検査値を保存せず、定期確認はまず H から所有者の鍵資料を読むため、K が D に何を求めても実行の可否は H が決める（\leanq{CheckInGate}{pwa_gate_irrelevant}）。K が定期確認を記録してからの経過時間が $P + L_K$ 未満なら Q の下でも G は引き続き全リリースを阻止する（\leanq{ReleaseGate}{gateG_live_owner}）。既定の 30 日間についてモデルは K が最後に記録した定期確認から 46 日後という正確な日を与える（\leanq{Baseline}{baseline_pwa_limit}。一般定理ではなく一例）。その後、侵害された H はその所有者の受益者資産に到達する。所有者のルート鍵には別の限界がある。侵害された H は改変した PWA を配信し、所有者がネイティブアプリからも定期確認していても、その PWA のロックを解除した時点でルート鍵を取得できる（\leanq{CredentialPlacement}{h_root_reaches_pwa_owners}）。
+
+\subsection{期日を迎えたリリースの転送先変更}\label{sec:7.3}
+実際の不在の後、リリース期日が来ると、侵害された H は任意の請求者にリリースを向けられる。K は請求状態、請求セッション、許可を H から受け取るためである。到達するのは現世代のリリース済みパッケージのすべて、かつそれだけである（\leanq{BeneficiaryIsolation}{diversion_scope}）。これを防ぐには所有者が K で認可した受益者の認証情報が必要だが、\HV{} には含まれない。
+
+\subsection{K が記録した最後の起算事象から一間隔後のレベル 2}\label{sec:7.4}
+これは全端末を紛失した所有者のために最短の待機を選んだ設計（L2W）の帰結である。K に直接の定期確認も、それより遅い $\mathit{base}_K$ の項も丸一間隔記録されていない所有者のルート鍵に、侵害された H は古典計算ではレベル 2 のシェア A が開き次第、Q の下では即座に到達する（\leanq{Level2Wait}{wait_reachable_after}、\lean{wait_reachable_after_q}）。より遅い $\mathit{base}_K$ の項がなく、古典計算ではさらに期限までにシェア A が開く場合、単に定期確認が遅れただけの所有者も対象となる。期限から遅れた定期確認まで、段階的通知期間の最大 16 日間で、G はまだ受益者への全リリースを阻止している（\leanq{Baseline}{baseline_level2_late_limit}）。この日数が限るのは H がルート鍵を取得できる期間であり、影響の持続期間ではない。この期間内に侵害された H 経由でレベル 2 が完了すると、K がローテーションをコミットした時点で当該端末の保持者は K における所有者の有効端末も得る。直接の定期確認を送って G とそれに伴う受益者へのリリースを延期でき、K の所有者データも削除できる。コミット前は端末が暫定状態でどちらもできない（P08）。さらに所有者の他の端末のうちどれを紛失として申告するかも保持者が選ぶ。それらをすべて申告すれば他端末を一律に失効させる場合と同様に K がコミット時にそれらすべてを失効させ、H は K の受領証を適用した時点でそれらを廃止する（\lean{declared_everything_is_all}、\lean{all_commit_only_target}）。H が受領証を一度も適用しなくても、所有者にはその保持者の端末を失効させたり直接の定期確認を送ったりできる K の有効端末が残らない。後の定期確認は新規レベル 2 要求を止めるが、K がリリース済みのシェア B や H が取得済みのルート鍵を取り戻すことはない。同じ鍵世代のシェア A が開けばそのシェア B と合わせてなおルート鍵が得られる。定期確認は鍵世代を変えないためそのルート鍵で保護されたものは開く。ルート鍵のローテーションが保護するのはその後ラップするもので、それ以前に取得された資料ではない。モデルは各時刻のアクセスを記述し、敵対者が保持し続けるものは扱わない。例として間隔 30 日、シェア A が 30 日目までに開く場合（または Q の下）、$\mathit{base}_K$ に、より遅い項がなく 10 日目に定期確認した場合、40 日目からルート鍵に到達できる。50 日目に記録された直接の定期確認は新規要求を止め、それ以上変更がなければ G の最早開放日を 56 日目から 96 日目（$50 + 30 + 16$）に移す。六つの L リマインダーのうち二つは 40 日目より前に来る（\lean{wait_reminders_before}）。これは明示された限界であり修正すべき欠陥ではない。
+
+\subsection{小さな残存事項}\label{sec:7.5}
+\begin{itemize}
+\item 紛失端末は所有者の別の有効端末から、またはレベル 2 で紛失を申告して K で失効させるまで K で有効なままである。D には所有者のサインインセッションが不要なため、セッションを終えても定期確認は止まらない。端末を持ちパスワードを知る者は所有者を在席状態に保ってリリースを遅らせられる。ロック解除済み端末に金庫の資料と有効なパスワード認証済みセッションがあれば、所有者のメールを支配し該当する場合に第二要素要件を満たす者もレベル 1 で新パスワードを設定できる。操作端末は変更後にサインアウトする。新パスワードで再サインインし現世代を使えば保持者は定期確認を行いリリースを延期できる。この経路はエンベロープ世代を変える。サインインパスワードのみの変更ではエンベロープは変わらない（P06）。アプリは本人確認未了の試用所有者が自らサインアウトする前に、このリカバリー経路が失われると警告する。パスワード変更またはレベル 1 鍵更新のコミット時に有効な他端末では次回アクセスが受理されると通知を読める。第二の有効端末がなければ所有者は K の通常の失効操作ができない（\leanq{PresenceRules}{single_device_cannot_revoke}）。レベル 2 試行で紛失を申告すればその試行がコミットに達したとき失効する（P08）。
+\item レベル 2 試行前に紛失し試行で紛失を申告しなかった端末はコミット後も K と H で有効である（\lean{declared_keeps_kept}）。結合が有効な間、すなわち別の有効端末から通常の失効を行うか後のレベル 2 試行でその端末の紛失を申告し、その試行がコミットに至るまで、保持者は要件を満たすどの操作にも使える。例えば新しい権限世代を使い始めると直接の定期確認ができる（\lean{undeclared_keeps_d}、P08）。
+\item 別端末でパスワード変更またはレベル 2 が完了すると端末のローカル鍵は古くなる。定期確認は記録されず、H を介して新パスワードを一度検証するまで記録できない。侵害された H はこれを拒否できる。所有者自身が変更した場合は操作端末が最新状態にある。侵害された H 経由のレベル 2 は限界 7.4 である。可用性だけの問題である。
+\item 端末の金庫領域を抽出した者は $v$ に対し Argon2id のコストでオフラインのパスワード推測ができる。同領域はすでに $K_{\mathrm{owner}}$ を保持するため、新たに露出するのはパスワード自体だけである。Android と Apple ではエクスポート不能な鍵でラップされ、抽出にはユーザーとしての稼働中のアクセスが必要である。Windows では利用できる TPM があればそこで保持するエクスポート不能な鍵、なければ Windows がユーザーのために保護するソフトウェア鍵でラップする。同ユーザーとして動くプロセスならどれも読取り可能で、使える TPM がなければディスクとユーザーの Windows 認証情報があればオフラインで十分である。いずれも当該コンピューターの所有者による管理に属する（第 3.2 節）。
+\item 端末の署名鍵を抽出するかユーザーとして稼働中の端末にアクセスしアプリ外で使う者は、第 3.3 節の仮定に反して K で端末が失効するまでパスワードなしで定期確認を記録できる（\leanq{CheckInGate}{extracted_key_records}）。Windows では所有者のユーザーとして動くプロセスにこれが可能で、所有者の管理に属する（第 3.3 節）。一回ごとにリリースが延期され、所有者自身のリカバリーを含めレベル 2 の待機が一間隔続く（\lean{recorded_d_closes_level2}）。D が動かすのは K の記録時刻だけなので、秘匿性ではなく可用性の問題である。
+\item クリーンスタートとハイブリッド限定の登録により \HV{} には古典方式からハイブリッド方式への移行期間がない（P11、\lean{clean_start_no_upgrade_window}）。古典端末を残すとその移行は当該鍵に依存する（\leanq{DeviceLifecycle}{upgrade_window}）。
+\item 期間規則以前から存在し更新版アプリを一度も実行しない所有者には K が既定の 30 日を使う。\HV{} はクリーンスタートなので開始時に該当者はいない。
+\item 閾値に達する drand 運用者が共同行動すれば Q と同様にタイムロックを早期に開ける。\HV{} ではネイティブアプリの所有者について G がこれに耐え、タイムロックがすべて開いてもリリースの結果は成立する（Q を加えた \lean{baseline_release_native}）。
+\end{itemize}
+
+\subsection{drand の恒久停止}\label{sec:7.6}
+drand が恒久停止し h を最初の未公開ラウンドとすると、ラウンド h 以降に封印されたシェア A は Q または閾値に達する共謀がなければ決して開かない（\leanq{Availability}{drand_halt_holds}、\leanq{DrandFallback}{b_halt_never}）。現行リリース封印の対象が h 以降の全所有者で受益者へのリリースが留保される。それより前のラウンドへの封印はそのラウンドが公開され保存されていれば、H と K が稼働し G がリリースを許す場合に使える。H はビーコン保存領域を持ち、Quicknet の鍵とチェーンハッシュを固定して検証した、暗号文の対象となる過去のラウンドのビーコンを保持する。すなわち各鍵世代のラウンド M と満期を迎えた各リリース封印のラウンドであり、各行はそのラウンドを対象とする暗号文がある間残る。レベル 2 では M が h より前なら M 経過後、H と K が稼働し K のレベル 2 ゲートが要求を受理すれば保存されたビーコンで足りる（\lean{b_passed_round_store}、\lean{b_level2_store}）。M が h 以降ならレベル 2 は保留のままである。モデルは保存ビーコンが真正で保持されると仮定し、実際の保存領域は検査しない。登録端末でのレベル 1 はビーコンを使わない。安全性の主張はどれも drand の稼働に依存しない。一部または全部の封印でシェア B を鍵とする第二のロックをシェア A に加える代替案はモデル化した上で不採用とした。どれも一部の封印で P02 が変わるか、停止後のリリース時刻が K の時計だけに依存するためである（\leanmod{DrandFallback}）。
+
+\subsection{量子計算機と格子仮定の破綻の組合せ}\label{sec:7.7}
+\HV{} の耐量子保護は加群格子に依拠する。ML-KEM-1024 と ML-DSA-87 をそれぞれ楕円曲線方式と併用する。双方が破られた場合、すなわち Q と LB の組合せを考える（第 8.6 節）。H の複製と記録された通信を持つ敵対者は行為を偽造する必要がない。付与封印から受益者鍵を、所有者端末宛ての $F_g$ の封印と開いたシェア A から所有者のルート鍵を得る（\lean{current_three}、\lean{both_passive_owner_root}）。対象鍵について記録した付与と端末の封印および H にある対応資料で足りる。所有者のルート鍵には対応するシェア A も開く必要がある。モデルは取得時刻や計算の経過時間を表さない。侵害された H や経路を支配する外部者は全署名行為も偽造できる。受動経路には KEM の両構成要素の破綻だけで足り、すべての行為が真正でも金庫が開く（\lean{both_third_halves}）。Q だけならタイムロックが早期に開き、時期に関する保証は失われるが、金庫は閉じたままである（第 8.4 節）。ここでは金庫が開く。AEAD と KDF は破られない。鍵は保存暗号文を破ることでなく記録した封印とシェア A から得られる。
+
+\HVc{} は設計を維持し、エンベロープ、KEM、drand、XChaCha20-Poly1305 を変えない。第三の KEM も SLH-DSA 署名も試験的にすら導入しない。第三の構成要素が保つのはその対象だけであり（第 8.6 節）、小型の SLH-DSA パラメータ集合で K において測定した署名コストは 1.5 秒から 3.1 秒と軽くはない。まず非格子 KEM の HQC を標準成立後にユーザー操作不要の新スイートとして導入する。次のいずれかが起きた時点でこの限界を再検討する。
+\begin{itemize}
+\item FIPS 207（HQC）の草案が公開されたとき。
+\item ML-KEM-1024 または ML-DSA-87 のパラメータで Module-LWE または Module-SIS について天文学的規模を下回る具体的コストの見積り、または古典計算での改善が公表されたとき。
+\item NIST がオンラインプロトコルにハッシュベース署名を加える指針を公開したとき。
+\end{itemize}
+
+\section{アルゴリズムへの依存}\label{sec:8}
+
+第 5 節と第 6 節のモデルでは一つのフラグ Q がタイムロック、各署名の古典側、KEM の古典側という三つの古典的仮定を同時に外す。本節ではこれを各プリミティブの契約に分け、各結果に必要な契約を示す（\leanmod{AlgorithmAgility}）。これはモデル内の依存関係を示すもので、アルゴリズムが契約を満たすことの証明ではない。
+
+\subsection{スロットと契約}\label{sec:8.1}
+
+各プリミティブは一つのスロットを占める。シナリオとは契約が破綻するスロットの集合であり、破綻したスロットが保護するものは鍵なしに得られる。表~\ref{tab:slots} にスロットを示す。\textbf{証明済み}は記号モデルの定理、\textbf{外部}は引用した結果自身のモデルの下での結果、\textbf{仮定}はどちらでもないことを示す。
+
+\begin{table}[tbp]
+\centering\small
+\caption{各スロットのモデル内の契約とその状況。}\label{tab:slots}
+\begin{tabularx}{\linewidth}{@{}L{0.17\linewidth}L{0.21\linewidth}Y L{0.25\linewidth}@{}}
+\toprule
+\textbf{スロット} & \textbf{\HVc{}} & \textbf{モデルの契約} & \textbf{状況} \\
+\midrule
+KEM 古典側 & P-256 ECDH & 封印の共有秘密は受信者の秘密鍵でのみ取得可能 & 仮定。Q で崩壊 \\
+KEM 耐量子側 & ML-KEM-1024 & 同上 & 外部。IND-CCA2、カテゴリ 5~\cite{FIPS203} \\
+KEM 結合器 & 両共有秘密と文脈に HKDF-SHA256 & 封印鍵には両共有秘密が必要 & 証明済み（記号的）。IND-CCA は外部、ハッシュをランダムオラクルとする~\cite{SP800227,GHP18} \\
+署名の古典側 & Ed25519、ES256 & 鍵保持者が署名しなかったメッセージには署名なし & 仮定。Q で崩壊 \\
+署名の耐量子側 & ML-DSA-87 & 同上 & 外部。SUF-CMA、カテゴリ 5~\cite{FIPS204} \\
+署名結合器 & 両方必須、同一メッセージに結合 & 偽造には両方必要 & 証明済み（記号的）。外部~\cite{BHMS17} \\
+AEAD & XChaCha20-Poly1305、AES-256-GCM & 平文は鍵でのみ取得可能 & 仮定。第二の構成要素なし \\
+KDF & HKDF-SHA256 & 全秘密入力がそろってのみ出力を取得可能 & 仮定。第二の構成要素なし \\
+パスワードハッシュ & Argon2id & 辞書外のパスワードは未知のまま & 仮定 \\
+タイムロック & drand quicknet & シェア A は対応ラウンド後にのみ開く & 仮定。Q または閾値に達する drand 運用者で崩壊 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+XOR 分割は構造的であり、一つのシェアでは何も得られない。受益者鍵は両シェアが一様なので情報理論的に成立する。$F_g$ から HKDF で導出するレベル 2 のシェア B については KDF に依存する。コミットメントとダイジェストに使うハッシュはモデルの対象外であり、通信路も同様である。常に経路支配を与える。パラメータ集合はモデルに一切現れず、計算量的強度であるカテゴリ 3 または 5 を定めるだけである。
+
+\subsection{各結果に必要な契約}\label{sec:8.2}
+
+主張を支える契約はハイブリッド KEM の一方、各ハイブリッド署名の一方、AEAD、KDF の四つである。これらを維持する全シナリオで、パスワード推測が成功し、パスワードハッシュが破られ、全ラウンドが経過し、タイムロックが破られても、保存時と唯一の出口での結果（\lean{rest_residual}）と K が侵害されていない場合の城（\lean{castle_residual}）はともに成立する（\lean{thesis_of_residual}）。四つすべてが必要である。KEM の両側が破られると受益者鍵は付与封印から直接得られ（\lean{needs_one_kem_half}）、AEAD が破られると所有者エンベロープが開き（\lean{needs_aead}）、KDF が破られるとエンベロープ鍵が得られ（\lean{needs_kdf}）、署名の両側が破られると侵害された H が目標に到達する（\lean{needs_one_sig_half}）。タイムロックとパスワードハッシュは不要である（\lean{tlock_pwh_not_needed}）。これらの結果についてパスワードハッシュが関係するのは K の侵害という明示された残存事項（7.1）だけである。端末検査値に対するパスワード推測のコストは別に第 7.5 節で扱う。P09 で受理されたメッセージの真正性には署名の一方が必要だが（\lean{replay_residual}）、ノンスの一意性、要求への結合、重複配信の拒否にはプリミティブは要らない。モデルは P05 から P08 について完全なスロット分析を与えない。P06 では古典計算でシェア A が開く時点をタイムロックが決める（第 8.4 節）。
+
+Q のシナリオでは初期知識を加えない限り、分割モデルは列挙した場合について以前のモデルと同じ判定を与える（\lean{rest_bridge_baseline}、\lean{rest_bridge_missing}、\lean{castle_bridge}、\lean{replay_bridge}）。以前の結果は変わらない。
+
+\subsection{ハイブリッド結合器}\label{sec:8.3}
+
+\paragraph{KEM。}AEAD と KDF が健全で、ラウンド経過、パスワード推測の成功、K のデータベースの複製がないとする。端末の秘密鍵なしで封印鍵が導出可能となる必要十分条件は KEM の両側が破られることである（\lean{kem_combiner_and}）。古典側の秘密鍵があれば耐量子側が破られる場合に限り、かつそのとき必ず封印が開く。逆も同じである（\lean{kem_each_half}）。以前のモデルでは古典側が保たれ耐量子側が破られる場合を扱わなかった。記号モデルはハッシュ対象によって結合器を区別できないが、ここに計算量的安全性の違いがある。二つの共有秘密だけから導出した鍵は KDF によらず IND-CCA 安全性を保たない。ハッシュをランダムオラクルとすれば両暗号文と両公開鍵を秘密とともにハッシュすることで保てる~\cite{SP800227,GHP18}。ML-KEM の暗号文は省略できるが X25519 の暗号文は省略できない~\cite{XWing}。\HV{} の付与スイートでは HKDF-SHA256 が ML-KEM-1024 と P-256 の共有秘密を入力とする。info 文字列は ML-KEM 暗号文、一時 P-256 公開鍵、両受信者公開鍵のダイジェストに加え、目的、所有者、受信者、世代、鍵参照、チャレンジ、期限を結合する。AES-256-GCM はその文脈と受信者鍵のダイジェストを認証する。計算量的な主張は結合器をランダムオラクルとして扱い、ダイジェストによる結合が成立すると仮定する。
+
+\paragraph{署名。}モデルで両署名を必須とし同一メッセージに結合すると、メッセージ受理の必要十分条件は真正であるか両側が破られていることである（\lean{sig_both_and}）。一方が保たれる限り敵対者が何を添付しても偽造メッセージは受理されない（\lean{sig_no_downgrade}）。古典側が破られた場合には両条件とも必要である。任意選択の耐量子署名なら除去され（\lean{sig_strip}）、別のバイト列を対象にできるなら真正なメッセージから複製される（\lean{sig_split}）。モデルは真正性を検査するがダイジェスト結合、符号化、両署名の存在を抽象化する。検証器が両鍵を固定し両署名を同一の行為に結合すると仮定する。例えば候補受領証は同じメッセージに二つの署名を使う。付与コミットでは ML-DSA-87 署名が検証済み受領証のダイジェストとその ES256 署名のダイジェストを結合する。どちらの形式も受理には両検査が必要である。\HV{} のハイブリッド規則はコールバック、端末鍵、エスクロー、請求にも同じことを求める。連結署名は一方の要素が偽造不能なら偽造不能である~\cite{BHMS17}。NIST は二重署名の全要素の検証成功を求める~\cite{NISTIR8547}。
+
+\subsection{早期に開くタイムロック}\label{sec:8.4}
+
+量子計算機または閾値に達する drand 運用者は全シェア A を即座に開く。タイムロックが破られ、他の条件は各ハイブリッド署名の一方が保たれる任意のシナリオとする。K が記録した直接の定期確認が K で適用中の期間内にあれば、K の外の誰もモデルの能動経路、すなわち城またはレベル 2 のリリースでは目標に到達しない（\lean{tlock_open_vault_closed}）。これは能動経路だけを扱う。記録された封印からの導出に関する保存時の結果には、各 KEM の一方、AEAD、KDF も必要である。Q と LB の下で第三の署名が残れば真正性が保たれ上の仮説を満たすが、封印からルート鍵が導出できる（\lean{both_passive_owner_root}）。P04 のようにリマインダーに応じるか期間より短い周期で定期確認するネイティブアプリの所有者なら、沈黙または妨害するサーバーに対しても受益者へのリリースは阻止される（\lean{tlock_open_release_holds}）。時間を守るのは K の時間規則 G と L2W であり、これらがなければタイムロックの破綻で即座にリリースされる（\lean{tlock_open_needs_time_rule}）。Q の下で P03 は G に依存し、タイムロックが加えるのは古典計算での遅延だけである。タイムロックの破綻または不在により初めからシェア A が開いていれば、侵害された H は満期 M によらずちょうど $T_K$ からレベル 2 経路でルート鍵に到達し、H の複製と経路支配を持つ外部者はこれらの能動経路では何にも到達しない（\lean{shareA_at_once}）。機能するタイムロックと比べて早く開くのは $T_K$ からそれより遅い満期 M までの間に限られる（\lean{shareA_at_once_cost}）。
+
+\subsection{プロファイル}\label{sec:8.5}
+
+プロファイルはスロットを埋める。空のスロットは破綻と数える。シナリオは Q、加群格子の仮定すなわち ML-KEM と ML-DSA の古典計算での破綻 LB、Q と LB の組合せの三つである。三つの性質を分けて扱う。C は付与の機密性。モデルのどの場合にも H の複製と記録された通信から受益者鍵を導出できない。A は各署名行為の真正性。正直な署名者が署名しなかったハイブリッド行為は拒否される。V は金庫の閉鎖性。保存時の結果と城が成立し、列挙した K 外の侵害ではこれらの経路で目標に到達しない。V はレベル 2 経路を含まない。この経路で侵害された H は $T_K = \mathit{base}_K + W_2$ からルート鍵に到達する。$\mathit{base}_K$ は P06 の三記録の最も遅いものであり、古典計算ではさらに M にシェア A が開いた後に限る（A8、限界 7.4、\lean{baseline_owner_root}、\lean{root_iff}）。表~\ref{tab:profiles} に各プロファイルで成立する性質を示す（\lean{current_three}、\lean{nist_pq_three}、\lean{national_pq_three}、\lean{national_only_three}）。先頭四行は残存契約の判定と一致する（\lean{profile_table}、\lean{current_lattice_holds}、\lean{nist_pq_lattice_falls}、\lean{national_pq_q_holds}、\lean{national_only_q_falls}）。末尾三行は現行プロファイルに第三の構成要素を加える（第 8.6 節、\lean{third_halves_single}、\lean{both_third_halves}）。
+
+\begin{table}[tbp]
+\centering\small
+\caption{三シナリオで各プロファイルが保つ性質。C は付与の機密性、A は各署名行為の真正性、V は金庫の閉鎖性。\emph{なし}は三つとも失われることを示す。末尾三行は \HV{} に含まれない（限界 7.7）。}\label{tab:profiles}
+\begin{tabularx}{\linewidth}{@{}Y L{0.11\linewidth}L{0.11\linewidth}L{0.11\linewidth}@{}}
+\toprule
+\textbf{プロファイル} & \textbf{Q} & \textbf{LB} & \textbf{Q と LB} \\
+\midrule
+現行（\HV{}） & C, A, V & C, A, V & なし \\
+NIST 耐量子方式のみ（ML-KEM-1024、ML-DSA-87、AES-256-GCM、HKDF-SHA256） & C, A, V & なし & なし \\
+各国独自方式と耐量子側の併用（SM2 に ML-KEM-1024 と ML-DSA-87 を併用、SM4-GCM、HMAC-SM3） & C, A, V & C, A, V & なし \\
+各国独自方式のみ（SM2、SM3、SM4） & なし & C, A, V & なし \\
+\midrule
+現行の全行為に第三の署名 SLH-DSA を追加 & C, A, V & C, A, V & A \\
+現行の KEM 結合器に第三の入力 HQC を追加 & C, A, V & C, A, V & C \\
+現行に両方の第三要素を追加 & C, A, V & C, A, V & C, A, V \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+各国独自方式に耐量子側を併用するプロファイルは同じ証明で主張の結果を維持する。モデルの外では三スロットについて再度根拠を示す必要がある。SM4 は 128 ビット鍵を持ち~\cite{RFC8998}、AES-256 のカテゴリ 5 に対しカテゴリ 1 である。NIST は古典的安全性が 128 ビット以上の共通鍵プリミティブをカテゴリ 1 と数える~\cite{NISTIR8547}。HMAC-SM3 は KDF と結合器のスロットを占め、引用結果ではハッシュをランダムオラクルとして扱う。SM2 は鍵交換、署名、暗号方式を規定するが KEM を規定しない~\cite{RFC8998}。KEM の一方としては暗号文と公開鍵を結合器に入力しなければならない。2026-12-04 時点で中国の耐量子標準は公表されていない。公開鍵アルゴリズムの国内公募は 2026-06-30 に応募を締め切った~\cite{ICCS25}。SM2 は Q で崩壊するので各国独自方式だけでは量子計算に対する保証はない。NIST 耐量子方式のみでは Q に対する保証を保つが格子仮定の破綻への備えを失う。
+
+\subsection{Q と格子仮定の破綻が重なる場合}\label{sec:8.6}
+
+\paragraph{公表された結果。}2026-11-30 に加群格子問題の量子アルゴリズムが Lean で形式化した証明とともに公表された~\cite{GQPL26}。任意の固定ランクについて探索版 Module-LWE を準多項式時間で解く。評価は漸近的で、著者らは ML-KEM と ML-DSA のパラメータ集合には実用的でないと述べる。同日インシデント検討グループが評価した~\cite{CIRG1}。ML-KEM と ML-DSA のパラメータでは、すでに実用には程遠かった従来既知の最良の攻撃より桁違いに多い計算を要し、著者らは古典攻撃の改善を報告していない。同グループはアプリケーションが対応する最高の安全性レベル、異なる数学的基盤のハイブリッド、方式を迅速に置換できる設計を推奨する。\HVc{} は最初の二つを満たす。耐量子側は両方カテゴリ 5（以前のスイートはカテゴリ 3）で、楕円曲線方式を併用する。
+
+このアルゴリズムは量子方式である。これか改良版が実用化されれば、実行する計算機は古典側も破れる。これは表~\ref{tab:profiles} の LB 単独でなく Q と LB のシナリオである。現行プロファイルはここで三つの性質をすべて失う（\lean{current_three}）。KEM の両側が崩壊し受益者鍵が付与封印から得られる（\lean{needs_one_kem_half}）。署名の両側が崩壊し全行為が偽造可能になる（\lean{sig_both_and}）。金庫は二経路で開く。受動経路では偽造行為は要らない。H の複製と記録された通信があれば、所有者端末への封印から $F_g$ が、$F_g$ からレベル 2 のシェア B が、破られたタイムロックからシェア A が得られるので、パスワードもラウンドもなしに所有者のルート鍵が得られる（\lean{both_passive_owner_root}）。能動経路では侵害された H または H の複製と経路支配を持つ外部者が城の読み取る行為を偽造する（\lean{slh_one_act_castle_open}）。ここでは構造で金庫を閉じておけない。当事者間を渡る秘密はすべて公開鍵封印の下で渡り、城が検査する権限はすべて署名だからである。
+
+\paragraph{保証の喪失と金庫の開放は異なる。}Q 単独ではタイムロック（第 8.4 節）と古典側を、LB 単独では耐量子側を失うが、どちらでも金庫は開かない。Q と LB の下では別基盤の第三要素がその対象だけを保つ（\lean{both_third_halves}）。全行為への第三の署名は真正性を保つが、記録された封印からなお金庫が開く。第三の KEM 入力は付与の秘匿性を保つが偽造行為で金庫が開く。両方の第三要素を合わせれば三つとも保てる。同一バイト列への三署名は、第二要素の両アルゴリズムが破られたときだけ第二要素が破られる二署名と同様に振る舞う（\lean{sig_triple_merge}）。KEM でも三つの共有秘密の結合器について KDF 契約から同様に成立する。この契約はモデルが仮定し導出はしない。別基盤の候補にはハッシュベースの SLH-DSA~\cite{FIPS205} と、符号ベースで標準化対象に選ばれた HQC~\cite{NISTIR8545} がある。
+
+\paragraph{一行為への第三の署名。}同一バイト列に古典、格子、ハッシュベースの全署名が必須なら、偽造行為が受理されるのは三要素すべてが破られた場合だけである（\lean{sig_triple_and}）。従って検証器が SLH-DSA 署名を求める行為は三シナリオすべてで真正性を保つ（\lean{slh_act_authentic}）。利点はここまでである。Q 単独または LB 単独では二要素だけですでに全偽造行為を拒否する（\lean{slh_no_gain_single}）。第三の署名で秘匿性は増さない。Q と LB では封印と第三の署名の対象外の行為でなお金庫が開く。反例として署名者が三鍵すべてを持っていても、検証器が古典署名と格子署名しか求めない行為は Q と LB の下で偽造される（\lean{slh_counterexample}）。第三の鍵が保護するのはその署名を検証器が必須とする行為だけなので、ハイブリッド規則が対を固定するのと同じく、検証器は行為の種類ごとに要件を固定しなければならない（第 8.3 節）。城が読み取る全行為（読戻し、端末証明、定期確認記録）に第三の署名があれば、城は三シナリオとも閉じたままだが（\lean{slh_castle_acts_closed}）、受動経路が残る。SLH-DSA は KDF スロットがすでに依拠するハッシュ関数の性質に依存し、数論や格子の仮定を追加しない。利点は署名から長期間経過しても出所の検査が必要な行為にあり、金庫にあるのではない。\HVc{} は第三の署名も第三の KEM も採用しない。限界 7.7 でその帰結と再検討条件を述べる。
+
+\subsection{結果の意味}\label{sec:8.7}
+
+プロファイルの残存契約（各ハイブリッド KEM と署名の一方ずつ、AEAD、KDF）の下で、モデルは K のデータベースの複製を含む保存複製からの金庫鍵の導出を排除する。城の結果には K 自体が侵害されないことが必要である（限界 7.1）。レベル 2 経路では A8 が引き続き必要である（限界 7.4）。これは記号的な命題であり、各保証に必要な契約を示すが、アルゴリズムがそれを満たすことは示さない。仮定の名前を変えても帰着にはならない。優位性が無視できるという主張は引用結果がそれを示す場合にその結果のモデルの下でのみ成立する。Q と LB の下で現行プロファイルは金庫を保護しない（限界 7.7）。表~\ref{tab:profiles} に各第三要素が保つ性質を示す。このシナリオで実用的攻撃を示した公表結果はない。公表された量子アルゴリズムの計算量は ML-KEM と ML-DSA のパラメータでは天文学的規模である~\cite{GQPL26,CIRG1}。
+
+\section{本分析の対象外}\label{sec:9}
+
+\begin{itemize}
+\item \textbf{実装との対応。}モデルは設計を記述する。関連するソース上の経路とその仮定を照合した（第~\ref{sec:9.1} 節）。証明は実装との同値性を確立せず、本番環境で稼働するソフトウェアも特定しない。
+\item \textbf{計算量的安全性。}プリミティブは理想的とする。ML-KEM、ML-DSA、Argon2id、AEAD への帰着を示さない。ハイブリッド結合器は記号的には証明済み（第 8.3 節）だが、計算量的安全性は文献を引用し本稿では証明しない。P-256 + ML-KEM-1024 は文献で分析された固定の組合せには含まれない（第 10 節）。現行の付与スイートのように鍵導出で両暗号文と両公開鍵をハッシュすれば（第 8.3 節）、ハッシュをランダムオラクルとする SP 800-227 の汎用 IND-CCA 結合器の対象となる。
+\item \textbf{導出ラベル。}HKDF と HMAC の各用途でラベルが異なると仮定する。パスワードの二ラベルの検査は全用途を網羅しない。
+\item \textbf{主張の範囲を定めるモデルの選択。}端末証明だけに基づく K での D の期限内記録、Android と Apple ではアプリ、Windows ではユーザーに結合され所有者の管理下にある端末鍵（第 3.3 節）、所有者がサインイン中のセッションで開いているアプリを所有者の管理下とすること（第 3.2 節）、P02 の運用条件 OP1 と OP2、\HV{} の合成到達関係を城の経路とレベル 2 経路の和集合とすること、所有者の不在ごとに一リリース、一所有者の関連操作についての K での直列順序（A6）、P06 の $\mathit{base}_K$ の三項と独立したシェア A の満期 M、遅延通知後の所有者の行動、\leanmod{ReleaseCoverage} でのローテーション・端末失効・最終消去を伴わない一回のリリース引継ぎ、\leanmod{ReleasePublication} での連続した引継ぎと撤回結果に必要な H の最新応答、Heritage クライアントと一試行を対象にした PSWE のモデル化。
+\item バイトとタイミングのレベルでの\textbf{サイドチャネル、ノンス再利用、乱数生成の失敗、サービス拒否}。
+\item \textbf{外部の当事者の運用上の安全性。}ホスティング事業者、所有者のワークステーション、リポジトリのホスト、drand 運用者。第 3.1 節で各者が何に到達するかを述べるが、実際に行動するかについてモデルは何も証明しない。
+\item \textbf{受益者の本人性。}請求は指定アドレスへの配信であり、誰がそこで読むかはモデルの対象外である（限界 7.3 の理由）。
+\item \textbf{旧版からの移行。}P11 はクリーンスタートとハイブリッド限定の登録を扱い、旧アカウントや旧端末の保持を含まない。
+\end{itemize}
+
+\subsection{実装の範囲と仮定}\label{sec:9.1}
+
+\HVc{} はアカウント数ゼロで開始する（P11）。新規アカウントごとにクライアントは異なる HKDF ラベルでサインイン用とエンベロープ用の値を別々に導出する。サインイン前にアカウントのソルトとプロファイルを要求する。未知のアドレスには合成ソルトと同じプロファイルが返る。この比較の対象は応答フィールドだけである。メールアドレス変更後も保存済みソルトは維持されるため、旧アドレスに一致する合成ソルトが返ると、両アドレスを知る者は両者を関連付けられる。
+
+予約時に K は目的ごとにハイブリッド受信者宛てに $F_g$ を封印する。K は H の決定応答の両署名を検証する。受領証の読取り側は受理に両署名を求める。後続の手順では検証済みの結果を再利用できる。新たな端末、エスクロー、鍵更新、請求の操作にはハイブリッド証明が必要である。
+
+レベル 2 の肯定結果は試行端末の証明をパスワードによる新しいサインインセッションに結合する。そのパスワードが新しいものだという推論は、クライアントのローカル検査と H および認証サービスの正直な応答に依存する。K が有効化を記録すればワーカーは当該端末なしで続行できる（P06 から P08）。
+
+K の保存鍵は常にそのデータベースの外になければならない（表~\ref{tab:keys}、P01、P11）。運用者は外部の鍵供給元と、暗号文、鍵識別子、ノンスを持つスキーマを観測した。この観測は分離の継続やバックアップからの復元を立証しない。K の権限で稼働中のデータベースにアクセスする場合は限界 7.1 に当たる。
+
+\section{関連研究}\label{sec:10}
+
+\begin{itemize}
+\item \textbf{時限リリース。}タイムロックパズルと時限リリース暗号は Rivest、Shamir、Wagner~\cite{RSW96} に始まる。\Hn{} は tlock~\cite{GMR23} と drand quicknet の閾値 BLS ビーコン~\cite{drandTlock} を使う。tlock の著者らは量子計算機でその暗号文がすべて開くと述べる。格子ベースの閾値 KEM~\cite{LP25} の閾値 IBE 構成要素は耐量子ビーコンへの道になり得る。NIST の閾値方式の公募~\cite{NISTIR8214C} は選定ではない。
+\item \textbf{更新がなければリリース。}Dead Man's Switch Cryptography~\cite{BBHR26} は生存信号が止まったときのリリースまたは削除を初めて UC で扱う。委員会が変化し過半数が正直であり、個人のリカバリーや耐量子性の主張はない。CryptoWills~\cite{SST20} は TEE またはチェーン上のタイムロックを使い、証明は非形式的である。\Hnc{} はこのプリミティブ自体を独自と主張しない。貢献は二つの固定された運用管理領域とビーコンの下で個人のリカバリーと合成したこと、どの性質がどの侵害に耐えるかを機械検証して整理したことである。
+\item \textbf{デプロイ済みのコードで実現する継承。}パスワード管理ソフトの緊急アクセス~\cite{BitwardenEA}、Apple Legacy Contact~\cite{AppleLegacy}、Google Inactive Account Manager~\cite{GoogleIAM} は暗号ではなくサーバーのタイマーまたは証明書検査で時間を強制する。Inheritor~\cite{Inheritor} は定期確認期限を公開チェーンに保持し、受益者鍵を内部に限定するアテステーション済みアプリで復号を制御する。内容をハイブリッド耐量子 KEM で暗号化し、形式分析は示していない。可搬経路には事前にエクスポートした受益者鍵とリリースサービスが必要であり、受益者向けの経路であって所有者向けリカバリーではない。
+\item \textbf{暗号化リカバリー。}Signal SVR3~\cite{SVR3}、WhatsApp の暗号化バックアップ~\cite{WAbackup}、Apple と Google の鍵金庫~\cite{AppleKeychainEscrow,GoogleCKV}、PPSS と TOPPSS~\cite{PPSS,TOPPSS}、SafetyPin~\cite{SafetyPin}、Juicebox~\cite{Juicebox} は HSM、TEE または閾値で推測を制約する。分析は紙上で行うか侵害不能な HSM を仮定する。\Hnc{} は Argon2id でオフライン推測を制約し、第二の事業者が要素を保持する。
+\item \textbf{ハイブリッド方式の形式分析。}PQXDH~\cite{PQXDH} は ProVerif と CryptoVerif で分析された。KEM 結合器~\cite{GHP18} と X-Wing~\cite{XWing} はハイブリッド KEM の条件を定め、ハイブリッド署名は連結により偽造不能性を保つ~\cite{BHMS17}。本研究はそれらを補完し、計算量的証明ではなく状態と鍵の流れの性質を機械検証する。
+\end{itemize}
+
+\section{結果の再現}\label{sec:11}
+
+\code{elan} による Lean 4 v4.36.0 が必要で、他の依存関係はない。次のコマンドでビルドと検査を行う。
+
+\begin{verbatim}
+cd formal
+lake build --wfail
+lake env lean SmokeCheck.lean
+lake env lean AxiomCheck.lean
+lake env leanchecker HeritageFormalSecurity
+\end{verbatim}
+
+ビルドは警告をエラーとして扱う。公理検査は \code{propext}、\code{Classical.choice}、\code{Quot.sound} のみを許し、検査した定数の数を出力する。付録~\ref{app:index} に本稿で引用した各定理とモジュールを列挙する。使用した設計文書とコードのリビジョンは行単位の参照とともに著者が保管する。
+
+\paragraph{証明資料。}Zenodo（DOI~\href{https://doi.org/10.5281/zenodo.25481404}{\mbox{10.5281/zenodo.25481404}}）の \code{formal/} を使う。上記コマンドは付録~\ref{app:index} の定理を検査する。開発リポジトリの継続的インテグレーションは各ジョブの対象ファイルが変わるとそのジョブを実行する。Lean ソースの変更時にはビルドと公理検査を繰り返し、同梱の全カーネルでライブラリを再検査する（\code{lake check --paranoid}）。論文の変更時には引用した全定理が該当モジュールに存在し索引に含まれることを検査し、論文をコンパイルする。
+
+\bibliographystyle{alphaurl}
+\bibliography{references}
+
+\appendix
+\section{用語集}\label{app:glossary}
+
+主な用語と記号を英語原文のアルファベット順に示す。主要な記法は表~\ref{tab:notation} を参照。
+
+{\small
+\begin{xltabular}{\linewidth}{@{}L{0.22\linewidth}Y@{}}
+\toprule
+\textbf{用語} & \textbf{意味} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{用語} & \textbf{意味} \\
+\midrule
+\endhead
+A1 から A8 & 仮定として扱う設計上の事実（表~\ref{tab:assumptions}）。\\
+A & 第 8 節で各署名行為の真正性。正直な署名者が署名しなかったハイブリッド行為は拒否される。\\
+有効化 & K による新鍵世代のコミット。ローテーションの第一コミット点。\\
+有効端末 & K での結合が有効な、登録済みで未失効の端末。失効により終わるのは結合でありインストールではない。進行中のレベル 2 試行の対象端末は該当せず、K がローテーションをコミットするまで暫定状態にある（P08）。レベル 2 試行で紛失を申告した端末はコミット時に有効端末でなくなる。\\
+AEAD & 関連データ付き認証暗号。XChaCha20-Poly1305 または AES-256-GCM。\\
+Argon2id & エンベロープのメモリハードなパスワードハッシュ~\cite{RFC9106}。\\
+Auth 段階 & どちらのレベルでもサインインパスワードを変更する K の世代ライフサイクル上の段階（PSWE）。\\
+\code{AUTH_COMMITTED} & サインインパスワード変更が反映されたという K の記録。証明済みの肯定結果でのみ書き込む。\\
+権限世代 $g$ & K における所有者のパスワードと現用要素 $F_g$ の世代。エンベロープパスワードを変更するたびに新しくなる。\\
+ビーコン保存領域 & 暗号文が対象とする過去のラウンドの検証済み drand ビーコンを H が保存する領域（限界 7.6）。\\
+$\mathit{base}_K$ & K が記録した最後の D、最後の世代コミット、所有者の鍵世代の最後の有効化（後にロールバックされたものを含む）のうち最も遅いもの。\\
+C & 第 8 節で付与の機密性。H の複製と記録された通信から受益者鍵は導出できない。\\
+候補 & ローテーションまたはレベル 2 試行で有効化前に準備する新しい鍵世代。\\
+城 & 設計原則。単独で無敵の障壁はなく、所有者のルート鍵またはリリース期日前の受益者鍵への各経路には複数の侵害の組合せが必要である。\\
+定期確認 & 所有者が在席を示す行為。在席操作、K への D、H の担当分の順に進む。所有者のセッションで開いているアプリで金庫を変更した場合にも在席操作なしで D を送り、H 経由の定期確認も送る場合がある（第 2.2 節）。K はリリース世代コミット時に在席を計上する。D 単独では K の記録時刻だけが動く。\\
+クリーンスタート & \HVc{} は旧版のアカウント、行、複製がない状態から始める。\\
+CopyH & H が現在または過去に保存した全バイト（データベース、バックアップ、ストレージ、ログ）の読取りのみ。\\
+D & 直接の定期確認。所有者のネイティブ端末が署名し H を介さず K に送る。K はその署名だけで受理する。\\
+データベース切替 & H のデータベースが新しい鍵世代を採用すること。ローテーションの第二コミット点であり K の受領証を消費する。\\
+遅延通知 & H が定期確認を受理し K が D を記録しなかった場合のアプリのメッセージ。\\
+drand quicknet & ラウンドごとにタイムロックを開く公開閾値 BLS ビーコン~\cite{drandTlock}。\\
+E & P10 の限界。期間規則以前から存在する所有者。\\
+エンベロープ & H における $K_{\mathrm{owner}}$ の封印。パスワードの Argon2id と $F_g$ を HKDF-SHA256 に通し XChaCha20-Poly1305 を用いる。\\
+$F_g$ & 権限世代 $g$ の現用要素。K が保持し所有者の端末にリースする。\\
+G & K のリリースゲート。K の時計で $t_0 + P + L_K$ より前は受益者に付与しない。\\
+付与 & K による受益者のシェア B のリリース。請求セッションに結合された受信者鍵宛てに封印する。モデルでは受信者宛て封印から直接受益者鍵を得るので、その封印の KEM の両側が破られると鍵に到達する（第 8.3 節）。\\
+H & Heritage サービス。アプリケーションサーバー、データベース、ストレージ、PWA の配信元。\\
+HKDF & HMAC に基づく鍵導出関数~\cite{RFC5869}。\\
+保留規則 & \HV{} で安全保留中のローテーションが終了する方法。登録端末のロック解除時、またはレベル 2、鍵操作、期日到来済みの付与で K が終了させる（P07）。\\
+HQC & 標準化対象に選ばれた符号ベース KEM~\cite{NISTIR8545}。\\
+ハイブリッド & 古典側と耐量子側の両方を必要とする KEM または署名。\\
+IND-CCA & 選択暗号文攻撃に対する識別不能性。\\
+ジャーナル記印 & サインイン呼出し前に PSWE 試行が Auth 段階に達したと端末が記録すること。\\
+K & Key Authority。$F_g$ と全シェア B を保持する別の事業者。ID ベース暗号でいう鍵生成者ではない（第~\ref{sec:1} 節）。\\
+$K_{\mathrm{owner}}$ & 所有者のルート鍵。所有者の金庫の鍵。\\
+$K_{\mathrm{pack}}$ & パッケージ鍵。\\
+KDF、KEM & 鍵導出関数、鍵カプセル化メカニズム。\\
+L & 所有者のネイティブ端末が期限前と段階的通知日に設定するローカルリマインダー。\\
+$L_K$ & 段階的リマインダーの 16 日間。期限 $t_0 + P$ 後に G が設ける猶予。\\
+L2W & K でのレベル 2 の待機。$T_K$ より前にレベル 2 のシェア B は得られない。\\
+LB & 第 8 節で加群格子の仮定、すなわち ML-KEM と ML-DSA の古典計算での破綻。\\
+レベル 1 & 登録済み有効端末で第 2 節のパスワードまたはセッションと確認手順を使う所有者のリカバリー。\\
+レベル 2 & 代替端末でレベル 2 のシェア A と K がリリースするレベル 2 のシェア B を使う所有者のリカバリー。\\
+M & レベル 2 のシェア A の満期。対応する drand ラウンドが開く時刻。\\
+ML-KEM、ML-DSA & NIST の耐量子 KEM と署名~\cite{FIPS203,FIPS204}。カテゴリ 5（ML-KEM-1024、ML-DSA-87）。\\
+ネイティブアプリ & Android、iOS、macOS または Windows で配布元が署名しストア経由で提供する所有者用アプリ。\\
+OP1、OP2 & P02 の運用条件。OP1 は特定の介入時を除きプラットフォーム外の者が H と K の認証情報を併せ持たないこと。OP2 は H のサーバーで保持するサービス鍵では K の実行環境、デプロイ、秘密にアクセスできないこと。\\
+$P$ & 所有者の定期確認期間。15、30、60、90 日のいずれかで、所有者の端末が署名し K が保持する。K が未保持の間は 30 日。\\
+P01 から P12 & 十二の性質（表~\ref{tab:status}）。\\
+プロファイル & 各スロットへのアルゴリズムの割当て（第 8.5 節）。\\
+PSWE & 両リカバリー経路で候補準備後、有効化前の K の Auth 段階に行うパスワード交換。レベル 2 は事前リリースも必要。\\
+PWA & プログレッシブウェブアプリ。H がコードを配信するウェブクライアント。\\
+Q & 敵対者が使える、暗号に影響を及ぼす規模の量子計算機。\\
+受領証 & 各段階について K が署名した記録（ES256 と ML-DSA-87 の両方必須）。ここではデータベース切替の記録。\\
+受領証要求 & 候補がシェア A を保持するとクライアントが K に受領証を求めること。\\
+リリース世代 & H 経由の一回の定期確認に対応する受益者シェア。完全な世代を H が選んだ後 K が公開する。\\
+RLB & ロールバック規則。K はデータベース切替の受領証発行前にのみ鍵ローテーションをロールバックする。\\
+ローテーション & 所有者の鍵更新。候補、K の有効化、データベース切替の順で進む。\\
+S & P10 の限界。唯一の登録端末が紛失によりパスワードを知る者の手に渡る場合。\\
+$S_K$ & K のデータベース外で管理する K の保存鍵。保存時の $F_g$ と全シェア B を保護する。\\
+安全保留 & H が設定するローテーション状態（\code{SAFETY_HOLD}）。Heritage 1.0 より前のコードでは保留終了まで H がレベル 2、鍵操作、定期確認を拒否する。\HV{} では保留規則により当該端末なしで終了する（P07）。\\
+シェア A、シェア B & 受益者鍵またはレベル 2 鍵の二つの分散片。A は drand ラウンドにタイムロックされ、B は K にある。\\
+スロット & プリミティブが担う役割。契約はモデルがそのプリミティブについて仮定すること（第 8.1 節）。\\
+SLH-DSA & ハッシュベース署名標準~\cite{FIPS205}。\\
+SUF-CMA & 選択メッセージ攻撃に対する強偽造不能性。\\
+$T_K$ & $\mathit{base}_K + W_2$。K がレベル 2 のシェア B をリリースする最早時刻。\\
+$t_0$ & K が記録した最後の世代コミットと最後の D の遅い方。\\
+タイムロック & 将来の drand ラウンドを対象とする暗号化（tlock~\cite{GMR23}）。\\
+$v$ & 端末のパスワード検査値。端末外には出ない。\\
+V & 第 8 節で金庫の閉鎖性。保存時と城の経路で列挙した K 外の侵害はどれも目標に到達しない。レベル 2 経路には引き続き A8 の条件がある（限界 7.4）。\\
+$W_2$ & レベル 2 の待機時間。所有者の間隔で 15 日から 90 日。\\
+\bottomrule
+\end{xltabular}}
+
+\section{定理索引}\label{app:index}
+
+本稿に引用したすべての定理とそのモジュールを示す。モジュール \code{Name} は証明資料のファイル \code{formal/HeritageFormalSecurity/Name.lean} に対応する。本文の各定理名からここに移動できる。
+
+\begin{multicols}{2}\TrIndexFont
+\leanrow{accepted_bound}{ReplayFresh}
+\leanrow{activateFixed_usable}{RekeyInterruption}
+\leanrow{activation_counts}{Level2TargetBinding}
+\leanrow{adopt_never_back}{PresenceRules}
+\leanrow{adopt_old_ignored}{PresenceRules}
+\leanrow{after_revoke_nothing}{DeviceLifecycle}
+\leanrow{all_commit_only_target}{Level2OtherDevices}
+\leanrow{all_retires_kept}{Level2OtherDevices}
+\leanrow{always_no_release_while_checking_in}{HoldGrant}
+\leanrow{amr_reverse_split}{PsweClosure}
+\leanrow{app_bound_needs_password}{CheckInGate}
+\leanrow{architecture_claim1}{ApprovedArchitecture}
+\leanrow{asWritten_unbounded_hold}{PsweClosure}
+\leanrow{asWritten_unbounded_positive}{PsweClosure}
+\leanrow{atPublish_covered}{ReleaseCoverage}
+\leanrow{atPublish_old_retired}{ReleaseCoverage}
+\leanrow{authDone_no_end}{Level2Machine}
+\leanrow{b_halt_never}{DrandFallback}
+\leanrow{b_level2_store}{DrandFallback}
+\leanrow{b_passed_round_store}{DrandFallback}
+\leanrow{baseline_castle}{Baseline}
+\leanrow{baseline_h_only_level2}{Baseline}
+\leanrow{baseline_k_limit}{Baseline}
+\leanrow{baseline_level2_late_limit}{Baseline}
+\leanrow{baseline_no_refusal}{Baseline}
+\leanrow{baseline_owner_root}{Baseline}
+\leanrow{baseline_pwa_limit}{Baseline}
+\leanrow{baseline_reach_iff}{MinimalSets}
+\leanrow{baseline_release_native}{Baseline}
+\leanrow{baseline_rest_and_exit}{Baseline}
+\leanrow{baseline_spontaneous_iff}{Baseline}
+\leanrow{before_round_nothing}{Level2Generations}
+\leanrow{ben_key_scope}{RestAndExit}
+\leanrow{binding_needs_active_verifier}{PresenceRecording}
+\leanrow{both_passive_owner_root}{AlgorithmAgility}
+\leanrow{both_third_halves}{AlgorithmAgility}
+\leanrow{bound_no_reverse_split}{PsweClosure}
+\leanrow{candidate_needs_both}{Level2Machine}
+\leanrow{castle_bridge}{AlgorithmAgility}
+\leanrow{castle_residual}{AlgorithmAgility}
+\leanrow{checkin_between_refuses_commit}{PresenceRecording}
+\leanrow{checkin_cases}{Liveness}
+\leanrow{checkin_supersedes}{AuthorityState}
+\leanrow{checkin_time_only}{HoldGrant}
+\leanrow{claim_retry_completes}{AuthorityState}
+\leanrow{claim_retry_keeps_claim}{AuthorityState}
+\leanrow{claim_retry_window}{AuthorityState}
+\leanrow{classical_only_genuine}{ReplayFresh}
+\leanrow{classical_suite_harvest}{RestAndExit}
+\leanrow{clean_slate_all_hybrid}{CleanSlate}
+\leanrow{clean_slate_no_forged_proof}{CleanSlate}
+\leanrow{clean_start_no_upgrade_window}{CleanSlate}
+\leanrow{clock_below_mark}{PresenceRecording}
+\leanrow{close_before_activation}{Level2Machine}
+\leanrow{closed_attempt_moves_nothing}{Level2TargetBinding}
+\leanrow{closed_never_activated}{Level2Machine}
+\leanrow{closed_recoverable}{PsweClosure}
+\leanrow{closure_no_release}{PsweClosure}
+\leanrow{code_hold_permanent}{RekeyHold}
+\leanrow{commit_retired_final}{Level2OtherDevices}
+\leanrow{constant_window_breaks_d}{ReleaseRules}
+\leanrow{credential_deny_releases}{CheckInGate}
+\leanrow{current_lattice_holds}{AlgorithmAgility}
+\leanrow{current_three}{AlgorithmAgility}
+\leanrow{current_v_records}{Liveness}
+\leanrow{cut_rollback_keeps_target}{Level2TargetBinding}
+\leanrow{cut_target_acts_before_commit}{Level2TargetBinding}
+\leanrow{decide_then_cas}{HoldGrant}
+\leanrow{decided_bound_both_directions}{PsweClosure}
+\leanrow{decided_closes_after_positive}{PsweClosure}
+\leanrow{decided_due_ends_block}{PsweClosure}
+\leanrow{decided_hold_closes}{PsweClosure}
+\leanrow{decided_intake_ends_block}{PsweClosure}
+\leanrow{decided_late_restart}{PsweClosure}
+\leanrow{decided_negative_before_pos}{PsweClosure}
+\leanrow{declared_everything_is_all}{Level2OtherDevices}
+\leanrow{declared_keeps_kept}{Level2OtherDevices}
+\leanrow{default_delay_bounded}{PresenceRecording}
+\leanrow{default_delays_15}{PresenceRecording}
+\leanrow{default_not_earlier}{PresenceRecording}
+\leanrow{deliv_after_due}{PsweClosure}
+\leanrow{deliv_after_g_compromised}{PsweClosure}
+\leanrow{delivered}{BeneficiaryIsolation}
+\leanrow{device_abort_ends}{HoldGrant}
+\leanrow{device_abort_safe}{HoldGrant}
+\leanrow{device_only_deny_is_block}{CheckInGate}
+\leanrow{device_only_release_native}{CheckInGate}
+\leanrow{device_only_root_closed}{CheckInGate}
+\leanrow{diversion_scope}{BeneficiaryIsolation}
+\leanrow{drand_collusion_plus_single}{Availability}
+\leanrow{drand_halt_holds}{Availability}
+\leanrow{early_events_inert}{PsweClosure}
+\leanrow{ended_not_split}{Level2Machine}
+\leanrow{enrolled_hybrid}{DeviceLifecycle}
+\leanrow{every_reminder_in_time}{PresenceRules}
+\leanrow{extracted_key_records}{CheckInGate}
+\leanrow{fg_alone}{RestAndExit}
+\leanrow{first_period_default_until_change}{FirstPeriod}
+\leanrow{first_period_first_wins}{FirstPeriod}
+\leanrow{first_period_inactive_cannot_set}{FirstPeriod}
+\leanrow{first_period_needs_admission}{FirstPeriod}
+\leanrow{first_period_owner_change}{FirstPeriod}
+\leanrow{first_period_presence_recorded}{FirstPeriod}
+\leanrow{first_period_server_cannot_set}{FirstPeriod}
+\leanrow{fresh_rekey_current_recovery}{Level2Generations}
+\leanrow{fresh_rekey_old_data_misses_current_root}{Level2Generations}
+\leanrow{full_presence_usable}{HoldGrant}
+\leanrow{g_holds_with_open_timelock}{Availability}
+\leanrow{g_no_delay}{PresenceRules}
+\leanrow{g_outage_bounded}{PresenceRules}
+\leanrow{gateG_live_owner}{ReleaseGate}
+\leanrow{grant_bound_to_current_key}{GrantSuite}
+\leanrow{grant_never_classical}{GrantSuite}
+\leanrow{grant_no_share_b}{HoldGrant}
+\leanrow{grant_scope_every_grant}{AuthorityState}
+\leanrow{grant_scope_owner_not_gated}{AuthorityState}
+\leanrow{grant_trigger_delivers}{HoldGrant}
+\leanrow{h_alone}{MinimalSets}
+\leanrow{h_forces_absence}{ReleaseGate}
+\leanrow{h_reaches_root}{Level2Route}
+\leanrow{h_reaches_root_q}{Level2Route}
+\leanrow{h_root_reaches_pwa_owners}{CredentialPlacement}
+\leanrow{harvest_gives_nothing}{QuantumCastle}
+\leanrow{hold_needs_h}{RekeyHold}
+\leanrow{hold_usable}{HoldGrant}
+\leanrow{hybrid_only_genuine}{ReplayFresh}
+\leanrow{inactive_owner_refused}{AuthorityState}
+\leanrow{isolation}{BeneficiaryIsolation}
+\leanrow{k_alone}{MinimalSets}
+\leanrow{k_back_first_d_closes}{Availability}
+\leanrow{k_down_holds}{Availability}
+\leanrow{k_gate_blocks_live}{Level2Route}
+\leanrow{k_gate_honest_after_window}{Level2Route}
+\leanrow{k_outage_opens_g}{Availability}
+\leanrow{kem_combiner_and}{AlgorithmAgility}
+\leanrow{kem_each_half}{AlgorithmAgility}
+\leanrow{keyop_ends}{HoldGrant}
+\leanrow{later_d_never_opens}{Level2Wait}
+\leanrow{level2_ends_rotation}{RekeyCommit}
+\leanrow{level2_trigger_ends}{HoldGrant}
+\leanrow{limit_earlier_owners}{Liveness}
+\leanrow{limit_single_device}{Liveness}
+\leanrow{local_check_no_h}{PresenceRecording}
+\leanrow{lost_d_gap_wait}{Level2Wait}
+\leanrow{m_no_extra_wait}{Level2Wait}
+\leanrow{national_only_q_falls}{AlgorithmAgility}
+\leanrow{national_only_three}{AlgorithmAgility}
+\leanrow{national_pq_q_holds}{AlgorithmAgility}
+\leanrow{national_pq_three}{AlgorithmAgility}
+\leanrow{needs_aead}{AlgorithmAgility}
+\leanrow{needs_kdf}{AlgorithmAgility}
+\leanrow{needs_one_kem_half}{AlgorithmAgility}
+\leanrow{needs_one_sig_half}{AlgorithmAgility}
+\leanrow{new_password_needs_h_once}{PresenceRecording}
+\leanrow{nist_pq_lattice_falls}{AlgorithmAgility}
+\leanrow{nist_pq_three}{AlgorithmAgility}
+\leanrow{no_early_release}{ReleaseCoverage}
+\leanrow{no_gesture_no_d}{PresenceRecording}
+\leanrow{no_period_wait}{Level2Wait}
+\leanrow{no_realign_vault_closed}{PsweOrder}
+\leanrow{no_rollback_after_receipt}{RekeyCommit}
+\leanrow{no_single_compromise}{MinimalSets}
+\leanrow{no_single_provider}{DecryptionCapabilities}
+\leanrow{no_v_h_silent}{PresenceRecording}
+\leanrow{nonce_once}{ReplayFresh}
+\leanrow{old_generation_never_read}{BeneficiaryIsolation}
+\leanrow{old_password_after_change}{PresenceRecording}
+\leanrow{one_challenge_once}{DeviceLifecycle}
+\leanrow{open_after_m}{Level2Machine}
+\leanrow{ordered_checkin_recorded}{PresenceRecording}
+\leanrow{other_device_moves}{Level2TargetBinding}
+\leanrow{other_device_rules}{HoldGrant}
+\leanrow{other_status_kept}{Level2TargetBinding}
+\leanrow{outside_split}{PsweOrder}
+\leanrow{owner_root_fg_shareA}{RestAndExit}
+\leanrow{owner_root_fg_v}{RestAndExit}
+\leanrow{p10_baseline}{Liveness}
+\leanrow{pair_copy_k}{MinimalSets}
+\leanrow{pair_host_k}{MinimalSets}
+\leanrow{pair_needs_more}{MinimalSets}
+\leanrow{pairs_minimal}{MinimalSets}
+\leanrow{password_alone}{RestAndExit}
+\leanrow{presence_accepts_served}{HoldGrant}
+\leanrow{presence_same}{ReleaseCoverage}
+\leanrow{presence_stale_after_end}{HoldGrant}
+\leanrow{profile_table}{AlgorithmAgility}
+\leanrow{prompted_no_reminder}{SilentServer}
+\leanrow{provisional_no_general_action}{Level2TargetBinding}
+\leanrow{provisional_rollback_revokes}{Level2TargetBinding}
+\leanrow{pswe_after_auth}{PsweOrder}
+\leanrow{pswe_end_before_auth}{PsweOrder}
+\leanrow{pswe_level1}{PsweOrder}
+\leanrow{pswe_no_split}{PsweOrder}
+\leanrow{pswe_owner_opens}{PsweOrder}
+\leanrow{pswe_tail_device_free}{PsweClosure}
+\leanrow{pswe_tail_rollback_race}{PsweClosure}
+\leanrow{pswe_tail_stops_after_rollback}{PsweClosure}
+\leanrow{pwa_gate_irrelevant}{CheckInGate}
+\leanrow{q_after_hybrid_keys_cannot_enroll}{DeviceLifecycle}
+\leanrow{q_before_hybrid_keys_enrolls}{DeviceLifecycle}
+\leanrow{q_copy_net}{QuantumCastle}
+\leanrow{q_h_host_beneficiary}{QuantumCastle}
+\leanrow{q_h_host_owner}{QuantumCastle}
+\leanrow{q_k_platform_alone}{QuantumCastle}
+\leanrow{q_outsider}{QuantumCastle}
+\leanrow{q_today_open}{ReleaseGate}
+\leanrow{race_checkin_revoke}{DeviceLifecycle}
+\leanrow{reaches_iff}{CredentialPlacement}
+\leanrow{read_before_prompt_loses}{PresenceRecording}
+\leanrow{recorded_d_closes_level2}{CheckInGate}
+\leanrow{recover_shareA}{Level2Generations}
+\leanrow{refused_no_change}{AuthorityState}
+\leanrow{rekey_commit_agree}{RekeyCommit}
+\leanrow{rekey_commit_level2}{RekeyCommit}
+\leanrow{rekey_commit_usable}{RekeyCommit}
+\leanrow{rekey_escrow_root}{PackageEscrows}
+\leanrow{rekey_old_root_opens_nothing}{PackageEscrows}
+\leanrow{rekey_receipt_retry}{RekeyCommit}
+\leanrow{release_after_tk}{Level2Machine}
+\leanrow{release_native}{PresenceRules}
+\leanrow{reminders_in_hours}{PresenceRules}
+\leanrow{reminders_need_ten}{PresenceRules}
+\leanrow{replay_bridge}{AlgorithmAgility}
+\leanrow{replay_refused}{ReplayFresh}
+\leanrow{replay_residual}{AlgorithmAgility}
+\leanrow{rest_and_exit}{RestAndExit}
+\leanrow{rest_bridge_baseline}{AlgorithmAgility}
+\leanrow{rest_bridge_missing}{AlgorithmAgility}
+\leanrow{rest_residual}{AlgorithmAgility}
+\leanrow{retired_below_pub}{ReleasePublication}
+\leanrow{revoke_keeps_signer}{AuthorityState}
+\leanrow{revoked_cannot_sign}{DeviceLifecycle}
+\leanrow{revoked_final}{Level2TargetBinding}
+\leanrow{revoked_refused}{AuthorityState}
+\leanrow{rollback_needs_receipt_check}{RekeyCommit}
+\leanrow{root_iff}{Level2Wait}
+\leanrow{root_q_iff}{Level2Wait}
+\leanrow{runFixed_prefix_usable}{RekeyInterruption}
+\leanrow{runFixed_usable}{RekeyInterruption}
+\leanrow{self_revoke_noop}{AuthorityState}
+\leanrow{seq_monotone}{PresenceRules}
+\leanrow{server_cannot_change}{PresenceRules}
+\leanrow{server_cannot_enroll}{DeviceLifecycle}
+\leanrow{server_cannot_revoke}{PresenceRules}
+\leanrow{server_never_records}{CheckInGate}
+\leanrow{server_revoke_noop}{AuthorityState}
+\leanrow{session_k_keeps_after_commit}{Level2OtherDevices}
+\leanrow{session_retires_before_commit}{Level2OtherDevices}
+\leanrow{share_b_ben}{RestAndExit}
+\leanrow{shareA_at_once}{AlgorithmAgility}
+\leanrow{shareA_at_once_cost}{AlgorithmAgility}
+\leanrow{shareA_closed_before_maturity}{Level2Wait}
+\leanrow{sig_both_and}{AlgorithmAgility}
+\leanrow{sig_no_downgrade}{AlgorithmAgility}
+\leanrow{sig_split}{AlgorithmAgility}
+\leanrow{sig_strip}{AlgorithmAgility}
+\leanrow{sig_triple_and}{AlgorithmAgility}
+\leanrow{sig_triple_merge}{AlgorithmAgility}
+\leanrow{silent_defeats_o1}{SilentServer}
+\leanrow{single_device_cannot_revoke}{PresenceRules}
+\leanrow{slh_act_authentic}{AlgorithmAgility}
+\leanrow{slh_castle_acts_closed}{AlgorithmAgility}
+\leanrow{slh_counterexample}{AlgorithmAgility}
+\leanrow{slh_no_gain_single}{AlgorithmAgility}
+\leanrow{slh_one_act_castle_open}{AlgorithmAgility}
+\leanrow{split_only_authDone}{Level2Machine}
+\leanrow{stale_after_new_authority}{AuthorityState}
+\leanrow{stale_change_refused}{PresenceRules}
+\leanrow{stale_generation_refused}{PresenceRecording}
+\leanrow{stop_keeps_h}{Level2OtherDevices}
+\leanrow{stop_keeps_k}{Level2OtherDevices}
+\leanrow{stop_refused_after_release}{Level2Machine}
+\leanrow{storage_key_needed}{RestAndExit}
+\leanrow{stored_key_realign_opens}{PsweOrder}
+\leanrow{thesis_of_residual}{AlgorithmAgility}
+\leanrow{third_halves_single}{AlgorithmAgility}
+\leanrow{tlock_open_needs_time_rule}{AlgorithmAgility}
+\leanrow{tlock_open_release_holds}{AlgorithmAgility}
+\leanrow{tlock_open_vault_closed}{AlgorithmAgility}
+\leanrow{tlock_pwh_not_needed}{AlgorithmAgility}
+\leanrow{today_after_lock}{Level2Wait}
+\leanrow{today_closed_attempt_moves_bases}{Level2TargetBinding}
+\leanrow{today_q}{Level2Wait}
+\leanrow{today_split}{PsweOrder}
+\leanrow{today_target_deletes}{Level2TargetBinding}
+\leanrow{undeclared_keeps_d}{Level2OtherDevices}
+\leanrow{unreleased_never_read}{BeneficiaryIsolation}
+\leanrow{upgrade_window}{DeviceLifecycle}
+\leanrow{var_late_owner_safe}{Level2Wait}
+\leanrow{var_same_as_g}{Level2Wait}
+\leanrow{wait_after_activation_closes}{Level2Wait}
+\leanrow{wait_late_owner_exposed}{Level2Wait}
+\leanrow{wait_punctual}{Level2Wait}
+\leanrow{wait_reachable_after}{Level2Wait}
+\leanrow{wait_reachable_after_q}{Level2Wait}
+\leanrow{wait_recent_d_closes}{Level2Wait}
+\leanrow{wait_reminders_before}{Level2Wait}
+\leanrow{withdrawn_never_released}{ReleasePublication}
+\leanrow{wrong_password_no_d}{PresenceRecording}
+\end{multicols}
+
+\end{document}
