@@ -19,7 +19,12 @@ DIGESTS
 TEXINPUTS=".:$PWD/build:" latexmk -pdf -interaction=nonstopmode -halt-on-error -outdir=build heritage-1.0-zenodo.tex
 ```
 
-The output is `build/heritage-1.0-zenodo.pdf`. Different TeX distributions, fonts and creation timestamps can change PDF digests. The SHA-256 digest of the distributed English PDF is `7a7858e05dbab409db75999dbb950fe3396e0fea3a91bf84c35813c852251d60`.
+The output is `build/heritage-1.0-zenodo.pdf`. Different TeX distributions, fonts and creation timestamps can change PDF digests. The repository PDFs include document properties for each language. The title, author, subject and keywords are stored in the PDF metadata. The English PDF has the same pages and links as the [Zenodo original](https://doi.org/10.5281/zenodo.25481404). Adding metadata changes its SHA-256 digest.
+
+| English PDF | SHA-256 |
+| --- | --- |
+| Zenodo, version 1 | `7a7858e05dbab409db75999dbb950fe3396e0fea3a91bf84c35813c852251d60` |
+| [Repository copy](pdf/heritage-1.0-en.pdf) | `6739b91fc84d3e77c5489cf87e99a4cd83d7f887b850580b70095064ef9cbdc7` |
 
 ## Translations
 

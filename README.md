@@ -113,7 +113,7 @@ A compromised Key Authority with a copy of Heritage's database reaches targets o
 
 Alessio Lidozzi · 21 December 2026
 
-The English text is authoritative. Each of the ten reading editions identifies the English source revision and links to the English PDF. The English PDF is the version archived on Zenodo. All eleven editions retain the disclosure in Section 4. The separate English edition for IACR ePrint also carries the designation on its first page.
+The English text is authoritative. Each of the ten reading editions identifies the English source revision and links to the English PDF. The English PDF has the same pages as the [Zenodo original](https://doi.org/10.5281/zenodo.25481404) with [additional document metadata](papers/heritage-1.0/README.md#english-edition). All eleven editions retain the disclosure in Section 4. The separate English edition for IACR ePrint also carries the designation on its first page.
 
 ## Properties
 
