@@ -185,9 +185,13 @@
     {\LARGE\bfseries \Tr@title\par}\vspace{0.8em}
     \ifx\Tr@subtitle\@empty\else{\large\bfseries \Tr@subtitle\par}\vspace{0.6em}\fi
     {\large \TrLTR{\TrAuthors}\par}
-    \TrLTR{\href{https://heritage.rip/}{heritage.rip}}\quad
-    \TrLTR{\href{mailto:security@heritage.rip}{security@heritage.rip}}\par
-  \end{center}
+    \TrLTR{\href{https://heritage.rip/}{heritage.rip}}\par
+  \end{center}%
+  \begingroup
+    \renewcommand{\thefootnote}{}%
+    \footnotetext{\TrLTR{Version of \TrVersionStamp. Email:
+      \href{mailto:security@heritage.rip}{security@heritage.rip} (\TrAuthors)}}%
+  \endgroup
   \vspace{0.5em}
   \noindent\fcolorbox{black!40}{black!3}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{%
     % CJK: ragged right, so that the long Latin title does not spread the
