@@ -1,0 +1,25 @@
+% Macros shared by the English paper (content.tex) and its translations
+% (translations/). Lean names, status words and column types. Load
+% hyperref, xcolor and array (tabularx) first. The repository checks read
+% \lean, \leanq, \leanmod, \leandef and \leanrow (check_theorem_index.py,
+% check_translations.py).
+
+% Lean names. \lean{name} and \leanq{Module}{name} print a theorem name and
+% link to its entry in the theorem index (Appendix B); \leanrow{name}{Module}
+% is an index entry.
+\newcommand{\lean}[1]{\hyperlink{thm.\detokenize{#1}}{\nolinkurl{#1}}}
+\newcommand{\leanq}[2]{\hyperlink{thm.\detokenize{#2}}{\nolinkurl{#1.#2}}}
+\newcommand{\leanmod}[1]{\nolinkurl{#1}}
+\newcommand{\leandef}[1]{\nolinkurl{#1}}
+\newcommand{\code}[1]{\nolinkurl{#1}}
+\newcommand{\leanrow}[2]{\noindent\hypertarget{thm.\detokenize{#1}}{\nolinkurl{#1}}\hfill\texttt{#2}\par}
+\definecolor{provedcol}{rgb}{0.0,0.42,0.18}
+\definecolor{partialcol}{rgb}{0.70,0.38,0.0}
+% Status words: a translation sets \StProvedName and \StPartialName first.
+\providecommand{\StProvedName}{Proved}
+\providecommand{\StPartialName}{Partial}
+\newcommand{\stproved}{\textcolor{provedcol}{\textbf{\StProvedName}}}
+\newcommand{\stpartial}{\textcolor{partialcol}{\textbf{\StPartialName}}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\setlength{\emergencystretch}{2em}

@@ -1,0 +1,6 @@
+name = "heritage-formal-security"
+version = "0.1.0"
+defaultTargets = ["HeritageFormalSecurity"]
+
+[[lean_lib]]
+name = "HeritageFormalSecurity"

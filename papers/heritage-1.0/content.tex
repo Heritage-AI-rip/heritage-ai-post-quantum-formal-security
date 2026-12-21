@@ -1,0 +1,1067 @@
+% Heritage 1.0. Compile heritage-1.0-eprint.tex.
+
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xltabular}
+\usepackage{multicol}
+\usepackage{amssymb}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,decorations.pathreplacing}
+
+% Lean names, status words, column types: macros.tex, shared with the
+% translations.
+\input{macros}
+
+% The anonymous submission (version=submission) names no product, site,
+% repository or affiliation: \namedanon{named}{anonymous} picks the text.
+\makeatletter
+\newif\ifnamed
+\ifcsstring{@IACRversion}{submission}{\namedfalse}{\namedtrue}
+\makeatother
+\newcommand{\namedanon}[2]{\ifnamed #1\else #2\fi}
+\newcommand{\HV}{\namedanon{Heritage 1.0}{the protocol}}
+\newcommand{\HVc}{\namedanon{Heritage 1.0}{The protocol}}
+\newcommand{\HtheV}{\namedanon{the Heritage 1.0}{the protocol's}}
+\newcommand{\HtheVc}{\namedanon{The Heritage 1.0}{The protocol's}}
+\newcommand{\Hn}{\namedanon{Heritage}{the protocol}}
+\newcommand{\Hnc}{\namedanon{Heritage}{The protocol}}
+\newcommand{\Hposs}{\namedanon{Heritage's}{the protocol's}}
+\newcommand{\Hsvc}{\namedanon{Heritage service}{service}}
+\newcommand{\Hsrv}{\namedanon{Heritage server}{server}}
+
+\ifnamed
+\title[running = {Heritage 1.0: Machine-Checked Post-Quantum Security}]{Heritage 1.0: Machine-Checked Post-Quantum Security of a Split-Custody Inheritance Protocol}
+\else
+\title[running = {Machine-Checked Post-Quantum Security}]{Machine-Checked Post-Quantum Security of a Split-Custody Inheritance Protocol}
+\fi
+\subtitle{No Single Compromise Opens the Vault}
+
+% The anonymous version hides the author details.
+\addauthor[surname = {Lidozzi}, inst = {1}, email = {security@heritage.rip}, onclick = {https://heritage.rip}]{Alessio Lidozzi}
+% The class takes the affiliation as plain text; the link to the site is the
+% author's onclick key, shown as a link next to the name.
+\addaffiliation{heritage.rip}
+
+% Fixed version time for the two editions.
+\newcommand{\versionstamp}{2026-12-21, 10:30 CET}
+\documentdate{}
+\genericfootnote{Version of \versionstamp.}
+
+\begin{document}
+
+\maketitle
+
+\addkeywords{digital inheritance, split custody, timed release, owner recovery, post-quantum security, formal verification, Lean 4}
+
+% The Zenodo copy omits this line. Its driver defines \Hzenodo.
+\ifdefined\Hzenodo\else
+\noindent\textbf{AI-use designation} (IACR Generative AI Policy): Predominantly AI-generated work. Details in section~\ref{sec:4}.
+\fi
+
+\begin{abstract}
+\textbf{In plain words.} Verified mathematically: no single compromise, not even a quantum one, opens your vault, as long as your check-ins from \Hposs{} native app reach the Key Authority (K) before the period in force at K expires and you never unlock a modified web app. K uses 30 days until it records your chosen period. ``Verified'' means machine-checked in Lean 4 on models of \HtheV{} design, with ideal primitives. The exceptions are declared in section 7.
+
+\textbf{The same thesis, precisely.} Assume K records the owner's native check-ins in time and the owner never unlocks a PWA modified by H. For the owner root, assume also that a direct check-in recorded at K is within the period in force there and H holds neither the current generation's root nor a Level 2 Share B released earlier for it (A8). Under these conditions and the operating assumptions of section 3, the following actors cannot reach the owner root or vault content:
+
+\begin{itemize}
+  \item \textbf{The \Hsrv{} H}, host and database, with the network, classically and under Q: no owner root (\leanq{Baseline}{baseline_owner_root}), no beneficiary key before a due release (\leanq{Baseline}{baseline_castle}), and no release while the owner checks in (\leanq{Baseline}{baseline_release_native}).
+  \item \textbf{The Key Authority K alone}, its whole side without H's data: no owner root and no beneficiary key, under Q too (\leanq{QuantumCastle}{q_k_platform_alone}); K holds $F_g$ and every Share B by design.
+  \item \textbf{The network}, with Q: no owner root and no beneficiary key (\leanq{QuantumCastle}{q_outsider}).
+  \item \textbf{Stored copies}: copies of both databases without $S_K$, the network, a guessed password, every time-lock round passed and Q together derive no target (\leanq{Baseline}{baseline_rest_and_exit}).
+  \item \textbf{A quantum adversary} opens every time-lock at once (\leanq{ReleaseGate}{q_today_open}), but the time rule G at K still holds every release for a native owner whose check-ins K records in time (\lean{baseline_release_native} with Q).
+\end{itemize}
+
+This is a castle: no barrier alone is invincible, and each route to the owner root, or to a beneficiary key before its release is due, needs more than one compromise together. A compromised K with a copy of H's database reaches targets once a time-lock round passes or the password is guessed, and at once under Q (\leanq{Baseline}{baseline_k_limit}).
+
+\textbf{Algorithms} (section 8): the results at rest and the castle result with K uncompromised hold under four contracts, one half of each hybrid KEM and signature, the AEAD and the KDF; they need neither the time-lock nor the password hash. National algorithms beside a post-quantum half keep them; national algorithms alone do not carry the quantum guarantee. Against a quantum computer that also breaks the lattice assumption, the current profile loses grant secrecy, the authenticity of signed acts and the closed vault; a third half from another foundation keeps only what it covers.
+
+\textbf{Declared limits} (section 7): a compromised K together with H's data (7.1); PWA-only check-ins and unlocking a PWA modified by H (7.2); the diversion of a due release after a real absence (7.3); the owner root one interval after the latest of K's recorded base events, a consequence of the design's shortest Level 2 wait (7.4); minor residuals (7.5); a permanent stop of drand (7.6); a quantum computer together with a break of the lattice assumption, where the vault opens from recorded traffic (7.7).
+
+\textbf{State.} All twelve properties are proved (section 5.1), with the scope stated there (P10 with two limits in its statement). Every result is machine-checked in the model. Section 9 lists what the analysis does not cover.
+\end{abstract}
+
+\paragraph{Basis of this version.} \HVc{} as designed: the approved architecture, the cryptographic inventory, hybrid signatures and seals for callbacks, device keys, escrows and claims, the release pieces G, D and L, the Level 2 wait at K (L2W), the password exchange in both recovery paths (PSWE), and Level 2 during a key rotation with the rollback rule (RLB). Device key custody on Apple and Windows is part of the design and outside the models. Proofs: Lean 4 v4.36.0, \namedanon{\code{formal/} in the matching source snapshot}{\code{formal/} of the anonymized proof artifact submitted with this paper} (Section~\ref{sec:11}). See Table~\ref{tab:notation} for notation and Appendix~\ref{app:glossary} for terminology.
+
+\setcounter{tocdepth}{2}
+\tableofcontents
+
+\section{Introduction}\label{sec:1}
+
+\Hnc{} keeps an owner's encrypted material for two uses: the owner's own recovery, and its release to named beneficiaries after the owner stops checking in. The two uses pull in opposite directions. Recovery must work when the owner has lost devices; release must not happen while the owner is alive, even if a provider wants it to.
+
+The design splits custody between two providers, the \Hsvc{} H and a Key Authority K, and adds a public time-lock beacon. K holds the owner's live factor $F_g$ and every Share B, and releases a Share B to a beneficiary only in a grant, under its time rule. This custody role differs from that of the private key generator in the identity-based encryption of Boneh and Franklin~\cite{BF03} and of the authority in the ciphertext-policy attribute-based encryption of Bethencourt, Sahai and Waters~\cite{BSW07}: each holds a master secret from which it computes a decryption key for any identity or attribute set, and can therefore decrypt what is encrypted to any user; for identity-based encryption, Boneh and Franklin note that key escrow is inherent~\cite{BF03}. K alone, its whole side without H's data, reaches no owner root and no beneficiary key, under Q too (\leanq{QuantumCastle}{q_k_platform_alone}); K together with H's data is limit 7.1. \HVc{} adds post-quantum key transport and signatures, three release pieces: a time rule at K (G), a check-in sent directly to K (D) and local reminders on the owner's devices (L), and a time rule at K for the owner's Level 2 recovery, the Level 2 wait (L2W).
+
+\textbf{Goal.} For owners who never unlock a PWA modified by H, no single provider reaches an owner root or vault content, for the owner root while the owner's direct check-ins reach K within the period in force at K (A8, section 3.4), and a compromised H cannot cause a release while the owner is alive, classically or with a quantum computer, for owners who check in from a native app either unprompted more often than their period or when a reminder comes, and whose check-ins K records in time.
+
+\textbf{Scope.} \HtheVc{} design, not its implementation. Section~\ref{sec:9} lists what is not covered.
+
+\textbf{Contribution.}
+
+\begin{itemize}
+  \item A machine-checked analysis, in Lean 4, of which properties of the composition (personal recovery plus release unless renewed, under two operator domains and a beacon) survive which compromises, classically and under a quantum adversary.
+  \item Negative results that motivate the pieces of \HV{}: in the earlier design a compromised H causes the owner's absence (\lean{h_forces_absence}); a direct check-in alone does not stop a silent H (\lean{silent_defeats_o1}); a release window of a fixed 15 days breaks the direct check-in for an owner whose period is 30 days and who checks in every 20 (\lean{constant_window_breaks_d}, an instance).
+  \item A proof that the time rule at K (G), with D and L, is the time condition that holds when a quantum adversary opens every time-lock at once (\lean{baseline_release_native}).
+\end{itemize}
+
+\textbf{Limits.} Release unless renewed as a primitive is not ours (section 10). The results are about models with ideal primitives. The declared limits are in section~\ref{sec:7}, each with what the adversary obtains and from when.
+
+\section{System}\label{sec:2}
+
+This section states \HtheV{} design as recorded in its cryptographic inventory and release design. It is input to the models, not a result; the facts the models rest on are listed in 3.4. Table~\ref{tab:notation} gives the notation, and Figure~\ref{fig:architecture} shows the parties and what each holds. Appendix~\ref{app:glossary} explains the principal terms and symbols.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Notation. Appendix~\ref{app:glossary} has the full glossary.}\label{tab:notation}
+\begin{tabularx}{\linewidth}{@{}L{0.2\linewidth}Y@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} \\
+\midrule
+H & The \Hsvc{}: application server, database, storage and the origin of the PWA. \\
+K & The Key Authority, a separate provider that holds $F_g$ and every Share B; not a key generator in the sense of identity-based encryption (section~\ref{sec:1}). \\
+Q & A cryptographically relevant quantum computer in the adversary's hands. \\
+CopyH & Every byte H stores or has stored, read only. \\
+G & K's release gate: no grant to a beneficiary before $t_0 + P + L_K$ on K's clock. \\
+D & A direct check-in: signed by the owner's native device and sent to K, not through H; K accepts it on that signature alone. \\
+L & Local reminders that the owner's native devices schedule. \\
+$P$ & The owner's check-in period: 15, 30, 60 or 90 days. \\
+$L_K$ & The reminder ladder, 16 days: G's margin after the due date $t_0 + P$. \\
+$t_0$ & The later of the last generation commit and the last D, as K recorded them. \\
+$K_{\mathrm{owner}}$ & The owner root, the key of the owner's vault. \\
+$F_g$ & The live factor of authority generation $g$, held by K; it opens the envelope of $K_{\mathrm{owner}}$ with the password. \\
+$S_K$ & K's storage key, kept outside K's database; it protects $F_g$ and every Share B at rest. \\
+$K_{\mathrm{pack}}$ & A package key. \\
+$v$ & The device's password check value; it never leaves the device. \\
+Share A, Share B & The two shares of a beneficiary key, or of the Level 2 key. Share A is time-locked to a drand round; Share B is at K. \\
+M & The maturity of the Level 2 Share A: the time its drand round opens. \\
+$\mathit{base}_K$ & The latest of the last D, the last generation commit and the latest activation of a key generation of the owner, including one later rolled back, as K recorded them. \\
+$W_2$ & The Level 2 wait: the owner's interval, 15 to 90 days. \\
+$T_K$ & $\mathit{base}_K + W_2$: the earliest time K releases the Level 2 Share B. \\
+L2W & The Level 2 wait at K: no Level 2 Share B before $T_K$. \\
+PSWE & The password exchange in Level 1 and Level 2 at K's Auth step before activation. \\
+RLB & The rollback rule: K rolls back a key rotation only before its receipt of the database switch. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=left, inner sep=3pt, text width=#1},
+  dom/.style={draw, dashed, rounded corners=4pt, inner sep=3pt},
+  arr/.style={-{Stealth[length=1.6mm]}, semithick},
+  lbl/.style={font=\scriptsize, align=center, inner sep=1pt}
+]
+\node[box=2.5cm] (pwa) at (0,0) {\textbf{PWA}\\ runs the code H serves};
+\node[box=2.5cm] (dev) at (0,-3.6) {\textbf{Owner's native devices}\\ Vault store: $K_{\mathrm{owner}}$, $v$; keys Ed25519 + ML-DSA-87};
+\node[box=3.3cm] (H) at (5.5,0) {\textbf{H}, the \Hsvc{}\\ envelope of $K_{\mathrm{owner}}$; Share A of each release generation; Level 2 Share A; package wraps; claim state};
+\node[box=3.3cm] (K) at (5.5,-3.6) {\textbf{K}, the Key Authority\\ $F_g$ and every Share B, under $S_K$ outside its database; time rules G and L2W on its own clock};
+\node[box=2.1cm] (drand) at (10.4,0) {\textbf{drand quicknet}\\ public beacon};
+\node[box=2.1cm] (ben) at (10.4,-3.6) {\textbf{Beneficiary}\\ claim view};
+\node[dom, fit=(H), label={[font=\scriptsize]above:provider 1}] {};
+\node[dom, fit=(K), label={[font=\scriptsize]below:provider 2}] {};
+\draw[arr, dashed] (H.west) -- node[lbl, above] {serves the code} (pwa.east);
+\draw[arr, <->] (dev.north east) -- node[lbl, sloped, above] {H's part of the check-in} (H.south west);
+\draw[arr, very thick] ($(dev.east)+(0,0.2)$) -- node[lbl, above] {D: signed\\ check-in} ($(K.west)+(0,0.2)$);
+\draw[arr] ($(K.west)+(0,-0.2)$) -- node[lbl, below] {$F_g$ under\\ a lease} ($(dev.east)+(0,-0.2)$);
+\draw[arr, <->] (H.south) -- node[lbl, left, align=right] {readbacks,\\ callbacks,\\ hybrid signed} (K.north);
+\draw[arr, dashed] (drand.west) -- node[lbl, above] {rounds open\\ Share A} (H.east);
+\draw[arr, <->] (ben.north west) -- node[lbl, sloped, above] {claim, Share A} (H.south east);
+\draw[arr] (K.east) -- node[lbl, above] {grant, only if\\ G allows} node[lbl, below] {hybrid seal} (ben.west);
+\end{tikzpicture}
+\caption{\HtheVc{} architecture (Section~\ref{sec:2}). H and K are separate providers. The owner root $K_{\mathrm{owner}}$ needs the password, the envelope at H and the live factor $F_g$ at K on the password route, or the two Level 2 shares on the recovery route; a beneficiary key needs a Share A, opened by a drand round, and a Share B, which K releases only when its time rule G allows. The direct check-in D goes from the owner's native device to K without passing through H. Key transport to and from K is hybrid (P-256 + ML-KEM-1024).}
+\label{fig:architecture}
+\end{figure}
+
+
+\subsection{Keys and primitives}\label{sec:2.1}
+
+Table~\ref{tab:keys} lists the keys, who holds them and what protects them.
+
+{\small
+\begin{xltabular}{\linewidth}{@{}L{0.25\linewidth}L{0.17\linewidth}Y@{}}
+\caption{Keys and primitives of \HV{}.}\label{tab:keys}\\
+\toprule
+\textbf{Item} & \textbf{Held by} & \textbf{Protected by} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Item} & \textbf{Held by} & \textbf{Protected by} \\
+\midrule
+\endhead
+$K_{\mathrm{owner}}$, the owner root & The owner's devices (Vault store) & Sealed at H in an envelope: Argon2id of the password (46 MiB, t = 1, p = 1 for new accounts), HKDF-SHA256, XChaCha20-Poly1305, with the live factor $F_g$ from K. HKDF derives the sign-in and envelope contributions separately (section~\ref{sec:9.1}). \\
+$F_g$, the live factor of authority generation $g$ & K & At rest under $S_K$, kept outside K's database. In transit: hybrid P-256 + ML-KEM-1024. \\
+Package keys $K_{\mathrm{pack}}$ & H, wrapped & XChaCha20-Poly1305 or AES-256-GCM under $K_{\mathrm{owner}}$ or a beneficiary key. \\
+Share A of each release generation & H and the claimant & drand quicknet time-lock (BLS12-381, classical). \\
+Level 2 Share A, one per authority generation & H & Written once per authority generation, time-locked about one interval ahead (drand quicknet). The matching Level 2 Share B is at K. \\
+Share B of each assignment of a package to a beneficiary, per release generation & K & As $F_g$. \\
+Device keys & Each device & Ed25519 + ML-DSA-87. \\
+K's receipts & K & ES256 + ML-DSA-87, both required. \\
+Live-authority readbacks from H to K & H & ES256 + ML-DSA-87. \\
+Grants to a beneficiary & Sealed by K & Hybrid suite only, bound to the current recipient key. \\
+$v$, the device's password check value & Each native device & $\mathrm{HMAC\text{-}SHA256}(K_{\mathrm{owner}},\ \mathit{label} \parallel g \parallel \mathrm{Argon2id}(\mathit{password}, s))$; never leaves the device. \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{Flows}\label{sec:2.2}
+
+Figure~\ref{fig:timelines} shows the two time rules at K.
+
+\begin{figure}[tbp]
+\centering
+\begin{tikzpicture}[font=\scriptsize,
+  tick/.style={draw, semithick},
+  lbl/.style={font=\tiny, align=center}]
+% Release rule G
+\node[anchor=west, font=\footnotesize\bfseries] at (0,1.35) {Release (G and L)};
+\draw[-{Stealth[length=1.6mm]}, thick] (0,0) -- (13.2,0);
+\draw[tick] (0,-0.12) -- (0,0.12) node[above, lbl] {$t_0$};
+\draw[tick] (5.0,-0.12) -- (5.0,0.12) node[above, lbl] {due $= t_0 + P$};
+\foreach \x in {4.2,4.6} \fill (\x,0) circle (1.2pt);
+\foreach \x in {5.5,6.0,6.5,7.0} \fill (\x,0) circle (1.2pt);
+\node[below, lbl] at (4.4,-0.12) {L at due$-3$\\ and due$-1$};
+\node[below, lbl] at (6.25,-0.12) {L on the\\ ladder days};
+\draw[tick] (8.2,-0.12) -- (8.2,0.12) node[above, lbl] {G opens:\\ $t_0 + P + L_K$};
+\draw[decorate, decoration={brace, amplitude=3pt, mirror}] (0,-0.75) -- (8.2,-0.75) node[midway, below=3pt, lbl] {a D that K records here moves $t_0$ and keeps every release closed};
+\node[lbl, anchor=north west, text width=4.4cm, align=left] at (8.6,-0.15) {also needed: open Share A, live claim and admission checks};
+% Level 2 under L2W and PSWE
+\begin{scope}[yshift=-3.2cm]
+\node[anchor=west, font=\footnotesize\bfseries] at (0,1.35) {Level 2 (L2W and PSWE)};
+\draw[-{Stealth[length=1.6mm]}, thick] (0,0) -- (13.2,0);
+\draw[tick] (0,-0.12) -- (0,0.12) node[above, lbl] {$\mathit{base}_K$};
+\draw[tick] (5.0,-0.12) -- (5.0,0.12) node[above, lbl] {$T_K = \mathit{base}_K + W_2$};
+\draw[tick] (7.0,-0.12) -- (7.0,0.12) node[above, lbl] {K releases\\ Share B};
+\draw[tick, dashed] (8.6,-0.12) -- (8.6,0.12) node[above, lbl] {client opens\\ Share A ($\geq$ M)};
+\draw[tick] (10.4,-0.12) -- (10.4,0.12) node[above, lbl] {Auth step:\\ sign-in password};
+\draw[tick] (12.3,-0.12) -- (12.3,0.12) node[above, lbl] {activation:\\ new generation};
+\draw[decorate, decoration={brace, amplitude=3pt, mirror}] (0,-0.3) -- (5.0,-0.3) node[midway, below=3pt, lbl] {a D that K records here moves $\mathit{base}_K$};
+\node[lbl, anchor=north west, text width=7.0cm, align=left] at (5.6,-0.25) {K releases Share B at or after $T_K$ without reading M; classically the client opens Share A only at or after M; the sign-in password changes after the release and before activation};
+\end{scope}
+\end{tikzpicture}
+\caption{The two time rules at K, schematic and not to scale (Sections~\ref{sec:2.2} and~\ref{sec:5.2}). Top: the release rule G with the reminders L. Bottom: Level 2 recovery under the Level 2 wait L2W and the password exchange PSWE. The axis is K's clock. $t_0$ is the later of the last generation commit and the last D that K recorded; $\mathit{base}_K$ is the latest of the last D, the last generation commit and the activation of the owner's key generation, all as K recorded them.}
+\label{fig:timelines}
+\end{figure}
+
+
+\begin{itemize}
+  \item \textbf{Owner access.} The device opens the envelope with the password and $F_g$, obtained from K under a lease.
+  \item \textbf{Check-in.} The owner makes the presence gesture: a tap and the password, checked on the device against $v$. The device sends a signed check-in directly to K (D), then does H's part. K accepts D and its challenge on the proof of an enrolled, active device alone, with no sign-in token and no session of H; the device still needs the sign-in token for other owner actions at K. K records D on its own clock. A check-in through H opens a new release generation. K counts presence at its commit. If a generation is already published, K retains its Share B until H selects a complete successor and K publishes it. Only then does the earlier Share A lose its counterpart. A D recorded alone moves K's time record and keeps the generation. If H acknowledges the check-in and K records no D, the app shows a distinct message and the reminders keep K's due date (the delay notice); an acknowledgement from H alone moves none of K's records. Two sends need no gesture. When the owner changes the vault in the app open in their signed-in session, the device sends the same D at once; if the release set is then not current, the app tries a check-in through H with no password (the silent seal), which starts the same handoff. App start and a background sync send neither. Both are triggered by the app open in the owner's session and need a sign-in token there, so H can stop them, and no claim rests on them; K still checks each D on the device proof alone. Whoever uses that open app acts as the owner (section 3.2).
+  \item \textbf{Release.} A beneficiary claims through H. K begins and commits a grant only if the beneficiary's Share A is open and its own time rule G allows it: K's time is at least the later of the last generation commit and the last direct check-in, plus the owner's period and $L_K$.
+  \item \textbf{Reminders.} The device reminds the owner locally three days and one day before the due date and on the ladder days (L), and reschedules after every check-in K records.
+  \item \textbf{Owner recovery.} At Level 1 the owner uses an active enrolled device. With the current password the owner can open the vault. Without it, the owner can set a new password if the device is unlocked, has the vault material and retains a live password-authenticated session. This rekey requires an email code. If a second factor is enrolled and verified, the session must also meet the second authentication assurance level. Email alone cannot reopen an ended session. Level 2 uses a replacement device after a waiting window enforced by H, with the owner's Level 2 Share A, once open, and the Level 2 Share B released by K. K releases it only once the owner's interval has passed since $\mathit{base}_K$, the latest of the last direct check-in, the last generation commit and the activation of the owner's key generation, all as K recorded them (L2W). In both paths the sign-in password changes at the Auth step of K's generation lifecycle, after candidate preparation and before activation (PSWE). Only Level 2 requires the prior release of Share B.
+  \item \textbf{Password change.} A change of the envelope password makes a new authority generation at K. A device's $v$ written for an older generation no longer produces a check-in until the device verifies the new password once.
+\end{itemize}
+
+\section{Threat model and assumptions}\label{sec:3}
+
+\subsection{Parties and domains}\label{sec:3.1}
+
+\begin{itemize}
+  \item \textbf{H}, the \Hsvc{}: application server, database and storage, and the PWA's origin. One provider.
+  \item \textbf{K}, the Key Authority: a separate provider. It holds the owner's live factor $F_g$ and the beneficiaries' Share B, wrapped by a key outside its database ($S_K$, K's storage key).
+  \item \textbf{The owner's devices}: native apps on Android, iOS, macOS and Windows, or the PWA served by H.
+  \item \textbf{The beneficiary's claim view}: where a released key is received.
+  \item \textbf{External parties}, which enter only as declared assumptions: the hosting provider of H, the provider of K, the owner's workstation, the repository host and the operators of the drand network. The model does not prove anything about them. It states what each would reach if it acted against \Hn{} (section 7, \leanmod{CredentialPlacement} and, for the drand operators, \leanmod{Availability}).
+\end{itemize}
+
+\subsection{Adversary capabilities}\label{sec:3.2}
+
+The adversary combines, per case:
+
+\begin{itemize}
+  \item \textbf{CopyH}: every byte H stores or has stored (database, backups, storage, logs), read only.
+  \item \textbf{A compromised domain}: H or K runs code and holds keys of the adversary's choice. At most one of the two.
+  \item \textbf{The network}: it observes, delays, drops and replays messages, and can sit on any path.
+  \item \textbf{Q}: a cryptographically relevant quantum computer. It recovers every classical private key whose public key it sees, forges every classical signature and WebPKI certificate, and opens every drand time-lock at once.
+  \item \textbf{Password guessing.} Each guess against an envelope costs one derivation with its recorded Argon2id profile. New accounts use 46 MiB, t = 1, p = 1. If the device cannot allocate this memory, derivation fails. The reader also accepts earlier envelopes at 19 MiB, t = 2, p = 1. A row that assumes a guessed password says so.
+\end{itemize}
+
+Not in the model: an adversary that controls the owner's unlocked device, the owner's password and the owner's session together. That adversary is the owner. The app open in the owner's signed-in session is also in the owner's custody, as the choice of a device lock is: Heritage cannot tell who is at the screen, and whoever uses that app acts as the owner. Their changes enter the release set, and the sends of section 2.2 record the owner's presence, which postpones the releases and keeps the Level 2 wait closed. On Windows the same holds for whatever runs as the owner's Windows user: it reads the Vault store, holds the owner's session and acts at K as the owner's device, the revocation of the owner's other devices included (section 3.3).
+
+\subsection{Assumptions kept}\label{sec:3.3}
+
+\begin{itemize}
+  \item \textbf{Primitives.} XChaCha20-Poly1305~\cite{XChaCha,RFC8439}, AES-256-GCM~\cite{SP80038D}, HKDF-SHA256~\cite{RFC5869}, Argon2id~\cite{RFC9106} and HMAC-SHA256 are secure. ML-KEM-1024~\cite{FIPS203} and ML-DSA-87~\cite{FIPS204} are secure against Q. The hybrid constructions (P-256~\cite{FIPS1865} with ML-KEM-1024; ES256~\cite{RFC7518} or Ed25519~\cite{RFC8032} with ML-DSA-87, both required) are as strong as their stronger half. The models take the primitives as ideal; the reduction to their standard assumptions is not done here. Section 8 states which of these contracts each result needs.
+  \item \textbf{Client code.} The native apps run the code their publisher signed through the stores. The PWA runs the code H serves, so a compromised H controls it (section 7).
+  \item \textbf{Device keys.} On Android and Apple the signing key of each native device cannot be exported and is bound to the app. On Windows the app keeps it in its Vault store, wrapped by a key that cannot be exported, held by the TPM where one is available and otherwise by Windows for the user: the key is bound to the Windows user, not to the app, and whatever runs as that user on the owner's computer is in the owner's custody (section 3.2). Outside the app open in the owner's signed-in session, the app uses it only after the presence gesture and the password check against $v$; inside that session it also signs the D that follows a vault change (section 2.2), in the owner's custody (section 3.2). K takes the proof of an active device as the owner's presence (section 2.2), so this is why the holder of a lost device also needs the password (\leanq{CheckInGate}{app_bound_needs_password}); an extracted key would record check-ins without it (\lean{extracted_key_records}, section 7.5).
+  \item \textbf{Time.} K uses its own database clock. drand quicknet publishes its rounds~\cite{drandTlock}; a threshold of its operators acting together, or Q, opens any round early.
+  \item \textbf{Parameters.} Check-in period $P$ of 15, 30, 60 or 90 days, signed by the owner's device, admitted by H and held by K with a sequence number; 30 days while K holds none. The reminder ladder at H in force: $L_K$ = 16 days. L's reminders at due $-$ 3 and due $-$ 1 days and on the ladder days, at 10:00 local time.
+\end{itemize}
+
+\subsection{Design facts taken as assumptions}\label{sec:3.4}
+
+Each is a statement about the design or the code that the models take as given (Table~\ref{tab:assumptions}).
+
+{\small
+\begin{xltabular}{\linewidth}{@{}L{0.04\linewidth}Y L{0.17\linewidth}Y@{}}
+\caption{Design facts taken as assumptions.}\label{tab:assumptions}\\
+\toprule
+\textbf{ID} & \textbf{Assumption} & \textbf{Source} & \textbf{State} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Assumption} & \textbf{Source} & \textbf{State} \\
+\midrule
+\endhead
+A1 & Once H selects a complete successor and K publishes it, K deletes the previous beneficiary Share B. Level 2 Share A follows the authority generation instead. & Cryptographic inventory & Confirmed from the code \\
+A2 & The existing password verifier, which passes through H, accepts only the password of K's active authority generation. & Release design, check 8 & Confirmed from the code: K releases the live factor only for its active generation, and the envelope key needs that factor and the password. A rekey's candidate reservation also returns the factor of the new candidate generation, never that of a superseded generation \\
+A3 & Every change of the envelope password (password change, Level 1 rekey, Level 2 recovery) advances K's active authority generation. & Release design, check 9 & Confirmed from the code, a reading, not a release test. One case changes only the sign-in password: a Level 2 attempt that closes after the password step and before the key step. The generation, the envelope and its password stay as they were, so $v$ stays exact. Scope: A3 holds under the current key design; an earlier path that rewrapped the password-wrapped vault key without a new generation is refused \\
+A4 & Every path to a beneficiary grant passes G. & Release design: grant scope (every beneficiary grant, designated or default mailbox), check 1 & Confirmed from the code: G in the transaction that commits each grant, under the owner's lock \\
+A5 & A refusal at G preserves the claim and its deadline. A retry assumes the same opening time and a live claim. For a finite deadline, the last deadline check must precede expiry (\lean{claim_retry_window}). & Release design: claim retry, check 2 & K checks the window and deadline separately. The client shows the opening time. The claimant chooses when to retry. \\
+A6 & At K the relevant operations for one owner are serial. A check-in consumes its challenge in the transaction that records it. & Release design: check-in challenge & Confirmed for check-in under the owner's lock \\
+A7 & H binds the claim session of a due release to the beneficiary at the designated address. & Service behaviour & Honest H only; limit 7.3 otherwise \\
+A8 & K releases the Level 2 Share B only on an input that H cannot produce alone: in \HV{}, K's time against K's own records, which H cannot move (L2W). It holds while the period in force at K has not expired since a direct check-in K recorded ($\mathit{base}_K$: the latest of the last direct check-in, the last release generation commit and the latest activation of a key generation that K recorded, including one later rolled back). The results assume that H holds neither the root of that key generation nor a Level 2 Share B that K released for it earlier: a later check-in stops new releases, not one already made (limit 7.4). & Level 2 wait (L2W); not met before \namedanon{Heritage 1.0}{this version} (section 5, P06) & The wait at K confirmed from the code; outside that time, limit 7.4 \\
+\bottomrule
+\end{xltabular}}
+
+\subsection{Targets}\label{sec:3.5}
+
+$K_{\mathrm{owner}}$ (the owner root), a beneficiary key before its release is due, a package key $K_{\mathrm{pack}}$, and the intermediate secrets that open them: $F_g$ and every Share B.
+
+\section{Method}\label{sec:4}
+
+All results are Lean 4~\cite{Lean4} theorems in \code{formal/}. Four model families are used.
+
+\begin{itemize}
+  \item \textbf{Capability models.} Each party is a set of capabilities; a target is reached if a capability set satisfies a fixed condition. Used for provider separation and credential placement (\leanmod{ApprovedArchitecture}, \leanmod{CredentialPlacement}, \leanmod{QuantumCastle}, \leanmod{AdversaryCases}).
+  \item \textbf{Symbolic closure.} Stored and transmitted forms are atoms; Horn rules give what a party derives. The closure is computed with bounded fuel and checked to be a fixed point, so the bound loses nothing (\leanmod{RestAndExit}).
+  \item \textbf{Time and state models.} Time is a natural number of days (hours where stated). The release gate, the period record, revocation, the order of steps in an entry, the authority-generation binding, the owner state at K, device enrolment and the Level 2 release at K and the Level 2 password order are small state machines or Boolean conditions (\leanmod{ReleaseGate}, \leanmod{PresenceRules}, \leanmod{PresenceRecording}, \leanmod{RekeyInterruption}, \leanmod{Level2Generations}, \leanmod{AuthorityState}, \leanmod{DeviceLifecycle}, \leanmod{BeneficiaryIsolation}, \leanmod{Level2Route}, \leanmod{Level2Wait}, \leanmod{PsweOrder}, \leanmod{Level2Machine}).
+  \item \textbf{Cycle models.} An owner's behaviour (unprompted, prompted by a reminder, PWA only) against a silent or blocking server is run over check-in cycles (\leanmod{SilentServer}, \leanmod{ReleaseRules}).
+\end{itemize}
+
+What a theorem means. It states a property of the model under the assumptions of section 3. It says nothing about the deployed code, and nothing computational: primitives are ideal.
+
+Non-vacuity. Concrete rows are proved by \code{decide}, and some modules carry a non-vacuity section with concrete traces. For the main results, a false variant of the claim on the same model, with one hypothesis dropped or one element of the design removed, is stated as a negation or as a concrete counterexample and proved (\leanmod{NonVacuity}). Such a check shows that the dropped element matters in that instance, not that the hypothesis is necessary in general. Where the exact boundary matters it is proved as an equivalence: an unprompted owner holds against a beneficiary release if and only if their interval is shorter than $P + L_K$ (\leanq{Baseline}{baseline_spontaneous_iff}); the owner root needs the stricter condition of A8; in the model in days, the six reminders come in time if and only if the margin is at least 10 days (\leanq{PresenceRules}{reminders_need_ten}).
+
+Axiom gate. \code{AxiomCheck.lean} walks every constant defined in a module under \namedanon{\code{HeritageFormalSecurity}}{the project's root namespace}, skipping Lean's internal auxiliary names, and refuses any constant whose transitive axiom closure contains an axiom other than \code{propext}, \code{Classical.choice} and \code{Quot.sound}; it also refuses a source file of the library that the root module does not import. No \code{sorry} is accepted.
+
+\paragraph{Use of AI tools.} The protocol analysed in this paper, its architecture and its logic, is the author's design. Its analysis was done by generative AI agents under the author's direction: the Lean 4 models, statements and proofs, the tests, the internal reviews, the text, the tables and figures, and the search for the literature. The agents tested the logic of the design and proved its properties in Lean 4, which the author could not have done alone. The author set the research question and the scope, took the decisions on design and modelling, decided which claims the paper makes, approved the text, and takes full responsibility for its content. The machine-checked results do not rest on trust in the AI tools: the Lean 4 kernel checks every proof, the build admits no axiom beyond \code{propext}, \code{Classical.choice} and \code{Quot.sound}, and independent kernels check the build again (section~\ref{sec:11}). What no kernel checks is that each Lean statement says what the English text says, and that the models match the design; AI agents reviewed this correspondence, and it is the part a reader should check. Each reference was checked at its primary source.
+
+\section{Properties and results}\label{sec:5}
+
+Status: \textbf{proved} means machine-checked in the model, with the assumptions of section 3. \textbf{Partial} means part of the property is proved and the rest is named. \textbf{Missing} means not modelled yet. No status is a claim about the deployed code.
+
+\subsection{Summary}\label{sec:5.1}
+
+Table~\ref{tab:status} gives the status of each property.
+
+\begin{table}[tbp]
+\centering\small
+\caption{The twelve properties and their status. Each identifier links to its results in Section~\ref{sec:5.2}.}\label{tab:status}
+\begin{tabularx}{\linewidth}{@{}L{0.05\linewidth}L{0.27\linewidth}Y@{}}
+\toprule
+\textbf{ID} & \textbf{Property} & \textbf{Status} \\
+\midrule
+\hyperref[res:P01]{P01} & Content confidentiality & \stproved{} (symbolic) \\
+\hyperref[res:P02]{P02} & Split-custody separation & \stproved{}; for the owner root, while a direct check-in lies within the period in force at K (A8, limit 7.4) \\
+\hyperref[res:P03]{P03} & Cryptographic time binding & \stproved{}; under Q the time condition is G at K (A4) \\
+\hyperref[res:P04]{P04} & Release authorization & \stproved{} for owners whose direct check-ins K records in time \\
+\hyperref[res:P05]{P05} & Beneficiary isolation & \stproved{} with an honest claim binding; limit 7.3 otherwise \\
+\hyperref[res:P06]{P06} & Owner recovery & \stproved{} with L2W and PSWE (counterexample without L2W); owner root as in P02 (limit 7.4) \\
+\hyperref[res:P07]{P07} & Atomic rekey & \stproved{} under the rollback rule RLB and the hold rules, with a receipt for retry \\
+\hyperref[res:P08]{P08} & Renewal and revocation & \stproved{} \\
+\hyperref[res:P09]{P09} & Replay and downgrade resistance & \stproved{} \\
+\hyperref[res:P10]{P10} & Liveness and availability & \stproved{}, with two limits in its statement: E, earlier owners, who exist before the period rule, and S, a single device lost to a person who knows the password; drand stopped for good is limit 7.6 \\
+\hyperref[res:P11]{P11} & Post-quantum security of \HV{} & \stproved{}; owner root as in P02 \\
+\hyperref[res:P12]{P12} & Dependence on the algorithms & \stproved{} (symbolic): the results at rest and the castle result with K uncompromised hold for every algorithm that meets the residual contracts (section 8); that an algorithm meets them is cited or assumed; Q with a lattice break is limit 7.7 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Results by property}\label{sec:5.2}
+
+\paragraph{P01, content confidentiality.}\phantomsection\label{res:P01}
+With CopyH, the network, a copy of K's database without $S_K$, a guessed password, every time-lock round passed and Q, the adversary derives no target and neither $F_g$ nor a Share B, the beneficiaries' or the Level 2 one (\leanq{Baseline}{baseline_rest_and_exit}, from \leanq{RestAndExit}{rest_and_exit}, 16 combinations of four Boolean conditions; the recipient gate holds, $S_K$ is not leaked and no classical-only seal is used). The closure is computed from the derivation rules written from the design; their completeness against the design is a modelling judgement. In \leanmod{RestAndExit}, the atom \code{v} denotes the password-derived envelope contribution, distinct from the device check value $v$. With $F_g$, either this contribution or an open Level 2 Share A suffices for the owner root (\lean{owner_root_fg_v}, \lean{owner_root_fg_shareA}). A beneficiary Share B with an open Share A yields the package key through the beneficiary key. Before the round, that Share B alone does not yield the beneficiary key (\lean{share_b_ben}). These are sufficient combinations and concrete negative cases (\lean{fg_alone}, \lean{password_alone}), not a classification of every minimal compromise set. A beneficiary key opens that beneficiary's packages and nothing of the owner, in a model with one package (\lean{ben_key_scope}; isolation between beneficiaries is P05). In the stated case a copy of K's database without $S_K$ does not give the owner root (\lean{storage_key_needed}).
+The reduction to standard assumptions and the check of all derivation labels remain open. We checked the two password labels in section~\ref{sec:9.1}.
+
+\paragraph{P02, split-custody separation.}\phantomsection\label{res:P02}
+For a native client whose code the provider cannot change, no single provider reaches an owner root by the modelled server routes (\leanq{ApprovedArchitecture}{architecture_claim1}, \leanq{DecryptionCapabilities}{no_single_provider}), under the operating conditions of that theorem: no legacy rows, no operator store, H without K's runtime, and the credential separation OP1 and OP2. P01 and P05 cover the content and beneficiary keys. A location reaches a root only if it can change client code, or holds H's rows together with K's runtime or with K's SQL and secrets (\leanq{CredentialPlacement}{reaches_iff}). Against a compromised H, with CopyH, every case without a compromised K holds classically and under Q for a native owner who never unlocks a PWA modified by H (\leanq{Baseline}{baseline_castle}). The castle does not include the Level 2 release at K. The composed reach of \HV{} adds it as a route for a compromised H (\leandef{Baseline.reachBaseline}); under A8, including no earlier root or released Level 2 Share B in H's hands and a direct check-in within the period in force at K, no route of the model reaches the owner root or a beneficiary key before a due release, classically and under Q (\leanq{Baseline}{baseline_owner_root}), and outside the castle Level 2 is the only route left to H (\lean{baseline_h_only_level2}). That the model's routes are all the routes of the design is a modelling judgement. Outside that time, limit 7.4.
+Minimal compromise sets, explicit (\leanmod{MinimalSets}), for an owner alive who checks in from a native app, over every combination of the H host, a copy of H's database, the K side, path control, Q, a guessed password and passed Share A rounds: the owner root, or a beneficiary key before a due release, is reached exactly when the adversary holds H's data (host or copy) and the K side, plus a guess, Q or a passed round (\leanq{MinimalSets}{baseline_reach_iff}); K holds $F_g$ and every Share B by design. No single compromise reaches either (\lean{no_single_compromise}, \lean{k_alone}, \lean{h_alone}); the minimal sets are \{H host, K\} and \{copy of H's database, K\} (\lean{pair_host_k}, \lean{pair_copy_k}, \lean{pairs_minimal}), and even they need a guess, Q or time (\lean{pair_needs_more}). The Level 2 route of 7.4 and the limits 7.2 and 7.3 are outside this model.
+
+\paragraph{P03, cryptographic time binding.}\phantomsection\label{res:P03}
+Classically, a Share A stays closed until its round. Under Q every round opens at once (\leanq{ReleaseGate}{q_today_open}); a threshold of drand operators can do the same (\leanmod{Availability}, below). In \HV{} the time condition that holds under Q is G, at K, not the time-lock: no release while a check-in already recorded by K lies within the window (\leanq{ReleaseGate}{gateG_live_owner}, with the window $P + L_K$ of \leandef{PresenceRules.gOpen}). This rests on A4.
+drand's threshold, formally: a colluding threshold opens every Share A round, as Q does. It adds no route: with one more single compromise neither the owner root nor a beneficiary key before a due release is reached while the owner is alive and checks in from a native app, by the routes of \leanmod{MinimalSets}, which leave out Level 2 (\leanq{Availability}{drand_collusion_plus_single}); for the owner root, Level 2 adds the condition of A8 on the direct check-in, as in P02, and G holds with every time-lock open (\lean{g_holds_with_open_timelock}). drand's shutdown is an availability question (P10).
+
+\paragraph{P04, release authorization.}\phantomsection\label{res:P04}
+Against a compromised H, a native owner holds in both modes (H silent, or H refusing check-ins), classically and under Q, whether they check in unprompted more often than the period or answer a reminder (\leanq{Baseline}{baseline_release_native}, \leanq{PresenceRules}{release_native}), provided K records their D in time: the network can drop it, and the delay notice only tells the owner. H cannot otherwise stop it: K takes D on the device proof alone, so an H that also refuses the owner's sign-in is an H that refuses check-ins (\leanq{CheckInGate}{device_only_deny_is_block}, \lean{device_only_release_native}), and H, which holds no device key, makes K record no D (\lean{server_never_records}). For an unprompted owner the exact condition against a release is an interval shorter than $P + L_K$ (\lean{baseline_spontaneous_iff}); for the owner root, A8 needs a direct check-in within $P$ (P06). The cycle model checks one owner in a first cycle and, if H blocks and the owner holds, a follow-up cycle based on D alone. Every reminder of L, the ladder days included, comes before K opens, also in hours with any receipt hour, a fixed offset and a nonnegative delay below 120 hours, all in whole hours, for $P$ of at least 15 (\lean{every_reminder_in_time}, \lean{reminders_in_hours}); in the model in days the nominal margin they need is 10 days (\lean{reminders_need_ten}, P10); the proof in hours uses the 16 days in force, which come from H's ladder. Scheduling on a device that is off, a change of time zone, delivery of the notification and the owner's reaction are outside the proof. H cannot change the period, a stale change is refused, and a device never adopts an older period (\lean{server_cannot_change}, \lean{stale_change_refused}, \lean{seq_monotone}, \lean{adopt_never_back}). The direct check-in is recorded while H stalls: each entry is the presence gesture, then D, then H's part (\leanq{PresenceRecording}{ordered_checkin_recorded}); with the earlier order, where a read of H comes first, it is lost (\lean{read_before_prompt_loses}). Under the release window of G, a check-in K records between begin and commit makes the commit refuse when the commit falls within the new window (\lean{checkin_between_refuses_commit}), and while K's clock is below the latest time it recorded, both refuse (\lean{clock_below_mark}). With no period at K, the 30-day default never opens a release earlier than a period of at most 30 days would (\lean{default_not_earlier}). Why the pieces exist: without them, H causes the owner's absence (\leanq{ReleaseGate}{h_forces_absence}), and a silent H defeats a direct check-in alone (\leanq{SilentServer}{silent_defeats_o1}); if D needed a sign-in credential of a service that H controls, an H that refuses it would obtain the assets at the end of the window while the owner checks in (\leanq{CheckInGate}{credential_deny_releases}).
+G applies to every beneficiary grant, designated or default mailbox, and never to the owner's leases, Level 2 recovery or own operations (\leanq{AuthorityState}{grant_scope_every_grant}, \lean{grant_scope_owner_not_gated}). A refusal preserves the claim (\lean{claim_retry_keeps_claim}). With an unchanged opening time $e$ no later than the deadline, a retry at $e$ passes G alone (\lean{claim_retry_completes}). For a live claim with finite deadline $d$, let $t$ be the gate check and $u\geq t$ the last deadline check. Both time checks pass exactly when $e\leq t\leq u<d$ (\lean{claim_retry_window}). At $u=d$ the deadline check fails.
+
+Table~\ref{tab:assumptions} distinguishes these checks from the claimant's decision to retry. The period record (\leanmod{FirstPeriod}): D records the presence only and never writes a period (\lean{first_period_presence_recorded}). A period reaches K only through the owner's period change, signed by an enrolled, active device with K's current sequence number and admitted by H; on an empty K it is the first period (\lean{first_period_owner_change}). Without H's admission nothing is written, the first period included (\lean{first_period_needs_admission}), and neither H nor a device that is not enrolled and active can write one (\lean{first_period_server_cannot_set}, \lean{first_period_inactive_cannot_set}). Of two devices racing a first change, K keeps the first and refuses the second, made with a stale number (\lean{first_period_first_wins}). Until an admitted change, K holds no period and both windows use the 30-day default (\lean{first_period_default_until_change}). H can refuse its admission, which keeps what K holds, or the default, and the app shows K's value; H cannot write a period.
+
+\paragraph{P05, beneficiary isolation.}\phantomsection\label{res:P05}
+Each package assignment gets a fresh beneficiary key per release generation. Here current means the generation selected for the grant. K can hold both the published set and a successor during the handoff (A1). Once K publishes, it retains no Share B below that generation (\leanq{ReleasePublication}{retired_below_pub}). With a fresh check of H's current authorisation at grant commit, a withdrawn package stays withheld (\lean{withdrawn_never_released}). K seals each grant to the recipient key bound to the claim session (\leanq{GrantSuite}{grant_bound_to_current_key}). With an honest binding, every package a beneficiary reads is assigned to that beneficiary, in the current generation, and released (\leanq{BeneficiaryIsolation}{isolation}), and every such package is in what that beneficiary reads (\lean{delivered}); the actual delivery and the ciphertext are further steps, and the grant rule checks the suite and the binding to the current key. Whatever the binding, an unreleased package and an earlier generation's wrap are never read (\lean{unreleased_never_read}, \lean{old_generation_never_read}). A compromised H that binds every due claim to its own key reads exactly the released packages of the current generation (\lean{diversion_scope}): this is limit 7.3, bounded in time by G.
+Open: none beyond A7, which is the declared limit 7.3, not a proof obligation. The model takes one release per owner absence; partial releases by package are not modelled.
+
+\paragraph{P06, owner recovery.}\phantomsection\label{res:P06}
+Level 2 shares stay recoverable across rekeys with a fresh root (\leanq{Level2Generations}{fresh_rekey_current_recovery}, \lean{recover_shareA}). Before its round, the classical time-lock of the model gives nothing (\lean{before_round_nothing}).
+Counterexample without A8. In the design before \namedanon{Heritage 1.0}{this version}, K releases the Level 2 Share B on the owner's access token, H's readback and a proof by the target key itself, with no time condition, enrolled-device ticket or veto of its own; G does not apply to Level 2. The token does not limit a compromised H: K itself forwards the owner's bearer token to H in every live readback. The Level 2 Share A is written and time-locked once per key generation, about one interval ahead, so H opens it one interval after the last key change. The model gives H the token at every moment, an inference from the code, not a test. A compromised H then reaches the owner root classically from one interval after the last key change, whatever the owner's check-ins, and under Q at once (\leanq{Level2Route}{h_reaches_root}, \lean{h_reaches_root_q}; with time, \leanq{Level2Wait}{today_after_lock}, \lean{today_q}). The finding was confirmed from the code; it is why \HV{} adds L2W. A time condition at K of the kind G applies to grants would block it for an owner whose direct check-ins reach K (\lean{k_gate_blocks_live}), at the cost of a wait for an owner who lost every device (\lean{k_gate_honest_after_window}).
+
+The Level 2 wait (L2W) of \HV{}: K refuses Level 2 until K's time reaches $T_K = \mathit{base}_K + W_2$. $\mathit{base}_K$ is the latest of three times K records itself: the last direct check-in, the last release generation commit (the time source of G too) and the latest activation of a key generation of the owner that K recorded, including one later rolled back, so that a rollback never moves $T_K$ earlier (\leandef{Level2Wait.baseK}, one formula in the design; the model takes that time as a parameter, and its link to the rotation trace is outside the rotation model). $W_2$ is the period in force at K: the owner's interval, 15, 30, 60 or 90 days, once K has recorded an admitted change, and 30 days while K holds none (\lean{no_period_wait}, \leanq{PresenceRecording}{default_not_earlier}, \leanq{FirstPeriod}{first_period_default_until_change}). The Level 2 Share A maturity M is a separate date: the app fixes it when it prepares a key generation, a check-in does not rewrite it, and K does not read it. Classically a compromised H reaches the root exactly from the later of M and $T_K$, under Q exactly from $T_K$ (\lean{root_iff}, \lean{root_q_iff}). The activation term keeps $T_K$ at or after activation + $W_2$, so M adds a wait only when it lies beyond that, for instance after the owner shortened the period (\lean{m_no_extra_wait}); it also closes the route for $W_2$ after activation for an owner whose devices have not checked in yet (\lean{wait_after_activation_closes}). A direct check-in within $W_2$ closes the route classically and under Q (\leanq{Level2Wait}{wait_recent_d_closes}, \lean{wait_punctual}), and H cannot keep it from K, which takes D on the device proof alone (\leanq{CheckInGate}{device_only_root_closed}); before M the route is closed only classically, through Share A (\lean{shareA_closed_before_maturity}); a later record, even one forged under Q without hybrid device keys, only delays it (\lean{later_d_never_opens}); once K's time reaches $T_K$, counted from the whole $\mathit{base}_K$ and not from the last direct check-in alone, a compromised H reaches the root, classically once Share A is also open and under Q at once (\lean{wait_reachable_after}, \lean{wait_reachable_after_q}). Joined with the castle: \leanq{Baseline}{baseline_owner_root}. The design takes the shortest wait. An owner who is late but inside the reminder ladder is therefore exposed while G is still closed, during the part of the ladder at or after $T_K$ and, classically, only once Share A is open; when no later term of $\mathit{base}_K$ follows the direct check-in and Share A opens by the due date, that part runs from the due date to the late check-in (\lean{wait_late_owner_exposed}, \leanq{Baseline}{baseline_level2_late_limit}): limit 7.4. The variant with the ladder added, which would close that stretch (\lean{var_same_as_g}, \lean{var_late_owner_safe}), was discarded. An acknowledgement from H alone moves none of K's records: if K records no new D, release generation commit, activation or period, the earlier $T_K$ stands; if K records a different period, $T_K$ is recomputed from the same $\mathit{base}_K$ with the new period; a release generation commit that K records moves $\mathit{base}_K$ even without a D. When K records no D, the app shows a distinct message (the delay notice), and the L reminders, which run from K's receipt, keep K's due date: two of them come before the due date counted from the recorded check-in, and more can come before $T_K$ when a later term of $\mathit{base}_K$ moves it (\lean{wait_reminders_before}). With no later term of $\mathit{base}_K$ and Share A open by the due date, an owner whose later check-in only H acknowledged believes they are in time while Level 2 is open (\lean{lost_d_gap_wait}).
+
+The password exchange (PSWE) of \HV{}: Level 2 changes the sign-in password at the Auth step of K's generation lifecycle, after the release of Share B and the preparation of the candidate generation, and before activation. An attempt that ends before that step leaves the sign-in password unchanged. No client rewraps the stored $K_{\mathrm{owner}}$ to a password that only sign-in accepts. Model (\leanmod{PsweOrder}): the sign-in password and the envelope password of the active generation; the owner is split when they differ. With the earlier order an end between the sign-in change and activation splits the owner (\lean{today_split}). With the PSWE order, the journal mark before the sign-in call, a resume that checks the outcome, and activation only after \code{AUTH_COMMITTED}, in the modelled sequence, whose resume runs before any closure, no interruption point and no outcome of the sign-in call leaves a split (\lean{pswe_no_split}): an end before the mark leaves both passwords unchanged (\lean{pswe_end_before_auth}); from the mark on the attempt ends activated under the new password or with both unchanged (\lean{pswe_after_auth}); the owner's own password opens the vault in every case (\lean{pswe_owner_opens}). An admitted Level 1 rekey starts with the candidate and omits the Level 2 release. Under the same journal and resume rules each prefix gives the same resumed password state as the corresponding Level 2 prefix one step longer. The passwords agree and the owner's password opens the vault (\lean{pswe_level1}). The model assumes the device and session needed to resume are available.
+
+Without realignment, whoever controls the owner's email can set a sign-in password outside the order and split the owner (\lean{outside_split}, a declared residual of the sign-in service), but this sign-in change alone leaves the vault closed even on an enrolled device (\lean{no_realign_vault_closed}); a realignment from the stored key would have opened it (\lean{stored_key_realign_opens}). The model covers \Hposs{} client following the order for one attempt. A failed sign-in call is not repeated after the deadline in the Level 2 model.
+
+The Level 2 PSWE closure. After the attempt's deadline the candidate stays open only until K's activation. Before activation K closes it for good, open or on safety hold, under the owner lock, at the first of: a beneficiary grant that G accepts, a Level 2 that L2W accepts, an owner key operation, or a proved negative from the attempt's device while K has not recorded \code{AUTH_COMMITTED}. On terminal closure before activation, K restores the active head for the unchanged generation. After the deadline an owner key operation can trigger this closure if it matches the original binding and the active generation is unchanged. K records \code{AUTH_COMMITTED} only on the proved positive: on the attempt's device one typed password passes the attempt's local verifier and then gives the sign-in session of the new password; the positive and the activation are bound to that session. K records the positive and the activation in one transaction; from K's activation receipt H completes the candidate without the attempt's device, asking K at each step, and stops if K has rolled back. The model permits rollback after activation until K records the database switch (P07). In the implementation a different Level 2 request that K has admitted and committed can trigger this rollback before H switches. K then revokes the provisional target (P08). Before the mark an attempt ends at its deadline, with both passwords unchanged. Model (\leanmod{PsweClosure}): a closing event other than an intake (a refusal signed by the attempt's device, a key operation or a due distribution) leaves the list of released Level 2 Shares B unchanged (\lean{closure_no_release}); a new intake at or after both the deadline and $T_K$ closes the old candidate and gets its own release (\lean{decided_intake_ends_block}); with an honest H, which arms the presence of the recovery request at K, every delivery comes at a time G finds due counting that presence (\lean{deliv_after_due}); G itself has no presence term, so against a compromised H the bound is G alone, as without a candidate (\lean{deliv_after_g_compromised}). The state is unchanged by a distribution event before \code{dueAt}, an intake before $T_K$, or a refusal or key operation before the deadline (\lean{early_events_inert}). A fresh password sign-in is not a positive: if the sign-in change had no effect, the old password signs in and the candidate would activate on it (\lean{amr_reverse_split}). If a positive prevailed, an attempt whose device is lost after the positive would block without limit (\lean{asWritten_unbounded_positive}); with the cut at activation, the first distribution due after the deadline ends any candidate not yet activated, with or without the positive, and so does a new Level 2 from $T_K$ (\lean{decided_due_ends_block}, \lean{decided_intake_ends_block}, \lean{decided_closes_after_positive}). The tail then completes without the device, with Auth and the envelope on the new password (\lean{pswe_tail_device_free}); a closing event that comes first leaves the owner split forward, and the tail then changes nothing (\lean{pswe_tail_rollback_race}, \lean{pswe_tail_stops_after_rollback}). A candidate on safety hold whose device is lost would also block without limit (\lean{asWritten_unbounded_hold}); it closes at the first distribution due after the deadline (\lean{decided_hold_closes}). The proved negative is refused once K holds the positive (\lean{decided_negative_before_pos}). With the bound positive the owner is never split in reverse, on every trace (\lean{bound_no_reverse_split}). Elapsed time alone ends nothing: when a distribution due is processed at or after both the deadline and G, the candidate is left completed on the new password or closed (\lean{decided_bound_both_directions}). In the stated late-restart trace, where the positive and the activation use the session of their own sign-in, a restart after the deadline does not turn a real positive into a closure (\lean{decided_late_restart}); this is one trace, not a general result. The model represents K's rollback by the closure and the device-free completion by one event. The transaction boundary at K comes from reading the implementation. A closure after a sign-in change that took leaves the owner split forward, sign-in on the new password and the envelope on the old one; a new Level 2 can start from $T_K$ (\lean{closed_recoverable}). That its completion sets both passwords again is a design expectation from the PSWE order of the new attempt, with the $T_K$ in force then, not a result; this lemma does not prove it. This is a declared residual.
+
+The two pieces together (\leanmod{Level2Machine}): the Level 2 path as one state machine, whose events (identity approval, release at K, opening of Share A by the client, candidate, journal mark, sign-in call, activation, stop link, expiry, safety hold, K's closure) the adversary schedules in any order and at any time; only the guards of K and of \Hposs{} client are trusted, and the closure's own guards are those of \leanmod{PsweClosure}. This machine lets closure happen at any time after the mark and before activation, an overapproximation; the guards of closure are checked in \leanmod{PsweClosure}, which assumes an honest Auth service. On every trace: K releases Share B only at or after $T_K$, without reading M (\lean{release_after_tk}); Share A opens only after the release event in the trace, classically at or after M (\lean{open_after_m}); a candidate, which needs the root, has both (\lean{candidate_needs_both}); an ended attempt leaves both passwords as they were and the candidate not activated (\lean{ended_not_split}); the owner is split only between the sign-in call and activation, or after a closure that followed a sign-in change (\lean{split_only_authDone}); no stop, expiry or hold ends the state between the sign-in call and activation, and activation joins the passwords (\lean{authDone_no_end}); K closes only after the mark and before activation, and a closed candidate is never activated (\lean{close_before_activation}, \lean{closed_never_activated}); the stop link is refused once Share B is released (\lean{stop_refused_after_release}). H's identity checks and waiting window are not counted as barriers.
+
+\paragraph{P07, atomic rekey.}\phantomsection\label{res:P07}
+The activation step of an owner rekey, applied to a usable store, leaves it usable (\leanq{RekeyInterruption}{activateFixed_usable}); from any usable store, every finite sequence of steps, in any order, with any indices and interrupted at any point, leaves it usable (\lean{runFixed_usable}, \lean{runFixed_prefix_usable}). With the two commit points of \HV{}, K's activation and the database switch, and the rollback rule (RLB): K's record of the database switch with its signed receipt is one step, and the database switch, which consumes that receipt, is a separate step; the receipt can be lost before it is applied. While a rotation is pending, Level 2 at K accepts the active generation and, after K's activation and before its receipt, the generation that activation superseded; once the receipt exists, K refuses the superseded generation and returns the receipt. The client reserves the generation the database reports as current. Every trace from the start, with any number of rotations, repeated or interleaved, with stale or competing generation numbers, interrupted or aborted at any point, leaves Level 2 usable: at once, or after K's refusal with its receipt and the database's switch (\leanq{RekeyCommit}{rekey_commit_usable}); between rotations the two stores agree on the current generation (\lean{rekey_commit_agree}). From any reachable state, the model's uninterrupted Level 2 attempt, with at most that one retry, releases the Level 2 Share B exactly once and ends any pending rotation, with the two stores on the same generation (\lean{rekey_commit_level2}, \lean{level2_ends_rotation}). The refusal can come at reservation while the database still names the previous generation, or at commit of an earlier reservation for it. In either case K returns the receipt without releasing Share B. Applying it, reserving the active generation and committing in consecutive steps releases once and ends the rotation with both stores on that generation (\lean{rekey_receipt_retry}). K's commit decides from its own records only, with no statement from H: before K's activation it aborts the rotation; with the superseded generation and no receipt it rolls back (K returns to that generation, the candidate is dropped, the database keeps its current generation, and K issues no receipt for that rotation); with the superseded generation once the receipt exists it refuses with the receipt; with the active generation once the receipt exists it completes the rotation. Once the receipt exists, no commit returns K to another generation (\lean{no_rollback_after_receipt}); a rollback after the receipt, with the database switched between the Level 2 reservation and K's commit, would leave Level 2 unusable (\lean{rollback_needs_receipt_check}). The model also takes one rotation at a time per owner at K, activation once per rotation for the next generation, a database that after K's activation neither drops nor replaces its candidate (its saga moves forward only, each transition with K's receipt), and a client that asks for the receipt once the candidate holds its Share A (the receipt request). Package escrows follow a fresh root (\leanq{PackageEscrows}{rekey_escrow_root}, \lean{rekey_old_root_opens_nothing}).
+The safety hold. In the code before \namedanon{Heritage 1.0}{this version}, H can put a rotation on hold (\code{SAFETY_HOLD}); while the hold lasts, H refuses Level 2, new key operations and check-ins through H, and only the rotation's own device leaves it, so a hold whose device is lost never ends (\leanq{RekeyHold}{code_hold_permanent}). The hold rules of \HV{} end it in two ways. At the unlock, the rotation's own device aborts before the Auth call, resumes with its journal, and completes after K's activation; another enrolled device aborts only before the Auth call, or at it with a proved negative. No device's abort leaves the Auth password changed (\leanq{HoldGrant}{device_abort_safe}, \lean{other_device_rules}, \lean{device_abort_ends}). Without the device, K ends a held rotation, or one stalled after its device was lost, from its own records under the owner lock, at a Level 2 that L2W accepts, at a new key operation of an active device, or at a beneficiary grant that G finds due: abort before K's activation, rollback after it, completion once K recorded the database switch. H applies K's receipt, and only that (\leanq{HoldGrant}{level2_trigger_ends}, \lean{keyop_ends}, \lean{grant_trigger_delivers}). An open Level 2 sign-in change never coexists with a pending owner rotation: the Level 2 commit decides the rotation under L2W before the Level 2 Share B is released (\lean{level2_trigger_ends}), and the sign-in change starts only after that release (PSWE), so closing it has no rotation to decide. K also admits no new owner rotation meanwhile: one prepared precommit per owner while the Level 2 factor is reserved, and a check for an active head once the candidate is materialized, which keeps the head pending. This is K's code, not a model step. K decides before it compares the generation the device names, so that device passes after an abort or a rollback (\lean{decide_then_cas}). K also records the owner's direct check-ins, time only, on a pending or held head; between K's activation and the end of the rotation it also accepts the superseded generation, from an active device binding. A device that names the generation H serves is then recorded at every point (\lean{presence_accepts_served}), and a check-in changes neither the rotation nor a grant (\lean{checkin_time_only}). So the grant ends a held rotation only for an owner who has stopped checking in: an owner whose last attempt K recorded within the window before the time considered is not released (\lean{always_no_release_while_checking_in}), and the grant releases no Level 2 Share B (\lean{grant_no_share_b}). Every trace with holds leaves Level 2 usable (\lean{hold_usable}, \lean{full_presence_usable}). One limit is declared: progress needs a trigger that someone retries, and a compromised H can withhold it (\leanq{RekeyHold}{hold_needs_h}).
+
+The retry theorem concerns generation choice. It abstracts the request identity, the challenge and the time checks. The code checks the window again on a fresh reservation or replacement and at commit. A rollback does not erase the activation time from L2W (P06). The model also abstracts the release data that K keeps through activation of an ordinary owner rotation and retires on completion.
+
+\paragraph{P08, renewal and revocation.}\phantomsection\label{res:P08}
+In the device model a signed check-in through H advances the release generation (\leanq{AuthorityState}{checkin_supersedes}). In the handoff model K retires the previous Share B at publication (\leanq{ReleaseCoverage}{atPublish_old_retired}, A1). At K, an ordinary revocation needs another enrolled, active device of the owner; H cannot revoke (\leanq{PresenceRules}{server_cannot_revoke}). Old data after a fresh rekey misses the current root (\leanq{Level2Generations}{fresh_rekey_old_data_misses_current_root}).
+A change of the envelope password makes a new authority generation at K (A3). After it, the old password records no check-in on another device, with H up or down; the new password needs H once, then not again (\leanq{PresenceRecording}{old_password_after_change}, \lean{new_password_needs_h_once}).
+
+One state at K joins the release generation, the authority generation, the device set and the owner state (\leanmod{AuthorityState}). An accepted check-in through H advances the generation counter, and a refused one leaves it unchanged (\lean{checkin_supersedes}, \lean{refused_no_change}). After an ordinary revocation, the revoked device's check-ins are refused; it never deactivates its signer, so the owner keeps an active device; H's revocation and a device's self-revocation change nothing (\lean{revoked_refused}, \lean{revoke_keeps_signer}, \lean{server_revoke_noop}, \lean{self_revoke_noop}). Outside a rotation in progress, after a new authority generation every check-in signed for the previous one is refused (\lean{stale_after_new_authority}). During the owner's unfinished rotation, from K's activation of the candidate to the rotation's end, the presence rule also accepts a direct check-in for the superseded generation, which records only the time (P07); once the rotation ends, only the generation then active is accepted (\leanq{HoldGrant}{presence_stale_after_end}): after a completion the superseded generation is refused, and after a rollback the earlier generation is active again; a suspended owner state refuses all (\lean{inactive_owner_refused}).
+
+An ordinary enrolment or rebind needs a ticket from an enrolled, active device: a compromised H, with the token and its own readback, enrols nothing; K refuses an enrolment on a ticket from a revoked device (\leanq{DeviceLifecycle}{server_cannot_enroll}, \lean{revoked_cannot_sign}). Under A6, a check-in racing a revocation is recorded before it or refused, never after it (\lean{race_checkin_revoke}, \lean{after_revoke_nothing}).
+
+The device of a Level 2 attempt, its target, is provisional at K and tied to its operation from the attempt's completion until K records the rotation as committed, after which no rollback exists. By rule, every check at K that needs an active device refuses a provisional one, only the steps of its own operation accept it, and K makes it active in the transaction of the commit and revokes it in the same transaction as any terminal decision before (\leanmod{Level2TargetBinding}); the model shows the refusal for the two general actions, the direct check-in and the deletion, and does not authenticate the steps of the candidate. An attempt closed before activation, whatever its target alone sent, leaves the base of G, $\mathit{base}_K$ and the owner's data at K as they were (\lean{closed_attempt_moves_nothing}); a direct check-in of another active device still counts and can advance both (\lean{other_device_moves}, \lean{other_status_kept}); an activation later rolled back still counts in $T_K$ (\lean{activation_counts}). In every reachable state with an open candidate, its target can neither send a direct check-in nor delete the owner's data at K (\lean{provisional_no_general_action}); for example, a rollback revokes it and the commit makes it active (\lean{provisional_rollback_revokes}); a revoked device never becomes active again (\lean{revoked_final}). In the code before \namedanon{Heritage 1.0}{this version}, the target is active from the candidate's completion at K: a closed attempt can advance both bases and its target can delete the owner's data at K (\lean{today_closed_attempt_moves_bases}, \lean{today_target_deletes}). A cut at activation is not enough: between activation and commit the target acts as a device, and it stays active after a rollback (\lean{cut_target_acts_before_commit}, \lean{cut_rollback_keeps_target}). The safety hold of a rotation is outside this model.
+
+The owner's other devices change at most once in a Level 2 attempt, at its commit (\leanmod{Level2OtherDevices}). By rule, before the candidate is prepared, the attempt asks on the target which of the owner's other active devices are lost, whenever there is one; the owner may mark none, the list is never inferred from the use of a new installation, it never holds the target, and it is then fixed. K revokes the declared devices in the transaction of the commit, and H retires the same devices when it applies K's receipt; the model joins the two in one step and takes the list as given. A revocation acts on device access only (device status, key versions, session families, K bindings and the push registration), never on the vault or the assets, which the model does not contain. An attempt that stops before the commit takes no other previously active device of the owner off K or H (\lean{stop_keeps_k}, \lean{stop_keeps_h}). The model leaves out the service that authenticates devices. For the owner's deletion at K from another device, it assumes, without showing it, that a password reset made by the attempt does not end the other devices' sessions there. D needs no such session; a kept device's D counts only once it uses the current generation (below). After the commit a declared device has no direct check-in, no deletion at K and no check-in through H (\lean{commit_retired_final}). A device active at K and at H and not declared stays active, and its direct check-in still counts and can advance both bases (\lean{declared_keeps_kept}); after the new authority generation of the attempt, it counts only once the device uses that generation, which needs the new password through H once, as for every device (\lean{stale_after_new_authority}, \lean{presence_stale_after_end}, \lean{new_password_needs_h_once}). Revoking every other device would also revoke the devices the owner kept (\lean{all_retires_kept}). In the code before \namedanon{Heritage 1.0}{this version}, H retires every other device when the target opens its session, also when the attempt then stops, and K retires none: a device lost before the attempt can still advance both bases after the commit (\lean{session_retires_before_commit}, \lean{session_k_keeps_after_commit}).
+
+Level 2 recovery as one state machine is in P06 (\leanmod{Level2Machine}); its activation makes a new authority generation (A3), so the results above apply to the devices of the previous one.
+
+\paragraph{P09, replay and downgrade resistance.}\phantomsection\label{res:P09}
+No grant can be sealed with the classical suite, and a grant is bound to the current recipient key (\leanq{GrantSuite}{grant_never_classical}, \lean{grant_bound_to_current_key}). A classical-only seal would be harvested under Q (\leanq{RestAndExit}{classical_suite_harvest}). An older period receipt is ignored (\leanq{PresenceRules}{adopt_old_ignored}). Outside a rotation in progress, a check-in signed for an earlier authority generation is refused (\leanq{PresenceRecording}{stale_generation_refused}; P08).
+From an active device, two uses of one fresh challenge record exactly one check-in, under A6 (\leanq{DeviceLifecycle}{one_challenge_once}). Once an owner has a hybrid device, no forged ticket enrols a device under Q, and every enrolment registers hybrid keys (\lean{q_after_hybrid_keys_cannot_enroll}, \lean{enrolled_hybrid}); in the earlier model, with an active classical device, no hybrid device yet and the token and readback checks passing, a forged ticket under Q is admitted (\lean{q_before_hybrid_keys_enrolls}), which is why \HV{} has hybrid device keys.
+
+Readbacks between K and H, and K's callbacks and grant outcome receipts, are hybrid signed: a fresh single-use nonce per request, the request's binding and an expiry, signed with ES256 and ML-DSA-87. On every trace in which an adversary sees, replays or forges messages: each nonce is accepted at most once (\leanq{ReplayFresh}{nonce_once}), so a replayed message is refused (\lean{replay_refused}); every accepted message answers a request the verifier issued, with that request's binding (\lean{accepted_bound}); and every accepted message is genuine classically (\lean{classical_only_genuine}) and, with the hybrid signature, under Q too (\lean{hybrid_only_genuine}). The model abstracts signatures and bindings; key rotation and pins are outside it.
+
+\paragraph{P10, liveness and availability.}\phantomsection\label{res:P10}
+\emph{Statement, with its two limits.} (E) Earlier owners, who exist before the period rule, the transitional case of the release design: a device of theirs that holds no check value $v$ sends no check-in while H does not answer, and with no period at K, G uses the 30-day default. (S) An owner with a single enrolled device, lost to a person who knows the password: that person can keep the owner present, and with no other active device the owner cannot use ordinary revocation at K; ending the owner's sign-in sessions does not stop it, since D needs none. S rests on the device key assumption of section 3.3: without the password, outside the app open in the owner's session and, on Windows, outside what runs as the owner's user, the device records nothing (\leanq{CheckInGate}{app_bound_needs_password}). Outside E and S, assume K receives the gesture and any check value for the current generation matches its password. A correct gesture succeeds unless H is silent and $v$ is absent or stale. Success returns a current $v$. Further correct gestures need no H while the device retains a current $v$ and K accepts the device. A wrong password fails. Also, an owner with another enrolled, active device revokes a lost device at K, after which its check-ins are refused, and H cannot revoke; G opens once the window has passed since the latest of K's two records, whatever H does, and adds no delay to a scheduled honest delivery when the latest D is not later than the generation commit and the ladder covers $L_K$; the Share B step of owner Level 2 completes the rotation from every point of every rotation trace when the idealised steps of the rotation model run, that is when a retried trigger, which a compromised H can withhold (P07), runs them (\leanq{Liveness}{p10_baseline}; every check-in case: \lean{checkin_cases}, \lean{current_v_records}). Both limits occur in the model (\lean{limit_earlier_owners}, \lean{limit_single_device}).
+
+G never delays an honest delivery when $L_K$ does not exceed the ladder and the last direct check-in is not later than the last generation commit (\leanq{Baseline}{baseline_no_refusal}, \leanq{PresenceRules}{g_no_delay}). After an outage of H, it waits at most the window from the later of the last direct check-in and the last generation commit (\lean{g_outage_bounded}). Any check-in that reaches K within the window keeps a release closed (\leanq{ReleaseGate}{gateG_live_owner}): this is why the check-in needs the owner's gesture, and why the only sends without it follow a vault change in the app open in the owner's session (section 2.2), in the owner's custody (section 3.2). Otherwise, with no gesture nothing is sent: opening a screen, app start or a sync (\leanq{PresenceRecording}{no_gesture_no_d}); a wrong password never records a check-in, given a $v$ consistent with the current generation's password (\lean{wrong_password_no_d}); the right one, with $v$ current, records it with H down (\lean{local_check_no_h}). The 30-day default, which applies while K holds no period, delays a release by at most $30 - P$ days against a shorter period $P$ (\lean{default_delay_bounded}, \lean{default_delays_15}).
+Release continuity. Starting with a published generation, the handoff preserves a complete set across one check-in even if the owner stops midway (\leanq{ReleaseCoverage}{atPublish_covered}). Retaining the previous set until publication leaves the presence time unchanged relative to retirement at commit (\lean{presence_same}). A grant still waits for the window after that presence (\lean{no_early_release}). These results concern coverage and timing, not delivery.
+
+K or drand unavailable (\leanmod{Availability}). After a drand shutdown, a round after it never opens without Q or a colluding threshold, so the release that needs it is held at every time (\lean{drand_halt_holds}); with K down nothing is released (\lean{k_down_holds}). A D sent while K is down is not recorded. On recovery G counts, as always, from the later of the last D that K recorded and the last release generation commit (\lean{p10_baseline}); when that D is at least as recent as the commit, an outage of K longer than the rest of the window leaves G open to a compromised H (\lean{k_outage_opens_g}), until the owner's first D after K returns closes it for a whole window (\lean{k_back_first_d_closes}). This is the timely recording of D at K (section 9). If drand stops for good, \HV{} keeps a beacon store (limit 7.6): a seal whose round is at or after the first unpublished round never completes (\leanq{DrandFallback}{b_halt_never}); releases whose round was published before the stop remain claimable while H serves, K is up and G allows them, and Level 2 remains available once round M has passed if M predates the stop, H serves, K is up and K admits the request (\lean{b_passed_round_store}, \lean{b_level2_store}). The two limits in detail: E, a device with no $v$ while H is silent sends no check-in (\lean{no_v_h_silent}); the clean start of \HV{} excludes earlier owners. S: section 7.5. The generation binding rests on A2 and A3, both confirmed from the code. During a rotation the generations K accepts are those of the presence rule (P08); the composition of the verifier, $v$ and that rule in that phase is not modelled. Without them, whoever holds the device and an earlier generation's password could record check-ins again (\lean{binding_needs_active_verifier}).
+
+\paragraph{P11, post-quantum security of \HV{}.}\phantomsection\label{res:P11}
+Nothing recorded today opens later: from the material of \HV{} represented in the model, no protected target is derivable with Q (\lean{baseline_rest_and_exit}); Share A opens by design, and the result rests on ideal primitives and the combiner assumption. With K uncompromised, the results under Q apply to native owners who do not unlock a PWA modified by H: for beneficiary assets when K records check-ins in time as in P04 (\lean{baseline_release_native}), and for the owner root under A8, including a recorded direct check-in within the period in force (\lean{baseline_owner_root}). Which barriers fall under Q without the elements of \HV{}, and why each element is there: \leanmod{QuantumCastle} and section 6.
+\HVc{} starts with zero accounts and no inherited rows or copies. The model starts each new owner at onboarding with one active hybrid device and the hybrid flag set. Every enrolment trace from that state keeps all registered devices hybrid (\leanq{CleanSlate}{clean_slate_all_hybrid}), so a forger, with or without Q, has no device proof accepted (\lean{clean_slate_no_forged_proof}); from the start of \HV{} this holds after any enrolment trace (\lean{clean_start_no_upgrade_window}). The classical upgrade window of \leanq{DeviceLifecycle}{upgrade_window} therefore does not exist in \HV{}. Keeping a classical device or admitting one later would fall outside P11.
+
+\paragraph{P12, dependence on the algorithms.}\phantomsection\label{res:P12}
+The results at rest and at the single exit (\lean{baseline_rest_and_exit}) and the castle with K uncompromised (\lean{baseline_castle}) hold for every scenario that keeps one half of each hybrid KEM and signature, the AEAD and the KDF, whether or not the time-lock and the password hash are broken (\lean{thesis_of_residual}); each of the four contracts is needed. Section 8 gives the contracts, the combiners, the time-lock case, the profiles, and the case of Q with a lattice break, where the current profile loses grant secrecy, authenticity and the closed vault (\lean{current_three}).
+
+\section{The castle under a quantum adversary}\label{sec:6}
+
+Q is a cryptographically relevant quantum computer available at the time of the attack (section 3.2). The column ``Under Q'' of 6.1 follows from the assumptions of 3.3; the statements of 6.2 and 6.3 are theorems.
+
+\subsection{Barriers}\label{sec:6.1}
+
+Table~\ref{tab:barriers} lists the barriers.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Barriers of \HV{} and what a quantum adversary does to each.}\label{tab:barriers}
+\begin{tabularx}{\linewidth}{@{}Y Y L{0.3\linewidth}@{}}
+\toprule
+\textbf{Barrier} & \textbf{Primitive} & \textbf{Under Q} \\
+\midrule
+Owner envelope at H & Argon2id, HKDF-SHA256, XChaCha20-Poly1305 & Stands \\
+$F_g$ and Share B at rest at K & $S_K$ outside K's database & Stands \\
+Factor, Share B and grants in transit & P-256 + ML-KEM-1024 & Stands (ML-KEM half) \\
+Package bodies and wraps & XChaCha20-Poly1305, AES-256-GCM & Stands \\
+K's receipts, readbacks, device proofs & Classical + ML-DSA-87, both required & Stands \\
+Time-lock of every Share A & drand quicknet & \textbf{Falls}: every Share A opens at once \\
+Sign-in tokens & ES256 & \textbf{Falls} \\
+WebPKI certificates & ECDSA & \textbf{Falls} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{What stands in \HV{}}\label{sec:6.2}
+
+\begin{itemize}
+  \item Nothing recorded opens a protected target of the model later (Share A opens by design): everything at rest is symmetric, and everything sent to a key holder is hybrid (\lean{baseline_rest_and_exit}, \leanq{QuantumCastle}{harvest_gives_nothing}).
+  \item An outsider with path control reaches no owner root and no beneficiary key; neither does K's side alone, which keeps its factor $F_g$ and every Share B by design (\lean{q_outsider}, \lean{q_k_platform_alone}).
+  \item With K uncompromised, for owners whose native check-ins K records in time and who never unlock a PWA modified by H, the results hold for beneficiary assets before release (\lean{baseline_release_native}), and for the owner root while the period in force at K has not expired since a direct check-in recorded by K, and H holds neither the root nor a Level 2 Share B released earlier for that generation (\lean{baseline_castle}, \lean{baseline_owner_root}, P06, A8). The time-lock falls, but G at K is the time condition that does not rest on it.
+\end{itemize}
+
+\subsection{Why each element is there}\label{sec:6.3}
+
+Without the elements of \HV{} the same adversary does better (\leanmod{QuantumCastle}, \leanmod{AdversaryCases}):
+
+\begin{itemize}
+  \item Without hybrid readbacks, a copy of H's rows plus path control forges readbacks (\lean{q_copy_net}).
+  \item Without hybrid device keys, the H host alone reaches owner roots under Q (\lean{q_h_host_owner}).
+  \item Without G and D, the H host decides a beneficiary grant alone once the time-lock falls (\lean{q_h_host_beneficiary}), and classically once it has refused check-ins for one period (\lean{h_forces_absence}).
+  \item Without L, an owner who checks in only when reminded is defeated by a silent H (\leanq{SilentServer}{prompted_no_reminder}).
+\end{itemize}
+
+\section{Declared limits}\label{sec:7}
+
+These do not depend on what is built. Each is stated with what the adversary obtains and from when.
+
+\subsection{A compromised Key Authority}\label{sec:7.1}
+K holds $F_g$ and every Share B. With CopyH, a compromised K reaches an owner root once the owner's Level 2 Share A round passes or the password is guessed, and a beneficiary key once its Share A round passes; under Q, at once (\leanq{Baseline}{baseline_k_limit}; the theorem is about the aggregate reach of either key, with one round flag for both). Without CopyH it holds no Share A, no envelope and no package wrap, and reaches neither an owner root nor a beneficiary key, under Q too (\leanq{QuantumCastle}{q_k_platform_alone}).
+
+\subsection{PWA check-ins and vault unlocks}\label{sec:7.2}
+H serves the PWA's code, so a compromised H can block or fake the check-ins of an owner who uses only the PWA, and cannot be stopped by D or L. The PWA stores no check value: its check-in reads the owner's key material from H first, so H decides whether it happens, whatever K requires for D (\leanq{CheckInGate}{pwa_gate_irrelevant}). G still holds every release while a check-in K recorded lies within $P + L_K$ (\leanq{ReleaseGate}{gateG_live_owner}), under Q too. For the default period of 30 days the model gives the exact day, 46 after the last check-in K recorded (\leanq{Baseline}{baseline_pwa_limit}, an instance, not a general theorem). After that, a compromised H reaches that owner's beneficiary assets. The owner root has a separate limit. A compromised H can serve a modified PWA and obtain the root when the owner unlocks it, even if the owner also checks in from a native app (\leanq{CredentialPlacement}{h_root_reaches_pwa_owners}).
+
+\subsection{Diversion of a due release}\label{sec:7.3}
+After a real absence, when a release is due, a compromised H can direct it to a claimant of its choice: K takes the claim state, the claim session and the permit from H. It reaches exactly the released packages of the current generation (\leanq{BeneficiaryIsolation}{diversion_scope}). Closing this needs a beneficiary credential that the owner authorizes at K; \HV{} does not include it.
+
+\subsection{Level 2 one interval after K's latest recorded base event}\label{sec:7.4}
+This follows from the design's choice of the shortest wait for an owner who lost every device (L2W). A compromised H reaches the root of an owner for whom K has recorded no direct check-in, and no later term of $\mathit{base}_K$, for one full interval: classically once the Level 2 Share A is open, under Q at once (\leanq{Level2Wait}{wait_reachable_after}, \lean{wait_reachable_after_q}). This includes an owner who is only late, with no later term of $\mathit{base}_K$ and, classically, a Share A open by the due date: from the due date until the late check-in, at most the 16 ladder days, while G still holds every beneficiary release (\leanq{Baseline}{baseline_level2_late_limit}). These days bound the window in which H can obtain the root, not the exposure. A Level 2 completed through a compromised H in this window also gives its holder, once K commits the rotation, an active device of the owner at K: with it the holder can send direct check-ins, which can postpone G and so the beneficiaries' releases, and delete the owner's data at K. Before the commit that device is provisional and has neither power (P08). The holder also chooses which of the owner's other devices the attempt declares lost: declaring all of them makes K revoke them at the commit, as a revocation of every other device would, and H retires them when it applies K's receipt (\lean{declared_everything_is_all}, \lean{all_commit_only_target}). The owner is then left with no active device at K, even if H never applies the receipt, either to revoke the holder's device or to send a direct check-in. A later check-in closes new Level 2 requests, but it does not take back a Share B that K already released, nor a root that H already holds. With the Share A of the same key generation, once it opens, such a Share B still gives the root. No check-in changes the key generation, so that root opens what is protected under it; a rotation of the root protects what is wrapped afterwards, not material captured before. The model describes access at each time, not what the adversary keeps. Example for an interval of 30 days, a Share A that opens by day 30 (or under Q), no later term of $\mathit{base}_K$ and a check-in on day 10: the root is reachable from day 40. A direct check-in recorded on day 50 closes new requests and moves the earliest opening of G from day 56 to day 96 ($50 + 30 + 16$), absent further changes. Of the six L reminders, two come before day 40 (\lean{wait_reminders_before}). It is a declared limit, not a defect to correct.
+
+\subsection{Minor residuals}\label{sec:7.5}
+\begin{itemize}
+  \item A lost device stays active at K until it is revoked there, from another active device of the owner or by declaring it lost in a Level 2. Ending the owner's sign-in sessions does not stop its check-ins, since D needs none. Whoever holds it and knows the password can keep the owner present and delay a release. An unlocked device with the vault material and a live password-authenticated session also allows someone who controls the owner's email and meets the second-factor requirement, when applicable, to set a new password by Level 1. The acting device signs out after the change. After signing back in with the new password and using the current generation, the holder can check in and delay a release. This route changes the envelope generation. Changing only the sign-in password leaves the envelope unchanged (P06). The app warns a trial owner with unverified identity before voluntary sign-out that this recovery route will be lost. Other devices active at the commit of a password change or Level 1 rekey can read a notice on their next admitted visit. With no second active device, the owner cannot use ordinary revocation at K (\leanq{PresenceRules}{single_device_cannot_revoke}); a Level 2 attempt that declares the device lost revokes it if the attempt reaches its commit (P08).
+  \item A device lost before a Level 2 attempt and not declared lost in it stays active at K and at H after that commit (\lean{declared_keeps_kept}). Its holder can use it for every action whose requirements it meets, for instance a direct check-in once it uses the new authority generation (\lean{undeclared_keeps_d}, P08), as long as its binding stays active: until an ordinary revocation from another active device, or a later Level 2 that declares it lost.
+  \item After a password change, or a Level 2, completed on another device, a device's local key is outdated: its check-in is not recorded, and it records none until it has verified the new password once through H, which a compromised H can refuse. When the owner made the change, the device that made it is current; a Level 2 through a compromised H is limit 7.4. Availability only.
+  \item Whoever extracts a device's Vault store can guess the password offline against $v$ at the Argon2id cost. The same store already holds $K_{\mathrm{owner}}$, so only the password itself is exposed. On Android and Apple the store is wrapped by a non-exportable key, and extraction needs live access as the user. On Windows it is wrapped by a non-exportable key held by the TPM where one is available, otherwise by a software key that Windows protects for the user: any process running as the user reads the store, and without a usable TPM the disk with the user's Windows credentials is enough, offline. Both are the owner's custody of that computer (section 3.2).
+  \item Whoever extracts a device's signing key, or uses it outside the app with live access to the device as the user, records check-ins without the password until the device is revoked at K, against the assumption of section 3.3 (\leanq{CheckInGate}{extracted_key_records}); on Windows, a process running as the owner's user can, which is the owner's custody (section 3.3). Each one postpones the releases and keeps the Level 2 wait closed for one interval, the owner's own recovery included (\lean{recorded_d_closes_level2}). Availability, not secrecy: D moves only K's time record.
+  \item A clean start and hybrid-only enrolment exclude the classical-to-hybrid upgrade window in \HV{} (P11, \lean{clean_start_no_upgrade_window}). Retaining a classical device would leave its upgrade dependent on that key (\leanq{DeviceLifecycle}{upgrade_window}).
+  \item Owners who exist before the period rule and never run an updated app: K uses the 30-day default for them. With the clean start of \HV{}, no owner is in this case when it begins.
+  \item A threshold of drand operators acting together opens time-locks early, as Q does. In \HV{}, G holds against it for native owners: the release results hold with every time-lock open (\lean{baseline_release_native} with Q).
+\end{itemize}
+
+\subsection{A permanent stop of drand}\label{sec:7.6}
+If drand stops for good and h is its first unpublished round, a Share A sealed to round h or later never opens without Q or a colluding threshold (\leanq{Availability}{drand_halt_holds}, \leanq{DrandFallback}{b_halt_never}). Beneficiary releases are then held for every owner whose current release seal targets round h or later. A seal targeting an earlier round is usable once that round is published and kept, provided H serves, K is up and G allows the release. H keeps a beacon store: the verified beacons, with Quicknet's key and chain hash pinned, of the past rounds that ciphertexts target, namely round M of each key generation and the round of each release seal that has matured; each row stays while a ciphertext targets its round. For Level 2 the stored beacon suffices once M has passed if M precedes h, H serves, K is up and its Level 2 gate admits the request (\lean{b_passed_round_store}, \lean{b_level2_store}). Level 2 stays on hold if M is h or later. The model assumes the stored beacons are authentic and kept; it does not check a real store. Level 1 on an enrolled device does not use a beacon. No safety claim depends on drand running. The alternatives, a second lock on Share A keyed by Share B for some or all seals, were modelled and rejected: each either changed P02 for some seals or left release timing on K's clock alone after a stop (\leanmod{DrandFallback}).
+
+\subsection{A quantum computer together with a lattice break}\label{sec:7.7}
+The post-quantum protection of \HV{} rests on module lattices: ML-KEM-1024 and ML-DSA-87, each beside an elliptic-curve scheme. Suppose both are broken: Q with LB (section 8.6). Then an adversary with H's copy and the recorded traffic needs no forged act. It obtains the beneficiary keys from their grant seals, and the owner root from the seal of $F_g$ to the owner's device and the open Share A (\lean{current_three}, \lean{both_passive_owner_root}). Recorded grant and device seals for the target key, with the matching material at H, are enough; for the owner root the matching Share A must also open. The model does not represent capture time or elapsed computation. A compromised H, or an outsider with path control, can also forge every signed act. The passive route needs only both KEM halves broken: even with every act authentic, the vault opens (\lean{both_third_halves}). Under Q alone, a guarantee is lost but the vault stays closed: the time-lock opens early (section 8.4). Here the vault opens. The AEAD and the KDF are not broken: the keys come from the recorded seals and Share A, not from breaking stored ciphertexts.
+
+\HVc{} keeps its design, with no change to the envelopes, the KEMs, drand or XChaCha20-Poly1305. There is no third KEM, and no SLH-DSA signature, not even as a pilot. A third half keeps only what it covers (section 8.6), and the signing cost measured at K for the compact SLH-DSA parameter sets, 1.5 to 3.1 seconds, is not light. A non-lattice KEM comes first, HQC, as a new suite without a user step, once its standard exists. The limit is reopened when any of the following happens:
+\begin{itemize}
+  \item FIPS 207 (HQC) is published as a draft;
+  \item a concrete cost estimate below the galactic range is published for Module-LWE or Module-SIS at the parameters of ML-KEM-1024 or ML-DSA-87, or any classical improvement for them;
+  \item NIST publishes guidance that adds hash-based signatures for online protocols.
+\end{itemize}
+
+\section{Dependence on the algorithms}\label{sec:8}
+
+The models of sections 5 and 6 use one flag, Q, that drops three classical assumptions together: the time-lock, the classical half of each signature and the classical half of the KEM. This section splits it into the contract of each primitive and states which contracts each result needs (\leanmod{AlgorithmAgility}). It is a map of dependencies in the model, not a proof that an algorithm meets its contract.
+
+\subsection{Slots and contracts}\label{sec:8.1}
+
+Each primitive fills a slot. A scenario is the set of slots whose contract fails; a failed slot gives up what it protects without any key. Table~\ref{tab:slots} lists the slots. \textbf{Proved} means a theorem of the symbolic model; \textbf{external}, a cited result under that result's own model; \textbf{assumed}, neither.
+
+\begin{table}[tbp]
+\centering\small
+\caption{Slots, the contract each one has in the model, and its status.}\label{tab:slots}
+\begin{tabularx}{\linewidth}{@{}L{0.17\linewidth}L{0.21\linewidth}Y L{0.25\linewidth}@{}}
+\toprule
+\textbf{Slot} & \textbf{\HVc{}} & \textbf{Contract in the model} & \textbf{Status} \\
+\midrule
+KEM, classical half & P-256 ECDH & The shared secret of a seal only with the recipient's private key & Assumed; falls to Q \\
+KEM, post-quantum half & ML-KEM-1024 & The same & External: IND-CCA2, category 5~\cite{FIPS203} \\
+KEM combiner & HKDF-SHA256 over both shared secrets and the context & The sealing key needs both shared secrets & Proved (symbolic); IND-CCA external, hash as a random oracle~\cite{SP800227,GHP18} \\
+Signature, classical half & Ed25519, ES256 & No signature on a message the key holder did not sign & Assumed; falls to Q \\
+Signature, post-quantum half & ML-DSA-87 & The same & External: SUF-CMA, category 5~\cite{FIPS204} \\
+Signature combiner & Both required, bound to the same message & A forgery needs both halves & Proved (symbolic); external~\cite{BHMS17} \\
+AEAD & XChaCha20-Poly1305, AES-256-GCM & The plaintext only with the key & Assumed; no second half \\
+KDF & HKDF-SHA256 & The output only from all its secret inputs & Assumed; no second half \\
+Password hash & Argon2id & A password outside the dictionary stays unknown & Assumed \\
+Time-lock & drand quicknet & A Share A opens only after its round & Assumed; falls to Q or to a threshold of drand operators \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The XOR split is structural: one share gives nothing. For the beneficiary key both shares are uniform, so this is information-theoretic; for the Level 2 Share B, derived by HKDF from $F_g$, it rests on the KDF. Hashes used for commitments and digests are outside the model, and so is the transport: path control is given in every case. The parameter sets appear nowhere in the model; they set only the computational strength, category 3 or 5.
+
+\subsection{Which results need which contracts}\label{sec:8.2}
+
+Four contracts carry the thesis: one half of the hybrid KEM, one half of each hybrid signature, the AEAD and the KDF. For every scenario that keeps them, the results at rest and at the single exit (\lean{rest_residual}) and the castle with K uncompromised (\lean{castle_residual}) hold together (\lean{thesis_of_residual}), with a guessed password, a broken password hash, every round passed and a broken time-lock. Each of the four is needed. With both KEM halves broken, the beneficiary key comes straight from its grant seal (\lean{needs_one_kem_half}); a broken AEAD opens the owner envelope (\lean{needs_aead}); a broken KDF gives the envelope key (\lean{needs_kdf}); with both signature halves broken, a compromised H reaches a target (\lean{needs_one_sig_half}). The time-lock and the password hash are not needed (\lean{tlock_pwh_not_needed}); for these results the password hash matters only in the declared residual of a compromised K (7.1); section 7.5 discusses the separate cost of guessing the password against the device check value. The authenticity of accepted messages in P09 needs one signature half (\lean{replay_residual}); nonce uniqueness, request binding and refusal of a repeated delivery need no primitive. The model does not give a complete slot analysis for P05 to P08. In P06 the time-lock determines when Share A opens classically (section 8.4).
+
+With the scenario of Q, the split model gives the verdicts of the earlier models on the listed cases, with no extra initial knowledge (\lean{rest_bridge_baseline}, \lean{rest_bridge_missing}, \lean{castle_bridge}, \lean{replay_bridge}): no earlier result changes.
+
+\subsection{Hybrid combiners}\label{sec:8.3}
+
+\paragraph{KEM.} With the AEAD and the KDF intact, no elapsed round, password guess or copy of K's database: without the device's private keys, the sealing key is derivable exactly when both KEM halves are broken (\lean{kem_combiner_and}). With the classical private key, the seal opens exactly when the post-quantum half is broken, and conversely (\lean{kem_each_half}); the earlier models never exercised a post-quantum half broken while the classical half holds. The symbolic model cannot tell combiners apart by what they hash, and that is where their computational security differs. A key derived from the two shared secrets alone does not preserve IND-CCA security, whatever the KDF; hashing both ciphertexts and both public keys with the secrets does, with the hash as a random oracle~\cite{SP800227,GHP18}. ML-KEM's ciphertext may be left out, X25519's may not~\cite{XWing}. In the grant suite of \HV{}, HKDF-SHA256 takes the ML-KEM-1024 and P-256 shared secrets as input. Its info string binds the digests of the ML-KEM ciphertext, the ephemeral P-256 public key and both recipient public keys. It also binds the purpose, owner, recipient, generation, key reference, challenge and expiry. AES-256-GCM authenticates that context and the recipient key digests. The computational claim treats the combiner as a random oracle and assumes the digest bindings hold.
+
+\paragraph{Signatures.} In the model, with both signatures required and bound to the same message, a message is accepted exactly when it is genuine or both halves are broken (\lean{sig_both_and}). While one half holds, nothing the adversary attaches gets a forged message accepted (\lean{sig_no_downgrade}). Both conditions are needed when the classical half is broken: an optional post-quantum signature is stripped (\lean{sig_strip}), and one that may cover other bytes is copied from a genuine message (\lean{sig_split}). The model checks authenticity; it abstracts the digest binding, the encoding and the presence of both signatures. We assume the verifier pins both keys and binds both signatures to the same act. For instance, candidate receipts use two signatures on the same message. For a grant commit the ML-DSA-87 signature binds the verified receipt digest and a digest of its ES256 signature. Admission requires both checks in either format. The hybrid rules of \HV{} require the same for callbacks, device keys, escrows and claims. Concatenated signatures are unforgeable if either component is~\cite{BHMS17}; NIST requires every component of a dual signature to verify~\cite{NISTIR8547}.
+
+\subsection{A time-lock that opens early}\label{sec:8.4}
+
+A quantum computer, or a threshold of drand operators, opens every Share A at once. With the time-lock broken, and any other scenario that keeps one half of each hybrid signature, nobody outside K reaches a target by an active route of the model, the castle or the Level 2 release, while a direct check-in that K recorded lies within the period in force at K (\lean{tlock_open_vault_closed}). This result covers the active routes only. The derivations from recorded seals, the results at rest, also need one half of each KEM, the AEAD and the KDF: with Q and LB, a surviving third signature keeps authenticity and meets the hypothesis above, yet the root is derivable from the seals (\lean{both_passive_owner_root}). The release to a beneficiary holds for a native owner who answers a reminder or checks in more often than the period, as in P04, against a silent or a blocking server (\lean{tlock_open_release_holds}). K's time rules G and L2W hold the time. Without them, a broken time-lock gives the release at once (\lean{tlock_open_needs_time_rule}). P03 rests on G under Q; the time-lock adds only the classical delay. With Share A open from the start, whether the time-lock is broken or absent, a compromised H reaches the root by the Level 2 route exactly from $T_K$, whatever the maturity M, and an outsider with H's copy and path control reaches nothing by these active routes (\lean{shareA_at_once}). Compared with a working time-lock, the route opens earlier only between $T_K$ and a maturity M that lies beyond it (\lean{shareA_at_once_cost}).
+
+\subsection{Profiles}\label{sec:8.5}
+
+A profile fills the slots; an empty slot counts as broken. There are three scenarios: Q; LB, a classical break of the module-lattice assumption, that is of ML-KEM and ML-DSA; and Q with LB. Three properties are kept apart. C, grant confidentiality: the beneficiary key is not derivable from H's copy and the recorded traffic, in any case of the model. A, the authenticity of each signed act: a hybrid act that the honest signer did not sign is refused. V, the vault stays closed: the results at rest and the castle hold, so no listed compromise outside K reaches a target by those routes. V does not cover the Level 2 route: by it a compromised H reaches the root from $T_K = \mathit{base}_K + W_2$, with $\mathit{base}_K$ the latest of the three records of P06, and classically only once Share A is open at M (A8, limit 7.4; \lean{baseline_owner_root}, \lean{root_iff}). Table~\ref{tab:profiles} gives the properties that hold for each profile (\lean{current_three}, \lean{nist_pq_three}, \lean{national_pq_three}, \lean{national_only_three}). Its first four rows agree with the residual verdicts (\lean{profile_table}, \lean{current_lattice_holds}, \lean{nist_pq_lattice_falls}, \lean{national_pq_q_holds}, \lean{national_only_q_falls}). The last three add third halves to the current profile (section 8.6; \lean{third_halves_single}, \lean{both_third_halves}).
+
+\begin{table}[tbp]
+\centering\small
+\caption{Profiles in three scenarios: the properties that hold. C grant confidentiality, A authenticity of each signed act, V the vault stays closed; \emph{none}: all three are lost. The last three rows are not part of \HV{} (limit 7.7).}\label{tab:profiles}
+\begin{tabularx}{\linewidth}{@{}Y L{0.11\linewidth}L{0.11\linewidth}L{0.11\linewidth}@{}}
+\toprule
+\textbf{Profile} & \textbf{Q} & \textbf{LB} & \textbf{Q and LB} \\
+\midrule
+Current (\HV{}) & C, A, V & C, A, V & none \\
+NIST post-quantum only (ML-KEM-1024, ML-DSA-87, AES-256-GCM, HKDF-SHA256) & C, A, V & none & none \\
+National with a post-quantum half (SM2 beside ML-KEM-1024 and ML-DSA-87; SM4-GCM; HMAC-SM3) & C, A, V & C, A, V & none \\
+National alone (SM2, SM3, SM4) & none & C, A, V & none \\
+\midrule
+Current, with SLH-DSA as a third signature on every act & C, A, V & C, A, V & A \\
+Current, with HQC as a third input of the KEM combiner & C, A, V & C, A, V & C \\
+Current, with both third halves & C, A, V & C, A, V & C, A, V \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The national profile with a post-quantum half keeps the thesis results with the same proofs. Outside the model, three of its slots must be justified again. SM4 has a 128-bit key~\cite{RFC8998}: category 1, against 5 for AES-256; NIST counts symmetric primitives with at least 128 bits of classical security as category 1~\cite{NISTIR8547}. HMAC-SM3 fills the KDF and combiner slot, where the cited result treats the hash as a random oracle. SM2 specifies a key exchange, a signature and an encryption scheme, not a KEM~\cite{RFC8998}: as a KEM half, its ciphertext and public key must enter the combiner. No Chinese post-quantum standard was published as of 2026-12-04; a national call for public-key algorithms closed its submissions on 2026-06-30~\cite{ICCS25}. National algorithms alone do not carry the quantum guarantee, since SM2 falls to Q. NIST post-quantum only keeps the guarantee against Q and loses the hedge against a lattice break.
+
+\subsection{Q and a lattice break together}\label{sec:8.6}
+
+\paragraph{The published result.} On 2026-11-30 a quantum algorithm for module-lattice problems was published with a Lean formalization of its proofs~\cite{GQPL26}. It solves search Module-LWE in quasi-polynomial time for every fixed rank. Its bounds are asymptotic, and its authors state that it is not practical for the parameter sets of ML-KEM and ML-DSA. An incident review group assessed it the same day~\cite{CIRG1}. At the parameters of ML-KEM and ML-DSA it needs vastly more computation than the best attacks known before, which were already far beyond practical reach, and its authors reported no improvement of classical attacks. The group recommends the highest security level that an application supports, hybrids that combine different mathematical foundations, and designs in which a scheme can be replaced quickly. \HVc{} meets the first two: category 5 for both post-quantum halves (the suite in use before it is at category 3), with elliptic-curve halves beside them.
+
+The algorithm is quantum. If it, or an improvement of it, became practical, the computer that runs it would also break the classical halves. That is the scenario Q with LB of Table~\ref{tab:profiles}, not LB. There the current profile loses all three properties (\lean{current_three}). Both KEM halves fall, so the beneficiary key comes from its grant seal (\lean{needs_one_kem_half}). Both signature halves fall, so every act can be forged (\lean{sig_both_and}). The vault opens by two routes. The passive route needs no forged act: with H's copy and the recorded traffic, $F_g$ comes from the seal to the owner's device, the Level 2 Share B from $F_g$ and Share A from the broken time-lock, which gives the owner root with no password and no round (\lean{both_passive_owner_root}). On the active route, a compromised H, or an outsider with H's copy and path control, forges the acts that the castle reads (\lean{slh_one_act_castle_open}). The structure cannot close the vault here: every secret that passes between parties passes under a public-key seal, and every authority that the castle checks is a signature.
+
+\paragraph{Losing a guarantee is not opening the vault.} Q alone loses the time-lock (section 8.4) and the classical halves; LB alone loses the post-quantum halves; in neither does the vault open. In Q with LB, a third half from another foundation keeps what it covers, and only that (\lean{both_third_halves}). A third signature on every act keeps authenticity, but the vault still opens from the recorded seals. A third KEM input keeps grant secrecy, but forged acts open the vault. Both third halves together keep all three. Three signatures over the same bytes behave as two, whose second half breaks only when both of its algorithms break (\lean{sig_triple_merge}). For the KEM, the same holds for a combiner over three shared secrets by the KDF contract, which the model assumes and does not derive. Candidates from other foundations are SLH-DSA, hash-based~\cite{FIPS205}, and HQC, code-based and selected for standardization~\cite{NISTIR8545}.
+
+\paragraph{A third signature on one act.} When classical, lattice and hash-based signatures are all required over the same bytes, a forged act is accepted only if all three halves are broken (\lean{sig_triple_and}). An act whose verifier requires the SLH-DSA signature therefore stays authentic in all three scenarios (\lean{slh_act_authentic}). That is the whole gain. Under Q alone or LB alone, the two halves already refuse every forged act (\lean{slh_no_gain_single}). The third signature adds no secrecy. In Q with LB, the vault still opens through the seals and through the acts that the third signature does not cover. The counterexample: the signer holds all three keys, yet an act whose verifier requires only the classical and the lattice signature is forged in Q with LB (\lean{slh_counterexample}). A third key protects only the acts whose verifier requires its signature, so the verifier must fix that requirement for each kind of act, as the hybrid rules fix the pair (section 8.3). With the third signature on every act that the castle reads (the readback, the device proof and the check-in record), the castle stays closed in all three scenarios (\lean{slh_castle_acts_closed}), and the passive route remains. SLH-DSA rests on properties of hash functions, the family on which the KDF slot already relies; it adds no number-theoretic or lattice assumption. Its benefit is for an act whose origin must stay checkable long after it is signed, not for the vault. \HVc{} adopts neither a third signature nor a third KEM; limit 7.7 states the consequence and the conditions for reopening it.
+
+\subsection{What the results say}\label{sec:8.7}
+
+Under the profile's residual contracts (one half of each hybrid KEM and signature, the AEAD and the KDF), the model rules out deriving the vault key from stored copies, including a copy of K's database. The castle result requires K itself to remain uncompromised (limit 7.1). The Level 2 route retains A8 (limit 7.4). This is a symbolic statement: it says which contracts each guarantee needs, not that an algorithm meets them, and renaming an assumption is not a reduction. A statement of negligible advantage holds only where a cited result gives it, under that result's model. In Q with LB the current profile gives no protection to the vault: limit 7.7. Table~\ref{tab:profiles} states which third half would keep which property. No published result puts a practical attack in that scenario: the published quantum algorithm is galactic at the parameters of ML-KEM and ML-DSA~\cite{GQPL26,CIRG1}.
+
+\section{What this analysis does not cover}\label{sec:9}
+
+\begin{itemize}
+  \item \textbf{Implementation correspondence.} The models describe the design. We compared the relevant source paths with their assumptions (section~\ref{sec:9.1}). The proofs do not establish equivalence with the implementation or identify the software running in production.
+  \item \textbf{Computational security.} Primitives are ideal. No reduction to ML-KEM, ML-DSA, Argon2id or the AEADs is given. The hybrid combiners are proved symbolically (section 8.3); their computational security is cited, not proved. The P-256 + ML-KEM-1024 combination is not one of the fixed combinations analysed in the literature (section 10); the generic IND-CCA combiner of SP 800-227 covers it with the hash as a random oracle, if the derivation hashes both ciphertexts and both public keys, as the current grant suite does (section 8.3).
+  \item \textbf{Derivation labels.} We assume distinct labels across HKDF and HMAC uses. The check of the two password labels does not cover every use.
+  \item \textbf{Model choices that bound the claims.} The timely recording of D at K, on the device proof alone; the device key bound to the app on Android and Apple, and to the user on Windows, in the owner's custody (section 3.3); the app open in the owner's signed-in session as the owner's custody (section 3.2); the operating conditions OP1 and OP2 of P02; the composed reach of \HV{} as the union of the castle's routes and the Level 2 route; one release per owner absence; serial order at K for the relevant operations of one owner (A6); the three terms of $\mathit{base}_K$ and the separate Share A maturity M of P06; the owner's action after the delay notice; one release handoff in \leanmod{ReleaseCoverage}, without rotation, device revocation or terminal erasure, and successive handoffs in \leanmod{ReleasePublication} with a current reply from H for the withdrawal result; PSWE modelled for \Hposs{} client and one attempt.
+  \item \textbf{Side channels, nonce reuse, randomness failures and denial of service} at the level of bytes and timing.
+  \item \textbf{The operational security of the external parties}: the hosting providers, the owner's workstation, the repository host, the drand operators. Section 3.1 states what each would reach; the model proves nothing about whether they act.
+  \item \textbf{The beneficiary's identity.} A claim is a delivery to the designated address; who reads that address is outside the model (and the reason for limit 7.3).
+  \item \textbf{Migration from earlier versions.} P11 covers a clean start and hybrid-only enrolment. It does not cover retention of earlier accounts or devices.
+\end{itemize}
+
+\subsection{Implementation scope and assumptions}\label{sec:9.1}
+\HVc{} starts with zero accounts (P11). For each new account the client derives separate sign-in and envelope contributions with distinct HKDF labels. Before sign-in it requests the account salt and profile. An unknown address receives a synthetic salt and the same profile. This comparison covers the response fields only. An email change preserves the stored salt, so someone who knows both addresses can link them when the old address returns the matching synthetic salt.
+
+At reservation K seals $F_g$ to a hybrid recipient for each purpose. K verifies both signatures on H's decision replies. Receipt readers require both signatures on admission. Later steps may use a previously verified result. New device, escrow, rekey and claim operations require hybrid proofs.
+
+In Level 2 the positive binds the attempt device's proof to a fresh password sign-in session. Inferring that the password is the new one relies on the client checking it locally and on honest responses from H and the authentication service. Once K records activation, a worker can continue without that device (P06 to P08).
+
+K's storage key must remain outside its database (Table~\ref{tab:keys}, P01, P11). An operator observed an external key source and a schema with ciphertext, key identifiers and nonces. This observation does not establish continued separation or recovery from a backup. Access to the running database with K's powers falls under limit 7.1.
+
+\section{Related work}\label{sec:10}
+
+\begin{itemize}
+  \item \textbf{Timed release.} Time-lock puzzles and timed-release encryption start with Rivest, Shamir and Wagner~\cite{RSW96}. \Hn{} uses tlock~\cite{GMR23} with the drand quicknet threshold-BLS beacon~\cite{drandTlock}. The authors of tlock state that a quantum computer opens all its ciphertexts. The threshold IBE component of a lattice-based threshold KEM~\cite{LP25} is a possible post-quantum route to a beacon. NIST's threshold call~\cite{NISTIR8214C} is not a selection.
+  \item \textbf{Release unless renewed.} Dead Man's Switch Cryptography~\cite{BBHR26} gives the first UC treatment of release or deletion when an alive signal stops, with evolving committees, honest majority and no personal recovery or post-quantum statement. CryptoWills~\cite{SST20} uses a TEE or chain time-locks with informal proofs. \Hnc{} does not claim the primitive. Its contribution is the composition with personal recovery under two fixed operator domains and a beacon, and a machine-checked map of which properties survive which compromises.
+  \item \textbf{Deployed inheritance.} Emergency access in password managers~\cite{BitwardenEA}, Apple Legacy Contact~\cite{AppleLegacy} and Google Inactive Account Manager~\cite{GoogleIAM} enforce time by a server timer or a certificate check, not cryptographically. Inheritor~\cite{Inheritor} keeps the check-in deadline on a public chain and gates decryption by an attested app that confines the beneficiary key; the content is encrypted with hybrid post-quantum KEMs, and no formal analysis is given. Its portable path needs beneficiary keys exported beforehand and a release service: it is a path for the beneficiary, not a recovery for the owner.
+  \item \textbf{Encrypted recovery.} Signal SVR3~\cite{SVR3}, WhatsApp encrypted backups~\cite{WAbackup}, Apple and Google key vaults \cite{AppleKeychainEscrow,GoogleCKV}, PPSS and TOPPSS~\cite{PPSS,TOPPSS}, SafetyPin~\cite{SafetyPin} and Juicebox~\cite{Juicebox} bound guessing with HSMs, TEEs or thresholds; their analyses are on paper or assume an incorruptible HSM. \Hnc{} instead bounds offline guessing by Argon2id and keeps the factor at a second provider.
+  \item \textbf{Formal analysis of hybrids.} PQXDH~\cite{PQXDH} was analysed in ProVerif and CryptoVerif; KEM combiners~\cite{GHP18} and X-Wing~\cite{XWing} set the conditions for hybrid KEMs; hybrid signatures preserve unforgeability by concatenation~\cite{BHMS17}. This work is complementary: machine-checked state and key-flow properties, not computational proofs.
+\end{itemize}
+
+\section{Reproducing the results}\label{sec:11}
+
+Requirements: Lean 4 v4.36.0 through \code{elan}; no other dependency. Build and gate:
+
+\begin{verbatim}
+cd formal
+lake build --wfail
+lake env lean SmokeCheck.lean
+lake env lean AxiomCheck.lean
+lake env leanchecker HeritageFormalSecurity
+\end{verbatim}
+
+The build treats warnings as errors. The axiom gate allows only \code{propext}, \code{Classical.choice} and \code{Quot.sound} and prints the number of constants checked. Appendix~\ref{app:index} lists each theorem cited here with its module. The design documents and the code revisions used are kept by the author with line-level references.
+
+\paragraph{Proof artifact.} \namedanon{Use \code{formal/} from Zenodo (DOI~\href{https://doi.org/10.5281/zenodo.25481404}{\mbox{10.5281/zenodo.25481404}}).}{Use \code{formal/} from the source snapshot matching the version on page 1.} The commands above check the theorems in Appendix~\ref{app:index}. \namedanon{The development repository's continuous integration}{Continuous integration} runs each job when the files it covers change: on a change to the Lean sources it repeats the build and the axiom gate and replays the library through all bundled kernels (\code{lake check --paranoid}); on a change to the paper it checks that every theorem this paper cites exists in its module and is in the index, and compiles this paper.
+
+\bibliography{references}
+
+\appendix
+\section{Glossary}\label{app:glossary}
+
+Principal terms and symbols in alphabetical order. Table~\ref{tab:notation} gives the main notation.
+
+{\small
+\begin{xltabular}{\linewidth}{@{}L{0.22\linewidth}Y@{}}
+\toprule
+\textbf{Term} & \textbf{Meaning} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Term} & \textbf{Meaning} \\
+\midrule
+\endhead
+A1 to A8 & The design facts taken as assumptions (Table~\ref{tab:assumptions}). \\
+A & In section 8: the authenticity of each signed act; a hybrid act that the honest signer did not sign is refused. \\
+Activation & K's commit of a new key generation, the first commit point of a rotation. \\
+Active device & A device whose binding at K is active: enrolled and not revoked. Revocation ends the binding, not the installation. The target of an open Level 2 attempt is not one: it stays provisional until K commits the rotation (P08). A device declared lost in a Level 2 attempt stops being one at its commit. \\
+AEAD & Authenticated encryption with associated data: XChaCha20-Poly1305 or AES-256-GCM. \\
+Argon2id & The memory-hard password hash of the envelope~\cite{RFC9106}. \\
+Auth step & The step of K's generation lifecycle for the sign-in password change at either level (PSWE). \\
+\code{AUTH_COMMITTED} & K's record that the sign-in password change took effect, written only on a proved positive. \\
+Authority generation $g$ & K's generation of the owner's password and live factor $F_g$; every change of the envelope password makes a new one. \\
+Beacon store & H's store of verified drand beacons for the past rounds that ciphertexts target (limit 7.6). \\
+$\mathit{base}_K$ & The latest of the last D, the last generation commit and the latest activation of a key generation of the owner, including one later rolled back, as K recorded them. \\
+C & In section 8: grant confidentiality; the beneficiary key is not derivable from H's copy and the recorded traffic. \\
+Candidate & The new key generation that a rotation or a Level 2 attempt prepares before activation. \\
+Castle & The design principle: no barrier alone is invincible, and each route to the owner root, or to a beneficiary key before its release is due, needs more than one compromise together. \\
+Check-in & The owner's presence act: the gesture, then D to K, then H's part. A vault change in the app open in the owner's session also sends D, and may send a check-in through H, with no gesture (section 2.2). K counts presence at the release generation commit. A D alone moves only K's time record. \\
+Clean start & \HVc{} begins with no account, row or copy from an earlier version. \\
+CopyH & Every byte H stores or has stored (database, backups, storage, logs), read only. \\
+D & A direct check-in: signed by the owner's native device and sent to K, not through H; K accepts it on that signature alone. \\
+Database switch & H's database adopting the new key generation, the second commit point of a rotation; it consumes K's receipt. \\
+Delay notice & The app's message when H accepted a check-in and K recorded no D. \\
+drand quicknet & The public threshold-BLS beacon whose rounds open the time-locks~\cite{drandTlock}. \\
+E & A limit of P10: earlier owners, who exist before the period rule. \\
+Envelope & The seal of $K_{\mathrm{owner}}$ at H: Argon2id of the password and $F_g$, through HKDF-SHA256, under XChaCha20-Poly1305. \\
+$F_g$ & The live factor of authority generation $g$, held by K and leased to the owner's devices. \\
+G & K's release gate: no grant to a beneficiary before $t_0 + P + L_K$ on K's clock. \\
+Grant & K's release of a beneficiary's Share B, sealed to the recipient key bound to the claim session. In the model the recipient seal yields the beneficiary key directly, so a break of both KEM halves of that seal reaches the key (section 8.3). \\
+H & The \Hsvc{}: application server, database, storage and the origin of the PWA. \\
+HKDF & The HMAC-based key derivation function~\cite{RFC5869}. \\
+Hold rules & The ways a rotation on safety hold ends in \HV{}: at the unlock of an enrolled device, or by K at a Level 2, a key operation or a due grant (P07). \\
+HQC & A code-based KEM selected for standardization~\cite{NISTIR8545}. \\
+Hybrid & A KEM or a signature with a classical and a post-quantum half, both required. \\
+IND-CCA & Indistinguishability under chosen-ciphertext attack. \\
+Journal mark & The device's record, before the sign-in call, that a PSWE attempt reached the Auth step. \\
+K & The Key Authority, a separate provider that holds $F_g$ and every Share B; not a key generator in the sense of identity-based encryption (section~\ref{sec:1}). \\
+$K_{\mathrm{owner}}$ & The owner root, the key of the owner's vault. \\
+$K_{\mathrm{pack}}$ & A package key. \\
+KDF, KEM & Key derivation function; key encapsulation mechanism. \\
+L & Local reminders that the owner's native devices schedule, before the due date and on the ladder days. \\
+$L_K$ & The reminder ladder, 16 days: G's margin after the due date $t_0 + P$. \\
+L2W & The Level 2 wait at K: no Level 2 Share B before $T_K$. \\
+LB & In section 8: a classical break of the module-lattice assumption, that is of ML-KEM and ML-DSA. \\
+Level 1 & Owner recovery on an active enrolled device, using the password or the session and confirmations in section 2. \\
+Level 2 & Owner recovery on a replacement device, with the Level 2 Share A and the Level 2 Share B that K releases. \\
+M & The maturity of the Level 2 Share A: the time its drand round opens. \\
+ML-KEM, ML-DSA & The NIST post-quantum KEM and signature~\cite{FIPS203,FIPS204}, at category 5 (ML-KEM-1024, ML-DSA-87). \\
+Native app & The owner's app on Android, iOS, macOS or Windows, signed by its publisher through the stores. \\
+OP1, OP2 & The operating conditions of P02. OP1: outside a specific intervention, no party outside the platform holds credentials to both H and K. OP2: the service keys kept on H's server give no runtime, deployment or secret access to K. \\
+$P$ & The owner's check-in period: 15, 30, 60 or 90 days, signed by the owner's device and held by K; 30 days while K holds none. \\
+P01 to P12 & The twelve properties (Table~\ref{tab:status}). \\
+Profile & An assignment of algorithms to the slots (section 8.5). \\
+PSWE & The password exchange at K's Auth step in either recovery path, after candidate preparation and before activation. Level 2 also requires a prior release. \\
+PWA & The progressive web app, the web client whose code H serves. \\
+Q & A cryptographically relevant quantum computer in the adversary's hands. \\
+Receipt & K's signed record (ES256 and ML-DSA-87, both required) of a step; here, of the database switch. \\
+Receipt request & The client asks K for the receipt once the candidate holds its Share A. \\
+Release generation & The beneficiary shares of one check-in through H. K publishes a complete generation after H selects it. \\
+RLB & The rollback rule: K rolls back a key rotation only before its receipt of the database switch. \\
+Rotation & An owner key rotation (rekey): the candidate, K's activation, the database switch. \\
+S & A limit of P10: a single enrolled device, lost to a person who knows the password. \\
+$S_K$ & K's storage key, kept outside K's database; it protects $F_g$ and every Share B at rest. \\
+Safety hold & A rotation state that H sets (\code{SAFETY_HOLD}). In the code before \namedanon{Heritage 1.0}{this version}, H refuses Level 2, key operations and check-ins until it ends; in \HV{} the hold rules end it without the rotation's device (P07). \\
+Share A, Share B & The two shares of a beneficiary key, or of the Level 2 key. Share A is time-locked to a drand round; Share B is at K. \\
+Slot & The role a primitive fills; its contract is what the model assumes of it (section 8.1). \\
+SLH-DSA & The hash-based signature standard~\cite{FIPS205}. \\
+SUF-CMA & Strong unforgeability under chosen-message attack. \\
+$T_K$ & $\mathit{base}_K + W_2$: the earliest time K releases the Level 2 Share B. \\
+$t_0$ & The later of the last generation commit and the last D, as K recorded them. \\
+Time-lock & Encryption to a future drand round (tlock~\cite{GMR23}). \\
+$v$ & The device's password check value; it never leaves the device. \\
+V & In section 8: the vault stays closed; by the routes at rest and of the castle, no listed compromise outside K reaches a target. The Level 2 route keeps the condition of A8 (limit 7.4). \\
+$W_2$ & The Level 2 wait: the owner's interval, 15 to 90 days. \\
+\bottomrule
+\end{xltabular}}
+
+\section{Theorem index}\label{app:index}
+
+Every theorem cited in this paper, with its module: module \code{Name} is the file \namedanon{\code{formal/HeritageFormalSecurity/Name.lean}}{\code{Name.lean}} of the proof artifact. Each name in the text links here.
+
+\begin{multicols}{2}\footnotesize
+\leanrow{accepted_bound}{ReplayFresh}
+\leanrow{activateFixed_usable}{RekeyInterruption}
+\leanrow{activation_counts}{Level2TargetBinding}
+\leanrow{adopt_never_back}{PresenceRules}
+\leanrow{adopt_old_ignored}{PresenceRules}
+\leanrow{after_revoke_nothing}{DeviceLifecycle}
+\leanrow{all_commit_only_target}{Level2OtherDevices}
+\leanrow{all_retires_kept}{Level2OtherDevices}
+\leanrow{always_no_release_while_checking_in}{HoldGrant}
+\leanrow{amr_reverse_split}{PsweClosure}
+\leanrow{app_bound_needs_password}{CheckInGate}
+\leanrow{architecture_claim1}{ApprovedArchitecture}
+\leanrow{asWritten_unbounded_hold}{PsweClosure}
+\leanrow{asWritten_unbounded_positive}{PsweClosure}
+\leanrow{atPublish_covered}{ReleaseCoverage}
+\leanrow{atPublish_old_retired}{ReleaseCoverage}
+\leanrow{authDone_no_end}{Level2Machine}
+\leanrow{b_halt_never}{DrandFallback}
+\leanrow{b_level2_store}{DrandFallback}
+\leanrow{b_passed_round_store}{DrandFallback}
+\leanrow{baseline_castle}{Baseline}
+\leanrow{baseline_h_only_level2}{Baseline}
+\leanrow{baseline_k_limit}{Baseline}
+\leanrow{baseline_level2_late_limit}{Baseline}
+\leanrow{baseline_no_refusal}{Baseline}
+\leanrow{baseline_owner_root}{Baseline}
+\leanrow{baseline_pwa_limit}{Baseline}
+\leanrow{baseline_reach_iff}{MinimalSets}
+\leanrow{baseline_release_native}{Baseline}
+\leanrow{baseline_rest_and_exit}{Baseline}
+\leanrow{baseline_spontaneous_iff}{Baseline}
+\leanrow{before_round_nothing}{Level2Generations}
+\leanrow{ben_key_scope}{RestAndExit}
+\leanrow{binding_needs_active_verifier}{PresenceRecording}
+\leanrow{both_passive_owner_root}{AlgorithmAgility}
+\leanrow{both_third_halves}{AlgorithmAgility}
+\leanrow{bound_no_reverse_split}{PsweClosure}
+\leanrow{candidate_needs_both}{Level2Machine}
+\leanrow{castle_bridge}{AlgorithmAgility}
+\leanrow{castle_residual}{AlgorithmAgility}
+\leanrow{checkin_between_refuses_commit}{PresenceRecording}
+\leanrow{checkin_cases}{Liveness}
+\leanrow{checkin_supersedes}{AuthorityState}
+\leanrow{checkin_time_only}{HoldGrant}
+\leanrow{claim_retry_completes}{AuthorityState}
+\leanrow{claim_retry_keeps_claim}{AuthorityState}
+\leanrow{claim_retry_window}{AuthorityState}
+\leanrow{classical_only_genuine}{ReplayFresh}
+\leanrow{classical_suite_harvest}{RestAndExit}
+\leanrow{clean_slate_all_hybrid}{CleanSlate}
+\leanrow{clean_slate_no_forged_proof}{CleanSlate}
+\leanrow{clean_start_no_upgrade_window}{CleanSlate}
+\leanrow{clock_below_mark}{PresenceRecording}
+\leanrow{close_before_activation}{Level2Machine}
+\leanrow{closed_attempt_moves_nothing}{Level2TargetBinding}
+\leanrow{closed_never_activated}{Level2Machine}
+\leanrow{closed_recoverable}{PsweClosure}
+\leanrow{closure_no_release}{PsweClosure}
+\leanrow{code_hold_permanent}{RekeyHold}
+\leanrow{commit_retired_final}{Level2OtherDevices}
+\leanrow{constant_window_breaks_d}{ReleaseRules}
+\leanrow{credential_deny_releases}{CheckInGate}
+\leanrow{current_lattice_holds}{AlgorithmAgility}
+\leanrow{current_three}{AlgorithmAgility}
+\leanrow{current_v_records}{Liveness}
+\leanrow{cut_rollback_keeps_target}{Level2TargetBinding}
+\leanrow{cut_target_acts_before_commit}{Level2TargetBinding}
+\leanrow{decide_then_cas}{HoldGrant}
+\leanrow{decided_bound_both_directions}{PsweClosure}
+\leanrow{decided_closes_after_positive}{PsweClosure}
+\leanrow{decided_due_ends_block}{PsweClosure}
+\leanrow{decided_hold_closes}{PsweClosure}
+\leanrow{decided_intake_ends_block}{PsweClosure}
+\leanrow{decided_late_restart}{PsweClosure}
+\leanrow{decided_negative_before_pos}{PsweClosure}
+\leanrow{declared_everything_is_all}{Level2OtherDevices}
+\leanrow{declared_keeps_kept}{Level2OtherDevices}
+\leanrow{default_delay_bounded}{PresenceRecording}
+\leanrow{default_delays_15}{PresenceRecording}
+\leanrow{default_not_earlier}{PresenceRecording}
+\leanrow{deliv_after_due}{PsweClosure}
+\leanrow{deliv_after_g_compromised}{PsweClosure}
+\leanrow{delivered}{BeneficiaryIsolation}
+\leanrow{device_abort_ends}{HoldGrant}
+\leanrow{device_abort_safe}{HoldGrant}
+\leanrow{device_only_deny_is_block}{CheckInGate}
+\leanrow{device_only_release_native}{CheckInGate}
+\leanrow{device_only_root_closed}{CheckInGate}
+\leanrow{diversion_scope}{BeneficiaryIsolation}
+\leanrow{drand_collusion_plus_single}{Availability}
+\leanrow{drand_halt_holds}{Availability}
+\leanrow{early_events_inert}{PsweClosure}
+\leanrow{ended_not_split}{Level2Machine}
+\leanrow{enrolled_hybrid}{DeviceLifecycle}
+\leanrow{every_reminder_in_time}{PresenceRules}
+\leanrow{extracted_key_records}{CheckInGate}
+\leanrow{fg_alone}{RestAndExit}
+\leanrow{first_period_default_until_change}{FirstPeriod}
+\leanrow{first_period_first_wins}{FirstPeriod}
+\leanrow{first_period_inactive_cannot_set}{FirstPeriod}
+\leanrow{first_period_needs_admission}{FirstPeriod}
+\leanrow{first_period_owner_change}{FirstPeriod}
+\leanrow{first_period_presence_recorded}{FirstPeriod}
+\leanrow{first_period_server_cannot_set}{FirstPeriod}
+\leanrow{fresh_rekey_current_recovery}{Level2Generations}
+\leanrow{fresh_rekey_old_data_misses_current_root}{Level2Generations}
+\leanrow{full_presence_usable}{HoldGrant}
+\leanrow{g_holds_with_open_timelock}{Availability}
+\leanrow{g_no_delay}{PresenceRules}
+\leanrow{g_outage_bounded}{PresenceRules}
+\leanrow{gateG_live_owner}{ReleaseGate}
+\leanrow{grant_bound_to_current_key}{GrantSuite}
+\leanrow{grant_never_classical}{GrantSuite}
+\leanrow{grant_no_share_b}{HoldGrant}
+\leanrow{grant_scope_every_grant}{AuthorityState}
+\leanrow{grant_scope_owner_not_gated}{AuthorityState}
+\leanrow{grant_trigger_delivers}{HoldGrant}
+\leanrow{h_alone}{MinimalSets}
+\leanrow{h_forces_absence}{ReleaseGate}
+\leanrow{h_reaches_root}{Level2Route}
+\leanrow{h_reaches_root_q}{Level2Route}
+\leanrow{h_root_reaches_pwa_owners}{CredentialPlacement}
+\leanrow{harvest_gives_nothing}{QuantumCastle}
+\leanrow{hold_needs_h}{RekeyHold}
+\leanrow{hold_usable}{HoldGrant}
+\leanrow{hybrid_only_genuine}{ReplayFresh}
+\leanrow{inactive_owner_refused}{AuthorityState}
+\leanrow{isolation}{BeneficiaryIsolation}
+\leanrow{k_alone}{MinimalSets}
+\leanrow{k_back_first_d_closes}{Availability}
+\leanrow{k_down_holds}{Availability}
+\leanrow{k_gate_blocks_live}{Level2Route}
+\leanrow{k_gate_honest_after_window}{Level2Route}
+\leanrow{k_outage_opens_g}{Availability}
+\leanrow{kem_combiner_and}{AlgorithmAgility}
+\leanrow{kem_each_half}{AlgorithmAgility}
+\leanrow{keyop_ends}{HoldGrant}
+\leanrow{later_d_never_opens}{Level2Wait}
+\leanrow{level2_ends_rotation}{RekeyCommit}
+\leanrow{level2_trigger_ends}{HoldGrant}
+\leanrow{limit_earlier_owners}{Liveness}
+\leanrow{limit_single_device}{Liveness}
+\leanrow{local_check_no_h}{PresenceRecording}
+\leanrow{lost_d_gap_wait}{Level2Wait}
+\leanrow{m_no_extra_wait}{Level2Wait}
+\leanrow{national_only_q_falls}{AlgorithmAgility}
+\leanrow{national_only_three}{AlgorithmAgility}
+\leanrow{national_pq_q_holds}{AlgorithmAgility}
+\leanrow{national_pq_three}{AlgorithmAgility}
+\leanrow{needs_aead}{AlgorithmAgility}
+\leanrow{needs_kdf}{AlgorithmAgility}
+\leanrow{needs_one_kem_half}{AlgorithmAgility}
+\leanrow{needs_one_sig_half}{AlgorithmAgility}
+\leanrow{new_password_needs_h_once}{PresenceRecording}
+\leanrow{nist_pq_lattice_falls}{AlgorithmAgility}
+\leanrow{nist_pq_three}{AlgorithmAgility}
+\leanrow{no_early_release}{ReleaseCoverage}
+\leanrow{no_gesture_no_d}{PresenceRecording}
+\leanrow{no_period_wait}{Level2Wait}
+\leanrow{no_realign_vault_closed}{PsweOrder}
+\leanrow{no_rollback_after_receipt}{RekeyCommit}
+\leanrow{no_single_compromise}{MinimalSets}
+\leanrow{no_single_provider}{DecryptionCapabilities}
+\leanrow{no_v_h_silent}{PresenceRecording}
+\leanrow{nonce_once}{ReplayFresh}
+\leanrow{old_generation_never_read}{BeneficiaryIsolation}
+\leanrow{old_password_after_change}{PresenceRecording}
+\leanrow{one_challenge_once}{DeviceLifecycle}
+\leanrow{open_after_m}{Level2Machine}
+\leanrow{ordered_checkin_recorded}{PresenceRecording}
+\leanrow{other_device_moves}{Level2TargetBinding}
+\leanrow{other_device_rules}{HoldGrant}
+\leanrow{other_status_kept}{Level2TargetBinding}
+\leanrow{outside_split}{PsweOrder}
+\leanrow{owner_root_fg_shareA}{RestAndExit}
+\leanrow{owner_root_fg_v}{RestAndExit}
+\leanrow{p10_baseline}{Liveness}
+\leanrow{pair_copy_k}{MinimalSets}
+\leanrow{pair_host_k}{MinimalSets}
+\leanrow{pair_needs_more}{MinimalSets}
+\leanrow{pairs_minimal}{MinimalSets}
+\leanrow{password_alone}{RestAndExit}
+\leanrow{presence_accepts_served}{HoldGrant}
+\leanrow{presence_same}{ReleaseCoverage}
+\leanrow{presence_stale_after_end}{HoldGrant}
+\leanrow{profile_table}{AlgorithmAgility}
+\leanrow{prompted_no_reminder}{SilentServer}
+\leanrow{provisional_no_general_action}{Level2TargetBinding}
+\leanrow{provisional_rollback_revokes}{Level2TargetBinding}
+\leanrow{pswe_after_auth}{PsweOrder}
+\leanrow{pswe_end_before_auth}{PsweOrder}
+\leanrow{pswe_level1}{PsweOrder}
+\leanrow{pswe_no_split}{PsweOrder}
+\leanrow{pswe_owner_opens}{PsweOrder}
+\leanrow{pswe_tail_device_free}{PsweClosure}
+\leanrow{pswe_tail_rollback_race}{PsweClosure}
+\leanrow{pswe_tail_stops_after_rollback}{PsweClosure}
+\leanrow{pwa_gate_irrelevant}{CheckInGate}
+\leanrow{q_after_hybrid_keys_cannot_enroll}{DeviceLifecycle}
+\leanrow{q_before_hybrid_keys_enrolls}{DeviceLifecycle}
+\leanrow{q_copy_net}{QuantumCastle}
+\leanrow{q_h_host_beneficiary}{QuantumCastle}
+\leanrow{q_h_host_owner}{QuantumCastle}
+\leanrow{q_k_platform_alone}{QuantumCastle}
+\leanrow{q_outsider}{QuantumCastle}
+\leanrow{q_today_open}{ReleaseGate}
+\leanrow{race_checkin_revoke}{DeviceLifecycle}
+\leanrow{reaches_iff}{CredentialPlacement}
+\leanrow{read_before_prompt_loses}{PresenceRecording}
+\leanrow{recorded_d_closes_level2}{CheckInGate}
+\leanrow{recover_shareA}{Level2Generations}
+\leanrow{refused_no_change}{AuthorityState}
+\leanrow{rekey_commit_agree}{RekeyCommit}
+\leanrow{rekey_commit_level2}{RekeyCommit}
+\leanrow{rekey_commit_usable}{RekeyCommit}
+\leanrow{rekey_escrow_root}{PackageEscrows}
+\leanrow{rekey_old_root_opens_nothing}{PackageEscrows}
+\leanrow{rekey_receipt_retry}{RekeyCommit}
+\leanrow{release_after_tk}{Level2Machine}
+\leanrow{release_native}{PresenceRules}
+\leanrow{reminders_in_hours}{PresenceRules}
+\leanrow{reminders_need_ten}{PresenceRules}
+\leanrow{replay_bridge}{AlgorithmAgility}
+\leanrow{replay_refused}{ReplayFresh}
+\leanrow{replay_residual}{AlgorithmAgility}
+\leanrow{rest_and_exit}{RestAndExit}
+\leanrow{rest_bridge_baseline}{AlgorithmAgility}
+\leanrow{rest_bridge_missing}{AlgorithmAgility}
+\leanrow{rest_residual}{AlgorithmAgility}
+\leanrow{retired_below_pub}{ReleasePublication}
+\leanrow{revoke_keeps_signer}{AuthorityState}
+\leanrow{revoked_cannot_sign}{DeviceLifecycle}
+\leanrow{revoked_final}{Level2TargetBinding}
+\leanrow{revoked_refused}{AuthorityState}
+\leanrow{rollback_needs_receipt_check}{RekeyCommit}
+\leanrow{root_iff}{Level2Wait}
+\leanrow{root_q_iff}{Level2Wait}
+\leanrow{runFixed_prefix_usable}{RekeyInterruption}
+\leanrow{runFixed_usable}{RekeyInterruption}
+\leanrow{self_revoke_noop}{AuthorityState}
+\leanrow{seq_monotone}{PresenceRules}
+\leanrow{server_cannot_change}{PresenceRules}
+\leanrow{server_cannot_enroll}{DeviceLifecycle}
+\leanrow{server_cannot_revoke}{PresenceRules}
+\leanrow{server_never_records}{CheckInGate}
+\leanrow{server_revoke_noop}{AuthorityState}
+\leanrow{session_k_keeps_after_commit}{Level2OtherDevices}
+\leanrow{session_retires_before_commit}{Level2OtherDevices}
+\leanrow{share_b_ben}{RestAndExit}
+\leanrow{shareA_at_once}{AlgorithmAgility}
+\leanrow{shareA_at_once_cost}{AlgorithmAgility}
+\leanrow{shareA_closed_before_maturity}{Level2Wait}
+\leanrow{sig_both_and}{AlgorithmAgility}
+\leanrow{sig_no_downgrade}{AlgorithmAgility}
+\leanrow{sig_split}{AlgorithmAgility}
+\leanrow{sig_strip}{AlgorithmAgility}
+\leanrow{sig_triple_and}{AlgorithmAgility}
+\leanrow{sig_triple_merge}{AlgorithmAgility}
+\leanrow{silent_defeats_o1}{SilentServer}
+\leanrow{single_device_cannot_revoke}{PresenceRules}
+\leanrow{slh_act_authentic}{AlgorithmAgility}
+\leanrow{slh_castle_acts_closed}{AlgorithmAgility}
+\leanrow{slh_counterexample}{AlgorithmAgility}
+\leanrow{slh_no_gain_single}{AlgorithmAgility}
+\leanrow{slh_one_act_castle_open}{AlgorithmAgility}
+\leanrow{split_only_authDone}{Level2Machine}
+\leanrow{stale_after_new_authority}{AuthorityState}
+\leanrow{stale_change_refused}{PresenceRules}
+\leanrow{stale_generation_refused}{PresenceRecording}
+\leanrow{stop_keeps_h}{Level2OtherDevices}
+\leanrow{stop_keeps_k}{Level2OtherDevices}
+\leanrow{stop_refused_after_release}{Level2Machine}
+\leanrow{storage_key_needed}{RestAndExit}
+\leanrow{stored_key_realign_opens}{PsweOrder}
+\leanrow{thesis_of_residual}{AlgorithmAgility}
+\leanrow{third_halves_single}{AlgorithmAgility}
+\leanrow{tlock_open_needs_time_rule}{AlgorithmAgility}
+\leanrow{tlock_open_release_holds}{AlgorithmAgility}
+\leanrow{tlock_open_vault_closed}{AlgorithmAgility}
+\leanrow{tlock_pwh_not_needed}{AlgorithmAgility}
+\leanrow{today_after_lock}{Level2Wait}
+\leanrow{today_closed_attempt_moves_bases}{Level2TargetBinding}
+\leanrow{today_q}{Level2Wait}
+\leanrow{today_split}{PsweOrder}
+\leanrow{today_target_deletes}{Level2TargetBinding}
+\leanrow{undeclared_keeps_d}{Level2OtherDevices}
+\leanrow{unreleased_never_read}{BeneficiaryIsolation}
+\leanrow{upgrade_window}{DeviceLifecycle}
+\leanrow{var_late_owner_safe}{Level2Wait}
+\leanrow{var_same_as_g}{Level2Wait}
+\leanrow{wait_after_activation_closes}{Level2Wait}
+\leanrow{wait_late_owner_exposed}{Level2Wait}
+\leanrow{wait_punctual}{Level2Wait}
+\leanrow{wait_reachable_after}{Level2Wait}
+\leanrow{wait_reachable_after_q}{Level2Wait}
+\leanrow{wait_recent_d_closes}{Level2Wait}
+\leanrow{wait_reminders_before}{Level2Wait}
+\leanrow{withdrawn_never_released}{ReleasePublication}
+\leanrow{wrong_password_no_d}{PresenceRecording}
+\end{multicols}
+
+\end{document}
