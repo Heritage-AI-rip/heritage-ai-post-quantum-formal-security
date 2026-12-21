@@ -16,10 +16,10 @@ sha256sum -c <<'DIGESTS'
 541d71f0d08a14540532585c9d26da319113472a41dca3164d9d3bb2bf470663  build/iacrj.cls
 e12378a3fddc2be767338e384dd90d03065736479c18cd2c5d1e0e0a7c6d66fb  build/metacapture.sty
 DIGESTS
-TEXINPUTS=".:$PWD/build:" latexmk -pdf -interaction=nonstopmode -halt-on-error -outdir=build heritage-1.0-eprint.tex
+TEXINPUTS=".:$PWD/build:" latexmk -pdf -interaction=nonstopmode -halt-on-error -outdir=build heritage-1.0-zenodo.tex
 ```
 
-The output is `build/heritage-1.0-eprint.pdf`. Different TeX distributions, fonts and creation timestamps can change PDF digests. The SHA-256 digest of the distributed English PDF is `d2c40cc2891b37b8208934cd26f877f53c278cc7b88a215acc67bee44cdaf05a`.
+The output is `build/heritage-1.0-zenodo.pdf`. Different TeX distributions, fonts and creation timestamps can change PDF digests. The SHA-256 digest of the distributed English PDF is `7a7858e05dbab409db75999dbb950fe3396e0fea3a91bf84c35813c852251d60`.
 
 ## Translations
 
