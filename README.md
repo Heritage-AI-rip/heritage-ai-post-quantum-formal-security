@@ -1,5 +1,3 @@
-<p align="center"><sub>🌐 <a href="papers/heritage-1.0/pdf/heritage-1.0-en.pdf">English</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-it.pdf">Italiano</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-es.pdf">Español</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-fr.pdf">Français</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-de.pdf">Deutsch</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-pt.pdf">Português</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-ru.pdf">Русский</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-zh.pdf">简体中文</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-ja.pdf">日本語</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-ko.pdf">한국어</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-ar.pdf">العربية</a></sub></p>
-
 <p align="center">
   <img src="assets/heritage-ai-logo-black.png" alt="Heritage AI" width="340">
 </p>
@@ -13,26 +11,14 @@
 
 <p align="center">
   <a href="papers/heritage-1.0/pdf/heritage-1.0-en.pdf"><img alt="Read the proof: English, PDF" src="https://img.shields.io/badge/Read_the_proof-English_%C2%B7_PDF-C9A961?labelColor=16100C&style=for-the-badge&logo=adobeacrobatreader&logoColor=white"></a>
+  <a href="https://youtu.be/uL-wKxw-HZ0"><img alt="Watch the film on YouTube" src="https://img.shields.io/badge/Watch_the_film-YouTube-C9A961?labelColor=16100C&style=for-the-badge&logo=youtube&logoColor=white"></a>
 </p>
 
-<p align="center">
-  <sub>Read the paper in your language</sub><br>
-  <a href="papers/heritage-1.0/pdf/heritage-1.0-it.pdf"><img alt="Italiano PDF" src="https://img.shields.io/badge/Italiano-PDF-C9A961?labelColor=16100C&style=flat-square"></a>
-  <a href="papers/heritage-1.0/pdf/heritage-1.0-es.pdf"><img alt="Español PDF" src="https://img.shields.io/badge/Espa%C3%B1ol-PDF-C9A961?labelColor=16100C&style=flat-square"></a>
-  <a href="papers/heritage-1.0/pdf/heritage-1.0-fr.pdf"><img alt="Français PDF" src="https://img.shields.io/badge/Fran%C3%A7ais-PDF-C9A961?labelColor=16100C&style=flat-square"></a>
-  <a href="papers/heritage-1.0/pdf/heritage-1.0-de.pdf"><img alt="Deutsch PDF" src="https://img.shields.io/badge/Deutsch-PDF-C9A961?labelColor=16100C&style=flat-square"></a>
-  <a href="papers/heritage-1.0/pdf/heritage-1.0-pt.pdf"><img alt="Português PDF" src="https://img.shields.io/badge/Portugu%C3%AAs-PDF-C9A961?labelColor=16100C&style=flat-square"></a>
-  <br>
-  <a href="papers/heritage-1.0/pdf/heritage-1.0-ru.pdf"><img alt="Русский PDF" src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-PDF-C9A961?labelColor=16100C&style=flat-square"></a>
-  <a href="papers/heritage-1.0/pdf/heritage-1.0-zh.pdf"><img alt="简体中文 PDF" src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-PDF-C9A961?labelColor=16100C&style=flat-square"></a>
-  <a href="papers/heritage-1.0/pdf/heritage-1.0-ja.pdf"><img alt="日本語 PDF" src="https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-PDF-C9A961?labelColor=16100C&style=flat-square"></a>
-  <a href="papers/heritage-1.0/pdf/heritage-1.0-ko.pdf"><img alt="한국어 PDF" src="https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-PDF-C9A961?labelColor=16100C&style=flat-square"></a>
-  <a href="papers/heritage-1.0/pdf/heritage-1.0-ar.pdf"><img alt="العربية PDF" src="https://img.shields.io/badge/%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9-PDF-C9A961?labelColor=16100C&style=flat-square"></a>
-</p>
+<p align="center"><sub>The paper in <a href="papers/heritage-1.0/pdf/heritage-1.0-en.pdf">English</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-it.pdf">Italiano</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-es.pdf">Español</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-fr.pdf">Français</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-de.pdf">Deutsch</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-pt.pdf">Português</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-ru.pdf">Русский</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-zh.pdf">简体中文</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-ja.pdf">日本語</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-ko.pdf">한국어</a> · <a href="papers/heritage-1.0/pdf/heritage-1.0-ar.pdf">العربية</a></sub></p>
 
-<p align="center">
-  <a href="https://heritage.rip/"><b>heritage.rip</b></a>
-</p>
+https://github.com/user-attachments/assets/ff976ff3-2063-4706-9857-3c56dc473ffe
+
+<p align="center"><sub>The design in three minutes: a star fort, its walls, and what happens when each one is attacked.</sub></p>
 
 <p align="center">
   <img alt="Lean 4: machine-checked" src="https://img.shields.io/badge/Lean_4-machine--checked-3A2F27?labelColor=16100C&style=flat-square">
@@ -42,6 +28,7 @@
 </p>
 
 <p align="center">
+  <a href="https://heritage.rip/"><b>heritage.rip</b></a> ·
   <a href="#the-thesis">The thesis</a> ·
   <a href="#read-the-paper">Read the paper</a> ·
   <a href="#properties">Properties</a> ·
